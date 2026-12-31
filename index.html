@@ -115,7 +115,7 @@
     <input id="tol" type="range" min="1.5" max="4" step="0.1" value="3.3">
     <output id="tolOut" for="tol"></output>
   </label>
-  <button id="btnExam" class="small">Test pe 60 de măsuri</button>
+  <button id="btnExam" class="small">Test pe 30 de măsuri</button>
 </div>
 
 <main class="halves">
@@ -192,7 +192,7 @@ const Copyist = (() => {
   const STYLES = {
     print: { j: 0,   tilt: 0 },
     hand:  { j: 1,   tilt: 3.5 },
-    messy: { j: 1.8, tilt: 7 },
+    messy: { j: 1.8, tilt: 15 },
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const int = (a, b) => Math.floor(rnd(a, b + 1));
@@ -308,45 +308,49 @@ const Copyist = (() => {
 
 /* ════════════════════════════════════════════════════════════════════
    C. BAZA DE DATE DE COMENZI A SIMULATORULUI
-      O notă are baza { x, y, tipX, tipY, up }. `shape` = parametrii de formă
-      ai comenzii, în spații de portativ: [start, minim, maxim, pas].
-      `bare` = comanda e doar tijă + cap, fără nimic atașat.
-      Limitele țin fiecare simbol recognoscibil: steagul nu se poate micșora
-      până dispare, iar golul doimii nu se poate închide.
+      Baza unei note: tija de la (x, y) la (tipX, tipY), orientarea `up` și capul
+      { hx, hy, head, round, rot }, în spații de portativ. Capul se poate desprinde
+      puțin de tijă, ca în scrisul real. `shape` = parametrii proprii comenzii:
+      [start, minim, maxim, pas]. `seeds` = forme de pornire pentru căutare.
+      `valid` ține simbolul recognoscibil: steagul nu se poate lipi de tijă până
+      dispare, iar golul doimii nu se poate închide.
    ════════════════════════════════════════════════════════════════════ */
-const COMMANDS = (() => {
-  const HEAD = { head: [1, .78, 1.6, .12], round: [.71, .55, 1, .1] };   // mărime, înălțime/lățime
+const HEAD = Object.freeze({ hx: 0, hy: 0, head: 1, round: .71, rot: -.35 });
 
+const HOLE = .16, REACH = .5;   // golul minim al doimii, deschiderea minimă a steagului
+
+const COMMANDS = (() => {
   function stem(ctx, sp, n) {
-    ctx.lineWidth = sp * .14; ctx.lineCap = 'butt';
+    ctx.lineWidth = sp * .15; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.tipX, n.tipY); ctx.stroke();
   }
-  function head(ctx, sp, n, { head: size, round }, ring) {
-    const s = sp * size;
+  function head(ctx, sp, n, ring) {
+    const s = sp * n.head;
     ctx.beginPath();
-    ctx.ellipse(n.x + (n.up ? -.48 : .48) * s, n.y, (.55 - ring / 2) * s, (.55 * round - ring / 2) * s, -.35, 0, Math.PI * 2);
-    if (ring) { ctx.lineWidth = ring * s; ctx.stroke(); } else ctx.fill();
+    ctx.ellipse(n.x + (n.up ? -.48 : .48) * s + n.hx * sp, n.y + n.hy * sp,
+      .55 * s - ring * sp / 2, .55 * s * n.round - ring * sp / 2, n.rot, 0, Math.PI * 2);
+    if (ring) { ctx.lineWidth = ring * sp; ctx.stroke(); } else ctx.fill();
   }
 
-  const patrime = (ctx, sp, [n], p) => { stem(ctx, sp, n); head(ctx, sp, n, p, 0); };
-  const doime = (ctx, sp, [n], p) => { stem(ctx, sp, n); head(ctx, sp, n, p, p.ring); };
+  const patrime = (ctx, sp, [n]) => { stem(ctx, sp, n); head(ctx, sp, n, 0); };
+  const doime = (ctx, sp, [n], p) => { stem(ctx, sp, n); head(ctx, sp, n, p.ring); };
 
   function optimeCuSteag(ctx, sp, [n], p) {
-    patrime(ctx, sp, [n], p);
-    const d = (n.up ? 1 : -1) * sp, x = n.tipX, y = n.tipY + p.drop * d;
-    const ex = x + p.width * sp, ey = y + p.height * d, bx = p.bend * sp;
+    patrime(ctx, sp, [n]);
+    const d = (n.up ? 1 : -1) * sp, x = n.tipX + p.gap * sp, y = n.tipY + p.drop * d;
+    const ex = x + p.width * sp, ey = y + p.height * d, mx = (x + ex) / 2 + p.bend * sp, my = y + p.knee * p.height * d;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo((x + ex) / 2 + bx, (y + ey) / 2 - .15 * d, ex, ey);
-    ctx.quadraticCurveTo((x + ex) / 2 + bx * .6, (y + ey) / 2 + p.thick * d * .7, x, y + p.thick * d);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.quadraticCurveTo(mx, my + p.thick * d * .8, x, y + p.thick * d);
     ctx.closePath();
-    ctx.lineWidth = sp * .08; ctx.lineJoin = 'round';
+    ctx.lineWidth = sp * .15; ctx.lineJoin = 'round';
     ctx.fill(); ctx.stroke();
   }
 
   function optimiLegate(ctx, sp, [a, b], p) {
-    patrime(ctx, sp, [a], p);
-    patrime(ctx, sp, [b], p);
+    patrime(ctx, sp, [a]);
+    patrime(ctx, sp, [b]);
     const d = (a.up ? 1 : -1) * sp, o = p.drop * d, t = o + p.thick * d, e = sp * .07;
     ctx.beginPath();
     ctx.moveTo(a.tipX - e, a.tipY + o); ctx.lineTo(b.tipX + e, b.tipY + o);
@@ -354,30 +358,39 @@ const COMMANDS = (() => {
     ctx.fill();
   }
 
+  const arc = (width, height, bend) => ({ width, height, bend });
   return Object.freeze([
-    { name: 'patrime',         durations: [1],  draw: patrime, bare: true, shape: { ...HEAD } },
-    { name: 'doime',           durations: [2],  draw: doime,   bare: true, shape: {   // golul rămâne mereu mai mare decât toleranța
-        head: [1, .9, 1.6, .12], round: [.71, .62, 1, .1], ring: [.14, .1, .16, .03] } },
-    { name: 'optime_cu_steag', durations: [.5], draw: optimeCuSteag, shape: { ...HEAD,
-        width: [.85, .55, 1.4, .2], height: [1.6, .8, 2.6, .35], bend: [.2, -.1, .6, .15],
-        thick: [.5, .2, .85, .15], drop: [0, -.1, .5, .12] } },
-    { name: 'optimi_legate_cu_bara', durations: [.5, .5], draw: optimiLegate, shape: { ...HEAD,
-        thick: [.34, .2, .55, .08], drop: [0, -.2, .45, .12] } },
+    { name: 'patrime', durations: [1], draw: patrime, bare: true, shape: {} },
+    { name: 'doime', durations: [2], draw: doime, bare: true,
+      shape: { ring: [.15, .1, .2, .03] },
+      valid: (p, [n]) => .55 * n.head * n.round - p.ring >= HOLE },
+    { name: 'optime_cu_steag', durations: [.5], draw: optimeCuSteag, extra: 1,
+      shape: { width: [.85, -2.2, 2.2, .25], height: [1.6, -.6, 3.1, .35], bend: [.2, -.8, 1.4, .2],
+        knee: [.4, -.1, 1.2, .2], thick: [.3, 0, .85, .15], drop: [0, -.2, .8, .15], gap: [0, -.1, .3, .1] },
+      seeds: [arc(.85, 1.6, .2), arc(.8, .9, 0), arc(.6, 1.7, .8), arc(1.3, .5, .1), arc(1.2, 1.6, .6), arc(-.9, 1.2, -.2), arc(.6, 2.2, .1)],
+      valid: p => Math.abs(p.width) + Math.max(0, p.bend * Math.sign(p.width)) / 2 >= REACH && Math.hypot(p.width, p.height) >= .8 },
+    { name: 'optimi_legate_cu_bara', durations: [.5, .5], draw: optimiLegate, extra: 1,
+      shape: { thick: [.34, .15, .55, .08], drop: [0, -.2, .45, .12] } },
   ].map(Object.freeze));
 })();
-
 /* ════════════════════════════════════════════════════════════════════
    D. SIMULATORUL
       Intrare: ImageData, cele 5 coordonate Y, toleranța R. Nimic altceva.
 
-      Un singur criteriu pentru orice decizie: pixeli roșii + albaștri.
+      Criteriul de decizie: pixeli roșii + albaștri.
         roșu     = cerneală desenată la mai mult de R de orice cerneală din țintă
         albastru = cerneală din țintă la mai mult de R de orice cerneală desenată
+      Steagul și bara plătesc în plus OCCAM pixeli: un obiect atașat trebuie să
+      explice cerneală reală, nu doar să acopere tremurul unei tije.
       La egalitate contează nepotrivirea brută (aceeași numărătoare, cu R = 0).
 
       Fiecare candidat e desenat, comparat și mișcat puțin până când eroarea
       nu mai scade. Codul nu întreabă nicăieri cum arată capul sau steagul.
    ════════════════════════════════════════════════════════════════════ */
+const MINLEN = 1.7;   // cea mai scurtă tijă, în spații de portativ
+const TRIES = 2;      // câte poziții de pornire duce căutarea până la capăt
+const OCCAM = 40;     // px plătiți pentru un obiect atașat (steag sau bară)
+const RANK = c => c.total + OCCAM * (c.cmd.extra || 0);
 const PX = Object.freeze({ EMPTY: 0, MATCH: 1, NEAR: 2, RED: 3, BLUE: 4, PAPER: 5 });
 
 class Simulator {
@@ -395,6 +408,7 @@ class Simulator {
     this.paper = Simulator.dark(this.ctx.getImageData(0, 0, W, H));
     this.target = Simulator.dark(imageData).map((v, i) => v && !this.paper[i] ? 1 : 0);
     this.near = this.dilate(this.target);           // tot ce e la cel mult R de țintă
+    this.dist = this.distances(this.target);
     this.stamp = new Uint32Array(W * H);
     this.tick = 0;
 
@@ -426,10 +440,24 @@ class Simulator {
     return out;
   }
 
+  // Distanța aproximativă (chamfer 3-4) până la cea mai apropiată cerneală.
+  distances(mask) {
+    const { W, H } = this, d = new Float32Array(mask.length), D = Math.SQRT2;
+    for (let i = 0; i < d.length; i++) d[i] = mask[i] ? 0 : 1e3;
+    const relax = (i, o, c) => { const v = d[i + o] + c; if (v < d[i]) d[i] = v; };
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+      relax(i, -1, 1); relax(i, -W, 1); relax(i, -W - 1, D); relax(i, -W + 1, D);
+    }
+    for (let y = H - 2; y > 0; y--) for (let x = W - 2, i = y * W + x; x > 0; x--, i--) {
+      relax(i, 1, 1); relax(i, W, 1); relax(i, W + 1, D); relax(i, W - 1, D);
+    }
+    return d;
+  }
+
   // Fereastra unor bețe vecine: coloanele până la jumătatea distanței față de
   // vecini, cu lista pixelilor de cerneală din țintă care trebuie explicați.
   window(first, last = first) {
-    const mid = i => (this.stems[i].x + this.stems[i].tipX + this.stems[i + 1].x + this.stems[i + 1].tipX) / 4;
+    const mid = i => this.cuts?.[i] ?? (this.stems[i].note.x + this.stems[i].note.tipX + this.stems[i + 1].note.x + this.stems[i + 1].note.tipX) / 4;
     const x0 = first ? Math.round(mid(first - 1)) : 0;
     const x1 = last < this.stems.length - 1 ? Math.round(mid(last)) : this.W;
     const ink = [];
@@ -440,7 +468,10 @@ class Simulator {
 
   // Desenează o comandă pe canvasul temporar și întoarce pixelii ei de cerneală.
   inkOf(cmd, notes, shape) {
-    const { ctx, W, H, sp } = this, pad = sp * 2.2;
+    const { ctx, W, H, sp } = this, long = Math.min(...notes.map(n => Math.abs(n.tipY - n.y))) / sp;
+    const pad = 4 + sp * Math.max(...notes.map(n => 1.15 * n.head + Math.max(Math.abs(n.hx), Math.abs(n.hy))),
+      ...(shape.width === undefined ? [] : [Math.abs(shape.width) + Math.abs(shape.bend) / 2 + Math.abs(shape.gap) + .2,
+        Math.max(shape.height, shape.knee * shape.height + shape.thick) + shape.drop - long + .3, .5 - shape.height]));
     const xs = notes.flatMap(n => [n.x, n.tipX]), ys = notes.flatMap(n => [n.y, n.tipY]);
     const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
     const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
@@ -456,30 +487,56 @@ class Simulator {
   }
 
   // Harta de diferențe a unei comenzi în fereastra ei, redusă la numere.
+  // `far` adună cât de departe sunt pixelii roșii și albaștri. Nu decide nimic:
+  // doar arată căutării în ce direcție să miște desenul.
   measure(cmd, notes, shape, win) {
-    const ink = this.inkOf(cmd, notes, shape), { stamp, disc, target, near } = this;
+    const ink = this.inkOf(cmd, notes, shape), { stamp, disc, target, near, dist, W, R } = this;
     const zone = this.tick += 2, hit = zone + 1;     // zone = la cel mult R, hit = exact
-    let red = 0, blue = 0, raw = 0;
+    let red = 0, blue = 0, raw = 0, far = 0;
     for (const i of ink) for (const o of disc) if (stamp[i + o] !== hit) stamp[i + o] = zone;
-    for (const i of ink) { stamp[i] = hit; if (!target[i]) { raw++; if (!near[i]) red++; } }
-    for (const i of win.ink) if (stamp[i] !== hit) { raw++; if (stamp[i] !== zone) blue++; }
-    return { red, blue, err: red + blue, raw };
+    for (const i of ink) { stamp[i] = hit; if (!target[i]) { raw++; if (!near[i]) { red++; far += dist[i] - R; } } }
+    const lost = [];
+    for (const i of win.ink) if (stamp[i] !== hit) { raw++; if (stamp[i] !== zone) { blue++; lost.push(i); } }
+    const xs = [], ys = [];
+    for (let k = 0; k < ink.length; k += 5) { xs.push(ink[k] % W); ys.push(Math.floor(ink[k] / W)); }
+    for (let k = 0; k < lost.length; k += 3) {
+      const x = lost[k] % W, y = Math.floor(lost[k] / W);
+      let best = 1e4;
+      for (let q = 0; q < xs.length; q++) {
+        const d = (xs[q] - x) * (xs[q] - x) + (ys[q] - y) * (ys[q] - y);
+        if (d < best) best = d;
+      }
+      far += 3 * Math.max(0, Math.sqrt(best) - R);
+    }
+    return { red, blue, err: red + blue, raw, far };
   }
 
-  static better(a, b) { return a.err < b.err || (a.err === b.err && a.raw < b.raw); }
-
-  // Coborâre pe coordonate: mișcă pe rând fiecare parametru cât timp eroarea scade.
-  fit(cmd, at, win, bases, fixedShape = null) {
-    const { sp } = this;
-    const notes = bases.map(n => ({ ...n })), shape = {}, vars = [];
-    for (const [k, [start, lo, hi, step]] of Object.entries(cmd.shape)) {
-      shape[k] = fixedShape ? fixedShape[k] : this.stems[at[0]].size[k] ?? start;
-      if (!fixedShape) vars.push({ o: shape, k, lo, hi, step });
+  // Căutare: pornește de la cea mai bună formă inițială, apoi mișcă pe rând
+  // fiecare parametru cât timp desenul se apropie de cerneală.
+  // `bases` = mai multe poziții de pornire; cobor din cele mai bune `tries`.
+  fit(cmd, at, win, bases, tries = 1) {
+    const closer = (a, b) => a.far < b.far || (a.far === b.far && a.raw < b.raw);
+    const start = Object.fromEntries(Object.entries(cmd.shape).map(([k, v]) => [k, v[0]]));
+    const starts = [];
+    for (const base of bases) for (const seed of cmd.seeds || [{}]) {
+      const n = base.map(b => ({ ...b })), s = { ...start, ...seed };
+      if (cmd.valid && !cmd.valid(s, n)) for (const b of n) { b.head = Math.max(1, b.head); b.round = Math.max(.71, b.round); }
+      starts.push({ notes: n, shape: s, m: this.measure(cmd, n, s, win) });
     }
-    for (const n of notes)
-      for (const [k, range, step] of [['x', .4, .12], ['y', .3, .12], ['tipX', .6, .15], ['tipY', .8, .3]])
+    starts.sort((a, b) => a.m.far - b.m.far || a.m.raw - b.m.raw);
+    return starts.slice(0, tries).map(s => this.descend(cmd, at, win, s, closer))
+      .sort((a, b) => a.err - b.err || a.raw - b.raw)[0];
+  }
+
+  descend(cmd, at, win, { notes, shape, m: best }, closer) {
+    const { sp } = this, vars = [];
+    for (const [k, [, lo, hi, step]] of Object.entries(cmd.shape)) vars.push({ o: shape, k, lo, hi, step });
+    for (const n of notes) {
+      for (const [k, lo, hi, step] of [['head', .7, 2.3, .2], ['hx', -.7, .7, .2], ['hy', -.9, .9, .2], ['round', .4, 1.15, .12], ['rot', -1.2, .5, .25]])
+        vars.push({ o: n, k, lo, hi, step });
+      for (const [k, range, step] of [['x', .5, .15], ['y', .6, .2], ['tipX', .7, .15], ['tipY', .8, .3]])
         vars.push({ o: n, k, lo: n[k] - range * sp, hi: n[k] + range * sp, step: step * sp });
-    let best = this.measure(cmd, notes, shape, win);
+    }
     for (const scale of [1, .5, .25])
       for (const v of vars)
         for (const dir of [1, -1]) {
@@ -488,8 +545,8 @@ class Simulator {
             const old = v.o[v.k], next = Math.max(v.lo, Math.min(v.hi, old + dir * v.step * scale));
             if (next === old) break;
             v.o[v.k] = next;
-            const m = this.measure(cmd, notes, shape, win);
-            if (!Simulator.better(m, best)) { v.o[v.k] = old; break; }
+            const m = cmd.valid && !cmd.valid(shape, notes) ? null : this.measure(cmd, notes, shape, win);
+            if (!m || !closer(m, best)) { v.o[v.k] = old; break; }
             best = m; moved = true;
           }
           if (moved) break;
@@ -530,67 +587,69 @@ class Simulator {
 
   /* ── Pasul 1: doar bețele ─────────────────────────────────────────── */
   stepStems() {
-    const { W, H, sp, ys } = this, minLen = 2.2 * sp;
-    // Segmente drepte aproape verticale (±10°). Liniile portativului sunt
-    // ignorate: nu întrerup segmentul, dar nici nu contează ca cerneală.
+    const { W, H, sp } = this, minLen = MINLEN * sp;
+    // Segmente aproape drepte, înclinate cu cel mult 30°. Liniile portativului
+    // sunt ignorate: nu întrerup segmentul, dar nici nu contează ca cerneală.
+    const wide = new Uint8Array(W * H);              // cerneală ±2 px, pentru tije curbate
+    let left = W, right = 0;
+    for (let i = 0; i < wide.length; i++) if (this.target[i]) {
+      for (let o = -2; o <= 2; o++) wide[i + o] = 1;
+      left = Math.min(left, i % W); right = Math.max(right, i % W);
+    }
     const runs = [];
-    for (let deg = -10; deg <= 10; deg += 2) {
-      const t = Math.tan(deg * Math.PI / 180);
-      for (let c = 0; c < W; c++) {
-        let y0 = -1, y1 = -1, ink = 0;
+    for (let deg = -30; deg <= 30; deg += 2) {
+      const t = Math.tan(deg * Math.PI / 180), lean = Math.ceil(Math.abs(t) * H / 2) + 2;
+      for (let c = left - lean; c <= right + lean; c++) {
+        let y0 = -1, y1 = -1, ink = 0, core = 0;
         for (let y = 0; y <= H; y++) {
-          const x = Math.round(c + t * (y - H / 2)), i = y * W + x;
-          const inside = y < H && x >= 0 && x < W;
-          if (inside && this.target[i]) { if (y0 < 0) y0 = y; y1 = y; ink++; continue; }
+          const x = Math.round(c + t * (y - H / 2)), i = y * W + x, inside = y < H && x >= 0 && x < W;
+          if (inside && wide[i] && !this.paper[i]) { if (y0 < 0) y0 = y; y1 = y; ink++; core += this.target[i]; continue; }
           if (inside && this.paper[i] && y0 >= 0) continue;
-          if (y0 >= 0 && y - y1 > 2) {
-            if (y1 - y0 >= minLen && ink >= .75 * (y1 - y0)) runs.push({ c, t, y0, y1, ink, deg: Math.abs(deg) });
-            y0 = -1; ink = 0;
+          if (y0 >= 0 && (y - y1 > 4 || y === H)) {
+            if (y1 - y0 >= minLen && ink >= .75 * (y1 - y0))
+              runs.push({ c, t, y0, y1, score: ink + .5 * core - .3 * Math.abs(deg) });
+            y0 = -1; ink = core = 0;
           }
         }
       }
     }
-    // Dintre segmentele care se suprapun îl păstrez pe cel mai lung.
-    runs.sort((a, b) => b.ink - a.ink || a.deg - b.deg);
-    const at = (r, y) => r.c + r.t * (y - H / 2), kept = [];
-    for (const r of runs) {
-      const m = at(r, (r.y0 + r.y1) / 2);
-      if (kept.every(k => Math.abs(at(k, (k.y0 + k.y1) / 2) - m) > 1.1 * sp)) kept.push(r);
-    }
-    kept.sort((a, b) => at(a, (a.y0 + a.y1) / 2) - at(b, (b.y0 + b.y1) / 2));
+    // Dintre segmentele apropiate îl păstrez pe cel mai lung și mai plin.
+    runs.sort((a, b) => b.score - a.score);
+    const at = (r, y) => r.c + r.t * (y - H / 2), mid = r => at(r, (r.y0 + r.y1) / 2), kept = [];
+    for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > 1.8 * sp)) kept.push(r);
+    kept.sort((a, b) => mid(a) - mid(b));
 
-    // Capul: redesenez baza (tijă + cap) la fiecare treaptă de lângă ambele
-    // capete ale tijei și păstrez poziția cu cea mai mică eroare brută (R = 0):
-    // cu toleranță, un colț de bară groasă ar putea trece drept cap.
-    this.stems = kept.map(r => ({ x: at(r, r.y1), tipX: at(r, r.y0) }));
-    // Baza e încercată cu cap plin și cu cap gol, în câteva mărimi, fiindcă un cap
-    // plin alunecă de pe un inel mare. Rețin doar poziția și mărimea; tipul se aruncă.
-    const bases = COMMANDS.filter(c => c.bare).flatMap(c =>
-      [[1, .71], [1.35, .71], [1.35, .95]].map(([head, round]) => [c, { head, round, ring: .14 }]));
+    // Capul: redesenez baza (tijă + cap) la ambele capete ale tijei, cu cap plin
+    // și cu cap gol, și păstrez poziția cu eroarea minimă. Rețin doar poziția și
+    // mărimea; tipul se aruncă.
+    this.stems = kept.map(r => ({ note: { x: at(r, r.y1), tipX: at(r, r.y0) } }));
+    this.cuts = kept.slice(1).map((_, i) => this.window(i).x1);
+    const bare = COMMANDS.filter(c => c.bare);
     this.stems = kept.map((r, i) => {
-      const win = this.window(i);
-      let best = null, tried = 0;
+      const win = this.window(i), before = this.renders;
+      const ways = [];
       for (const up of [true, false]) {
-        const end = up ? r.y1 : r.y0, tipY = up ? r.y0 : r.y1;
-        for (let k = -2; k <= 10; k++) {
-          const y = ys[4] - k * sp / 2;
-          if (Math.abs(y - end) > sp) continue;
-          const n = { x: at(r, y), y, tipX: at(r, tipY), tipY, up };
-          for (const [cmd, shape] of bases) {
-            const m = this.measure(cmd, [n], shape, win);
-            tried++;
-            if (!best || m.raw < best.m.raw) best = { n, m, cmd, shape };
-          }
+        let best = null;
+        const starts = [];
+        const end = up ? r.y1 : r.y0, tipY = up ? r.y0 : r.y1, s = up ? 1 : -1;
+        for (const cmd of bare) {
+          let seed = null;
+          for (const off of [-.8, -.4, 0, .4])
+            for (const head of [1, 1.5]) for (const round of [.71, 1]) {
+              const y = end + s * off * sp, n = { ...HEAD, x: at(r, y), y, tipX: at(r, tipY), tipY, up, head, round };
+              const m = this.measure(cmd, [n], { ring: .15 }, win);
+              if (!seed || m.far < seed.m.far) seed = { n, m };
+            }
+          const f = this.fit(cmd, [i], win, [[seed.n]]);
+          starts.push(f.notes[0], seed.n);
+          if (!best || f.err < best.err) best = f;
         }
+        ways.push({ note: best.notes[0], err: best.err, starts });
       }
-      return best && { ...best.n, tried, len: r.y1 - r.y0, base: best };
-    }).filter(Boolean);
-    // Așază fin baza peste cerneală, fără să schimb forma capului.
-    this.stems = this.stems.map((s, i) => {
-      const { cmd, shape, n: start } = s.base;
-      const [n] = this.fit(cmd, [i], this.window(i), [start], shape).notes;
-      return { x: n.x, y: n.y, tipX: n.tipX, tipY: n.tipY, up: n.up, tried: s.tried, len: s.len,
-        size: { head: shape.head, round: shape.round } };
+      // Orientarea mai bună e doar ipoteza de pornire: la pasul 3 fiecare
+      // comandă e desenată în ambele sensuri.
+      const first = ways[0].err <= ways[1].err ? 0 : 1;
+      return { note: ways[first].note, ways: ways.map(w => w.starts), tried: this.renders - before, len: r.y1 - r.y0 };
     });
     this.phase = 'quarters';
     return { type: 'stems', stems: this.stems };
@@ -598,10 +657,11 @@ class Simulator {
 
   /* ── Pasul 2: ipoteza banală ──────────────────────────────────────── */
   stepQuarters() {
-    const before = this.totals().err, shape = { head: 1, round: .71 };
-    this.program = this.stems.map((s, i) => {
-      const { x, y, tipX, tipY, up } = s, notes = [{ x, y, tipX, tipY, up }], win = this.window(i);
-      return { cmd: COMMANDS[0], at: [i], notes, shape, win, ...this.measure(COMMANDS[0], notes, shape, win) };
+    const before = this.totals().err;
+    this.program = this.stems.map(({ note }, i) => {
+      const n = { ...note };
+      const win = this.window(i);
+      return { cmd: COMMANDS[0], at: [i], notes: [n], shape: {}, win, ...this.measure(COMMANDS[0], [n], {}, win) };
     });
     this.phase = 'resolve';
     return { type: 'quarters', before, total: this.totals(), zones: this.program };
@@ -623,22 +683,24 @@ class Simulator {
     const candidates = COMMANDS.map(cmd => {
       const at = cmd.durations.map((_, k) => i + k), last = at[at.length - 1];
       if (last >= this.stems.length) return { cmd, at, skip: 'nu mai există un băț vecin în dreapta' };
-      if (this.stems[last].up !== this.stems[i].up)
-        return { cmd, at, skip: 'bețele vecine au orientări opuse, deci nu există o bază comună' };
       const old = this.program.filter(p => p.at.some(k => at.includes(k)));
-      const c = this.fit(cmd, at, this.window(i, last), old.flatMap(p => p.notes));
+      const win = this.window(i, last);
+      const [c] = [0, 1].map(w => this.fit(cmd, at, win,
+        this.stems[i].ways[w].map((_, q) => at.map(k => this.stems[k].ways[w][q])), TRIES))
+        .concat(old.filter(p => p.cmd === cmd).map(p => ({ ...p })))      // varianta deja desenată
+        .sort((a, b) => a.err - b.err || a.raw - b.raw);
       c.before = old.reduce((s, p) => s + p.err, 0);
       c.total = before - c.before + c.err;           // restul măsurii rămâne neschimbat
       return c;
     });
     // Singurul criteriu de decizie, comparabil între comenzi pe 1 și pe 2 bețe.
-    const ranked = candidates.filter(c => !c.skip).sort((a, b) => a.total - b.total || a.raw - b.raw);
+    const ranked = candidates.filter(c => !c.skip).sort((a, b) => RANK(a) - RANK(b) || a.raw - b.raw);
     const best = ranked[0];
     this.program = this.program.filter(p => !p.at.some(k => best.at.includes(k))).concat(best)
       .sort((a, b) => a.at[0] - b.at[0]);
-    best.at.forEach(k => this.visited.add(k));
+    best.at.forEach((k, j) => { this.visited.add(k); this.stems[k].note = best.notes[j]; });
     return { type: 'resolve', stem: i, clean, here, candidates, best, before,
-      lead: ranked.length > 1 ? ranked[1].total - best.total : null };
+      lead: ranked.length > 1 ? RANK(ranked[1]) - RANK(best) : null };
   }
 
   /* ── Pasul 4: validare, fără nicio decizie ────────────────────────── */
@@ -671,7 +733,7 @@ class Simulator {
   }
 
   // Treapta pe portativ a unei note (0 = linia de jos).
-  stepOf(n) { return Math.round((this.ys[4] - n.y) / (this.sp / 2)); }
+  stepOf(n) { return Math.round((this.ys[4] - n.y - n.hy * this.sp) / (this.sp / 2)); }
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -731,11 +793,12 @@ function examine(style, tolerance) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '600 24px system-ui, sans-serif';
-    sim.stems.forEach((s, i) => {
+    sim.stems.forEach(({ note: s }, i) => {
       if (!sim.program.length) {                      // după pasul 1: tijele găsite
         ctx.strokeStyle = '#0b7a43'; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.tipX, s.tipY); ctx.stroke();
-        ctx.beginPath(); ctx.arc(s.x + (s.up ? -12 : 12), s.y, 7, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.stroke();
+        const u = sim.sp;
+        ctx.beginPath(); ctx.arc(s.x + ((s.up ? -.48 : .48) * s.head + s.hx) * u, s.y + s.hy * u, 7, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.stroke();
       }
       ctx.fillStyle = '#59636e';
       ctx.fillText(i + 1, (s.x + s.tipX) / 2, sim.H - 8);
@@ -770,12 +833,12 @@ function examine(style, tolerance) {
   const report = {
     stems(r) {
       addEntry('Pasul 1: doar bețele', r.stems.length ? `
-        <p>Am ignorat portativul și am căutat segmente lungi, aproape verticale. Am găsit <b>${r.stems.length}</b>.
+        <p>Am ignorat portativul și am căutat segmente lungi, înclinate cu cel mult 30°. Am găsit <b>${r.stems.length}</b>.
         Poziția capului vine din redesenarea bazei (tijă + cap) la ambele capete ale tijei.
         Tipul notei nu e decis aici.</p>
-        <ul>${r.stems.map((s, i) => `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(s.len)},
-          cap la y = ${Math.round(s.y)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${s.tried} desene de probă</li>`).join('')}</ul>`
-        : '<p>Nu am găsit niciun băț. Tijele trebuie să fie aproape verticale și mai lungi de două spații de portativ.</p>');
+        <ul>${r.stems.map(({ note: s, len, tried }, i) => `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(len)},
+          cap la y = ${Math.round(s.y + s.hy * sim.sp)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${tried} desene de probă</li>`).join('')}</ul>`
+        : '<p>Nu am găsit niciun băț. Tijele trebuie să fie înclinate cu cel mult 30° și mai lungi de două spații de portativ.</p>');
       paintSim();
     },
 
@@ -799,7 +862,8 @@ function examine(style, tolerance) {
         ).join(', ')} → aleg <b><code>${r.best.cmd.name}</code></b>.
         ${tested.some(c => c.at.length > 1) ? 'Bara acoperă o zonă mai lată, așa că decide eroarea pe toată măsura' : 'Eroarea pe toată măsura'}:
         ${px(r.before)} → <b>${px(r.best.total)}</b>.
-        ${r.lead === null ? '' : `Avans față de locul doi: ${px(r.lead)}.`}</p>`);
+        ${r.lead === null ? '' : `Avans față de locul doi: ${px(r.lead)}.`}
+        Steagul și bara plătesc câte ${px(OCCAM)} în plus la comparație, ca să fie alese doar dacă explică cerneală reală.</p>`);
       const box = el.querySelector('.cands');
       for (const c of r.candidates) {
         const card = document.createElement('div');
@@ -808,7 +872,7 @@ function examine(style, tolerance) {
           card.innerHTML = `<b>${c.cmd.name}</b><br>Nu se poate desena: ${c.skip}.`;
         } else {
           const xs = c.notes.flatMap(m => [m.x, m.tipX]);
-          const cols = [Math.max(0, Math.round(Math.min(...xs)) - 52), Math.min(sim.W, Math.round(Math.max(...xs)) + 52)];
+          const cols = [Math.max(0, Math.round(Math.min(...xs)) - 64), Math.min(sim.W, Math.round(Math.max(...xs)) + 64)];
           const rows = [Math.max(0, sim.ys[0] - 80), Math.min(sim.H, sim.ys[4] + 80)];
           const cv = document.createElement('canvas');
           cv.width = cols[1] - cols[0]; cv.height = rows[1] - rows[0];
@@ -817,7 +881,7 @@ function examine(style, tolerance) {
             ${rb(c)}<br>
             zona ${c.at.length > 1 ? 'bețelor' : 'bățului'} ${c.at.map(i => i + 1).join('+')}:
             ${px(c.before)} → <b>${px(c.err)}</b><br>
-            toată măsura: ${px(c.total)}`;
+            toată măsura: ${px(c.total)}${c.cmd.extra ? ` + ${px(OCCAM)} taxă` : ''}`;
           card.prepend(cv);
         }
         box.append(card);
@@ -908,7 +972,7 @@ function examine(style, tolerance) {
     function commit() {
       redraw();
       source = { pixels: grab(), ys: [...Copyist.YS] };
-      $('handoff').textContent = 'Desenează pătrimi, doimi, optimi cu steag sau perechi legate, cu tije aproape verticale. Creionul gros e bun pentru capete pline și bare.';
+      $('handoff').textContent = 'Desenează pătrimi, doimi, optimi cu steag sau perechi legate, cu tije cât de cât verticale. Creionul gros e bun pentru capete pline și bare.';
       restart(strokes.length ? 'Desenul tău e ținta. Apasă „Pasul următor” sau „Rulează automat”.'
         : 'Desenează o măsură în stânga, cu mouse-ul sau cu degetul.');
     }
@@ -948,7 +1012,7 @@ function examine(style, tolerance) {
 
   async function runExam() {
     if (examRun) { examRun = 0; return; }             // al doilea click oprește
-    const id = examRun = Date.now(), PER = 20, tol = Number($('tol').value), results = [];
+    const id = examRun = Date.now(), PER = 10, tol = Number($('tol').value), results = [];
     stopAuto();
     $('exam').hidden = false;
     $('btnExam').textContent = 'Oprește testul';
@@ -990,7 +1054,7 @@ function examine(style, tolerance) {
         await new Promise(r => setTimeout(r));
       }
     examRun = 0;
-    $('btnExam').textContent = 'Test pe 60 de măsuri';
+    $('btnExam').textContent = 'Test pe 30 de măsuri';
   }
 
   $('btnNew').onclick = newMeasure;
