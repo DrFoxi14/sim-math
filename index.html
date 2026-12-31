@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMR prin simulator invers</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #e9ecef; --panel: #fff; --ink: #14181d; --muted: #59636e; --line: #cdd3da;
+    --red: #d81e2c; --blue: #1763e0; --ok: #0b7a43;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px;
+  }
+  h1, h2 { margin: 0; line-height: 1.25; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit; font-weight: 600; min-height: 42px; padding: 0 16px; cursor: pointer;
+    color: var(--ink); background: var(--panel); border: 1px solid #98a2ad; border-radius: 6px;
+  }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #333c46; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, #log:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+  .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+  .half { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .half canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; min-height: 26px; }
+  .score { font-variant-numeric: tabular-nums; font-size: 14px; }
+  .r { color: var(--red); font-weight: 600; }
+  .b { color: var(--blue); font-weight: 600; }
+  .note { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13.5px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; }
+  #program { font-family: var(--mono); font-size: 13px; min-height: 3em; overflow-wrap: anywhere; }
+
+  .logbox { flex: 1; min-height: 380px; display: flex; flex-direction: column; overflow: hidden; }
+  .logbox h2 { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #log { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 14px 14px; }
+  .entry { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .entry:last-child { border-bottom: 0; }
+  .entry h3 { margin: 0 0 4px; font-size: 15px; }
+  .entry p { margin: 4px 0; max-width: 100ch; }
+  .entry ul { margin: 4px 0; padding-left: 20px; }
+  .cands { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .cand { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .cand.win { border: 2px solid var(--ok); padding: 7px 9px; }
+  .cand canvas { display: block; height: 150px; width: auto; max-width: 100%; margin: 0 auto 6px; }
+  .cand b { font-family: var(--mono); }
+  .cand .pick { color: var(--ok); font-weight: 700; }
+  .cand.na { color: var(--muted); max-width: 210px; }
+  .verdict { font-size: 18px; font-weight: 700; }
+  .verdict.ok { color: var(--ok); }
+  .verdict.bad { color: var(--red); }
+
+  @media (max-width: 820px) {
+    .halves { grid-template-columns: 1fr; }
+    .controls { width: 100%; }
+    .controls button { flex: 1 1 auto; }
+    .logbox { min-height: 460px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>OMR prin simulator invers: o măsură în 4/4</h1>
+  <div class="controls">
+    <button id="btnNew">Generează măsură nouă</button>
+    <button id="btnStep" class="primary">Pasul următor</button>
+    <button id="btnAuto">Rulează automat</button>
+  </div>
+</header>
+
+<main class="halves">
+  <section class="panel half">
+    <div class="head"><h2>Ținta</h2></div>
+    <canvas id="target" width="960" height="300" role="img" aria-label="Măsura generată aleatoriu"></canvas>
+    <p class="note" id="handoff"></p>
+  </section>
+  <section class="panel half">
+    <div class="head"><h2>Simulatorul</h2><span class="score" id="score"></span></div>
+    <canvas id="sim" width="960" height="300" role="img" aria-label="Reconstrucția simulatorului și harta de diferențe"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>potrivit</span>
+      <span><i style="background:var(--red)"></i>desenat în plus</span>
+      <span><i style="background:var(--blue)"></i>neexplicat din țintă</span>
+    </div>
+    <div id="program"></div>
+  </section>
+</main>
+
+<section class="panel logbox">
+  <h2>Jurnal</h2>
+  <div id="log" tabindex="0" role="log" aria-label="Jurnalul simulatorului"></div>
+</section>
+
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════════
+   A. GRAVORUL: geometria de desenare, comună generatorului și simulatorului.
+      Știe doar să deseneze o comandă la o poziție. Nu ține minte nimic.
+      O „bază” = { x, y, up }: marginea stângă a tijei, centrul capului pe Y,
+      orientarea tijei.
+   ════════════════════════════════════════════════════════════════════ */
+const Engraver = (() => {
+  const geo = ys => {
+    const sp = (ys[4] - ys[0]) / 4;               // distanța dintre două linii
+    return { sp, stemW: Math.round(sp * .15), lineW: Math.round(sp * .1) };
+  };
+
+  function staff(ctx, ys) {
+    const { lineW } = geo(ys);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.fillStyle = '#000';
+    for (const y of ys) ctx.fillRect(0, y - lineW / 2, ctx.canvas.width, lineW);
+  }
+
+  function head(ctx, g, n, open) {
+    const cx = n.up ? n.x + g.stemW - g.sp * .6 : n.x + g.sp * .6;
+    ctx.beginPath();
+    ctx.ellipse(cx, n.y, g.sp * .65, g.sp * .46, -.35, 0, Math.PI * 2);
+    if (open) {
+      ctx.closePath();
+      ctx.moveTo(cx + g.sp * .5 * Math.cos(-.6), n.y + g.sp * .5 * Math.sin(-.6));
+      ctx.ellipse(cx, n.y, g.sp * .5, g.sp * .25, -.6, 0, Math.PI * 2);
+    }
+    ctx.fill('evenodd');
+  }
+
+  const stemEnd = (g, n) => n.y + (n.up ? -1 : 1) * Math.round(g.sp * 3.5);
+
+  function stem(ctx, g, n, end) {
+    const start = n.y + (n.up ? -1 : 1) * Math.round(g.sp * .15);
+    ctx.fillRect(n.x, Math.min(start, end), g.stemW, Math.abs(end - start));
+  }
+
+  function flag(ctx, g, n) {
+    const e = stemEnd(g, n), d = n.up ? g.sp : -g.sp, s = g.sp, x = n.x + 1;
+    ctx.beginPath();
+    ctx.moveTo(x, e);
+    ctx.bezierCurveTo(x + .2 * s, e + .85 * d, x + 1.45 * s, e + 1.05 * d, x + .85 * s, e + 2.4 * d);
+    ctx.bezierCurveTo(x + 1.1 * s, e + 1.5 * d, x + .6 * s, e + 1.1 * d, x, e + .95 * d);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Capetele de tijă pentru două note legate: panta barei e jumătate din
+  // intervalul melodic, iar tija mai scurtă rămâne de 3 spații.
+  function beamEnds(g, a, b) {
+    const s = a.up ? -1 : 1, half = (b.y - a.y) / 4;
+    const mid = (a.up ? Math.min(a.y + half, b.y - half) : Math.max(a.y + half, b.y - half)) + s * g.sp * 3;
+    return [Math.round(mid - half), Math.round(mid + half)];
+  }
+
+  const quarter = (ctx, g, [n]) => { head(ctx, g, n, false); stem(ctx, g, n, stemEnd(g, n)); };
+  const half    = (ctx, g, [n]) => { head(ctx, g, n, true);  stem(ctx, g, n, stemEnd(g, n)); };
+  const flagged = (ctx, g, [n]) => { quarter(ctx, g, [n]); flag(ctx, g, n); };
+  const beamed  = (ctx, g, [a, b]) => {
+    const [ea, eb] = beamEnds(g, a, b), t = (a.up ? 1 : -1) * g.sp * .5;
+    head(ctx, g, a, false); stem(ctx, g, a, ea);
+    head(ctx, g, b, false); stem(ctx, g, b, eb);
+    ctx.beginPath();
+    ctx.moveTo(a.x, ea); ctx.lineTo(b.x + g.stemW, eb);
+    ctx.lineTo(b.x + g.stemW, eb + t); ctx.lineTo(a.x, ea + t);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  // Baza de date de comenzi. `span` = câte tije vecine consumă comanda.
+  const DB = Object.freeze([
+    { name: 'patrime',               span: 1, durations: [1],      draw: quarter },
+    { name: 'doime',                 span: 1, durations: [2],      draw: half },
+    { name: 'optime_cu_steag',       span: 1, durations: [.5],     draw: flagged },
+    { name: 'optimi_legate_cu_bara', span: 2, durations: [.5, .5], draw: beamed },
+  ].map(Object.freeze));
+
+  return { geo, staff, DB };
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   B. GENERATORUL ȚINTEI
+      Lista de note există doar ca variabilă locală în această funcție și
+      dispare la return. În afară ies numai coordonatele celor 5 linii.
+   ════════════════════════════════════════════════════════════════════ */
+function drawRandomMeasure(canvas) {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const total = c => c.durations.reduce((a, b) => a + b, 0);
+  const ys = [110, 130, 150, 170, 190];
+  const g = Engraver.geo(ys);
+
+  let cmds;
+  do {
+    cmds = [];
+    for (let beat = 0; beat < 4;) {
+      const fits = Engraver.DB.filter(c =>
+        beat + total(c) <= 4 && (c.span === 1 || Number.isInteger(beat)));
+      const c = pick(fits);
+      cmds.push(c);
+      beat += total(c);
+    }
+  } while (new Set(cmds).size < 2);
+
+  // Spațiere: notele mai lungi primesc mai mult loc, dar nu proporțional.
+  const slots = cmds.flatMap(c => c.durations.map(d => Math.pow(d, .5)));
+  const unit = 850 / slots.reduce((a, b) => a + b, 0);
+
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  Engraver.staff(ctx, ys);
+  ctx.fillStyle = '#000';
+  const yOf = step => ys[4] - step * g.sp / 2;    // treapta 0 = linia de jos
+  let x = 55, slot = 0;
+  for (const c of cmds) {
+    const steps = [rnd(-1, 9)];
+    if (c.span === 2) steps.push(Math.max(-1, Math.min(9, steps[0] + rnd(-4, 4))));
+    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    const up = mean === 4 ? Math.random() < .5 : mean < 4;
+    const notes = steps.map(s => {
+      const w = slots[slot++] * unit;
+      const n = { x: Math.round(x + w * .25) + rnd(-5, 5), y: yOf(s), up };
+      x += w;
+      return n;
+    });
+    c.draw(ctx, g, notes);
+  }
+  return ys;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   C. SIMULATORUL
+      Intrare: ImageData + cele 5 coordonate Y. Nimic altceva.
+      Identifică simboluri într-un singur fel: desenează o comandă și
+      numără pixelii roșii + albaștri. Nicio ramură din cod nu depinde de
+      cum arată capul, steagul sau bara.
+   ════════════════════════════════════════════════════════════════════ */
+class Simulator {
+  constructor(imageData, staffYs) {
+    this.W = imageData.width;
+    this.H = imageData.height;
+    this.ys = [...staffYs];
+    this.g = Engraver.geo(this.ys);
+    this.target = Simulator.inkOf(imageData);
+
+    const tmp = document.createElement('canvas');   // canvasul temporar de probă
+    tmp.width = this.W; tmp.height = this.H;
+    this.ctx = tmp.getContext('2d', { willReadFrequently: true });
+
+    this.stems = [];
+    this.program = [];            // [{ cmd, at: [indici de tije] }]
+    this.visited = new Set();
+    this.phase = 'stems';
+  }
+
+  static inkOf({ data }) {
+    const m = new Uint8Array(data.length / 4);
+    for (let i = 0; i < m.length; i++) m[i] = data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2] < 384 ? 1 : 0;
+    return m;
+  }
+
+  // Desenează efectiv un program (portativ + comenzi) și îi întoarce cerneala.
+  render(program) {
+    Engraver.staff(this.ctx, this.ys);
+    this.ctx.fillStyle = '#000';
+    for (const { cmd, at } of program) cmd.draw(this.ctx, this.g, at.map(i => this.stems[i]));
+    return Simulator.inkOf(this.ctx.getImageData(0, 0, this.W, this.H));
+  }
+
+  // roșu = doar în simulare, albastru = doar în țintă, pe coloanele [x0, x1)
+  diff(ink, [x0, x1] = [0, this.W]) {
+    let red = 0, blue = 0;
+    for (let y = 0; y < this.H; y++)
+      for (let x = x0, i = y * this.W + x0; x < x1; x++, i++)
+        if (ink[i] !== this.target[i]) ink[i] ? red++ : blue++;
+    return { red, blue, err: red + blue };
+  }
+
+  // Zona unei tije: până la jumătatea distanței față de vecine.
+  zone(first, last = first) {
+    const cut = i => Math.round((this.stems[i].x + this.stems[i + 1].x) / 2);
+    return [first ? cut(first - 1) : 0, last < this.stems.length - 1 ? cut(last) : this.W];
+  }
+
+  step() {
+    switch (this.phase) {
+      case 'stems':    return this.stepStems();
+      case 'quarters': return this.stepQuarters();
+      case 'resolve':  return this.stepResolve();
+      default:         return null;
+    }
+  }
+
+  /* ── Pasul 1: doar bețele ─────────────────────────────────────────── */
+  stepStems() {
+    const { W, H, g } = this, ink = this.target.slice();
+    // Ignoră liniile portativului: șterge-le unde nu le traversează altă cerneală.
+    for (const y of this.ys) {
+      const a = y - g.lineW / 2, b = a + g.lineW;
+      for (let x = 0; x < W; x++)
+        if (!this.target[(a - 1) * W + x] && !this.target[b * W + x])
+          for (let r = a; r < b; r++) ink[r * W + x] = 0;
+    }
+    // Cel mai lung segment vertical continuu pe fiecare coloană.
+    const minRun = Math.round(g.sp * 2.5), segments = [];
+    for (let x = 0; x < W; x++) {
+      let best = null;
+      for (let y = 0, s = -1; y <= H; y++) {
+        const on = y < H && ink[y * W + x];
+        if (on && s < 0) s = y;
+        if (!on && s >= 0) {
+          if (y - s >= minRun && (!best || y - s > best.y1 - best.y0)) best = { y0: s, y1: y };
+          s = -1;
+        }
+      }
+      if (!best) continue;
+      const last = segments[segments.length - 1];
+      if (last && last.x + last.w === x) {
+        last.w++; last.y0 = Math.min(last.y0, best.y0); last.y1 = Math.max(last.y1, best.y1);
+      } else segments.push({ x, w: 1, ...best });
+    }
+    // Capul: redesenează baza (tijă + cap) la fiecare înălțime posibilă lângă
+    // cele două capete ale tijei și păstrează poziția cu eroarea minimă.
+    this.stems = segments;
+    const base = Engraver.DB[0];
+    const found = segments.map((s, i) => {
+      const [x0, x1] = this.zone(i);
+      let best = null, tried = 0;
+      for (const up of [true, false])
+        for (let k = -4; k <= 12; k++) {
+          const y = this.ys[0] + k * g.sp / 2;
+          if (Math.abs(y - (up ? s.y1 : s.y0)) > g.sp * .8) continue;
+          Engraver.staff(this.ctx, this.ys);
+          this.ctx.fillStyle = '#000';
+          base.draw(this.ctx, g, [{ x: s.x, y, up }]);
+          const { err } = this.diff(Simulator.inkOf(this.ctx.getImageData(0, 0, W, H)), [x0, x1]);
+          tried++;
+          if (!best || err < best.err) best = { y, up, err };
+        }
+      return { x: s.x, y0: s.y0, y1: s.y1, y: best.y, up: best.up, tried };
+    });
+    this.stems = found;
+    this.phase = 'quarters';
+    return { type: 'stems', stems: found, minRun };
+  }
+
+  /* ── Pasul 2: ipoteza banală ──────────────────────────────────────── */
+  stepQuarters() {
+    const before = this.diff(this.render([])).err;
+    this.program = this.stems.map((_, i) => ({ cmd: Engraver.DB[0], at: [i] }));
+    const ink = this.render(this.program);
+    this.phase = 'resolve';
+    return {
+      type: 'quarters', before, total: this.diff(ink),
+      zones: this.stems.map((_, i) => this.diff(ink, this.zone(i))),
+    };
+  }
+
+  /* ── Pasul 3: o zonă cu eroare pe apel ────────────────────────────── */
+  stepResolve() {
+    const now = this.render(this.program), clean = [];
+    let i = 0;
+    for (; i < this.stems.length; i++) {
+      if (this.visited.has(i)) continue;
+      if (this.diff(now, this.zone(i)).err > 0) break;
+      this.visited.add(i);
+      clean.push(i);
+    }
+    if (i === this.stems.length) return this.validate(clean);
+
+    // Fiecare comandă din baza de date, desenată în locul celor curente.
+    const candidates = Engraver.DB.map(cmd => {
+      const at = Array.from({ length: cmd.span }, (_, k) => i + k);
+      const last = i + cmd.span - 1;
+      if (last >= this.stems.length) return { cmd, at, skip: 'nu mai există un băț vecin în dreapta' };
+      if (at.some(k => this.stems[k].up !== this.stems[i].up))
+        return { cmd, at, skip: 'bețele vecine au orientări opuse, deci nu există o bază comună' };
+      const program = this.program.filter(p => !p.at.some(k => at.includes(k)));
+      program.push({ cmd, at });
+      program.sort((a, b) => a.at[0] - b.at[0]);
+      const ink = this.render(program), zone = this.zone(i, last);
+      return {
+        cmd, at, program, ink, zone,
+        local: this.diff(ink, zone),
+        before: this.diff(now, zone),
+        total: this.diff(ink).err,
+      };
+    });
+
+    // Singurul criteriu de decizie: cei mai puțini pixeli roșii + albaștri.
+    // Eroarea pe toată măsura face comparabile comenzile pe 1 și pe 2 bețe:
+    // în afara zonei testate nimic nu se schimbă.
+    let best = null;
+    for (const c of candidates) if (!c.skip && (!best || c.total < best.total)) best = c;
+
+    const before = this.diff(now).err;
+    this.program = best.program;
+    best.at.forEach(k => this.visited.add(k));
+    return { type: 'resolve', stem: i, clean, here: this.diff(now, this.zone(i)), candidates, best, before };
+  }
+
+  /* ── Pasul 4: validare, fără nicio decizie ────────────────────────── */
+  validate(clean) {
+    this.phase = 'done';
+    const durations = this.program.flatMap(p => p.cmd.durations);
+    return {
+      type: 'validate', clean, durations,
+      sum: durations.reduce((a, b) => a + b, 0),
+      total: this.diff(this.render(this.program)),
+    };
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   D. INTERFAȚA: afișează ce raportează simulatorul, nu decide nimic.
+   ════════════════════════════════════════════════════════════════════ */
+(() => {
+  const $ = id => document.getElementById(id);
+  const targetCanvas = $('target'), simCtx = $('sim').getContext('2d'), log = $('log');
+  const BLACK = [20, 24, 29], RED = [216, 30, 44], BLUE = [23, 99, 224];
+  let sim, timer = null;
+
+  const px = n => `${n} px`;
+  const rb = d => `<span class="r">${px(d.red)} roșii</span> + <span class="b">${px(d.blue)} albaștri</span>`;
+  const names = list => list.map(i => i + 1).join(', ');
+
+  function paintDiff(ctx, ink, [x0, x1] = [0, sim.W], [y0, y1] = [0, sim.H]) {
+    const img = ctx.createImageData(x1 - x0, y1 - y0);
+    for (let y = y0, o = 0; y < y1; y++)
+      for (let x = x0; x < x1; x++, o += 4) {
+        const i = y * sim.W + x, s = ink[i], t = sim.target[i];
+        const c = s && t ? BLACK : s ? RED : t ? BLUE : [255, 255, 255];
+        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function paintSim(active) {
+    const ink = sim.render(sim.program), d = sim.diff(ink), ctx = simCtx;
+    paintDiff(ctx, ink);
+    ctx.textAlign = 'center';
+    ctx.font = '600 24px system-ui, sans-serif';
+    sim.stems.forEach((s, i) => {
+      if (!sim.program.length) {                      // după pasul 1: tijele găsite
+        ctx.fillStyle = '#0b7a43';
+        ctx.fillRect(s.x - 2, s.y0, sim.g.stemW + 4, s.y1 - s.y0);
+        const cx = s.up ? s.x - 10 : s.x + 13;
+        ctx.fillRect(cx - 18, s.y - 2, 36, 4);
+      }
+      ctx.fillStyle = '#59636e';
+      ctx.fillText(i + 1, s.x + 1, sim.H - 8);
+    });
+    if (active) {
+      ctx.save();
+      ctx.strokeStyle = '#0b7a43'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+      ctx.strokeRect(active[0] + 2, 3, active[1] - active[0] - 4, sim.H - 6);
+      ctx.restore();
+    }
+    $('score').innerHTML = `${rb(d)} = <b>${px(d.err)}</b>`;
+    $('program').textContent = sim.program.length
+      ? sim.program.map(p => `${p.cmd.name}(${names(p.at)})`).join('  ')
+      : 'Nicio comandă desenată încă.';
+  }
+
+  function addEntry(title, html) {
+    const el = document.createElement('div');
+    el.className = 'entry';
+    el.innerHTML = `<h3>${title}</h3>${html}`;
+    log.append(el);
+    return el;
+  }
+
+  const cleanNote = list => !list.length ? '' :
+    `<p>${list.length === 1 ? 'Bățul' : 'Bețele'} ${names(list)}: 0 px eroare, <code>patrime</code> rămâne.</p>`;
+
+  const report = {
+    stems(r) {
+      addEntry('Pasul 1: doar bețele', `
+        <p>Am ignorat liniile portativului și am căutat segmente verticale de cel puțin ${px(r.minRun)}.
+        Am găsit <b>${r.stems.length}</b>. Înălțimea capului vine din redesenarea bazei (tijă + cap) lângă
+        ambele capete ale tijei. Tipul notei nu e decis aici.</p>
+        <ul>${r.stems.map((s, i) => `<li>Bățul ${i + 1}: x = ${s.x}, tija y = ${s.y0}–${s.y1},
+          cap la y = ${s.y}, tija în ${s.up ? 'sus' : 'jos'} (${s.tried} poziții testate)</li>`).join('')}</ul>`);
+      paintSim();
+    },
+
+    quarters(r) {
+      addEntry('Pasul 2: ipoteza banală, toate sunt pătrimi', `
+        <p>Pun <code>patrime</code> pe toate cele ${r.zones.length} bețe. Eroarea scade de la ${px(r.before)}
+        (portativ gol) la ${rb(r.total)} = <b>${px(r.total.err)}</b>.</p>
+        <ul>${r.zones.map((z, i) => `<li>Bățul ${i + 1}: ${z.err ? `${rb(z)} = ${px(z.err)}` : '0 px, explicat complet'}</li>`).join('')}</ul>`);
+      paintSim();
+    },
+
+    resolve(r) {
+      const n = r.stem + 1, tested = r.candidates.filter(c => !c.skip);
+      const el = addEntry(`Pasul 3: bățul ${n} are ${px(r.here.err)} eroare`, `
+        ${cleanNote(r.clean)}
+        <p>Zona bățului ${n}: ${rb(r.here)}. Ce altă comandă din baza mea de date are aceeași bază
+        (tijă + cap), dar explică cerneala roșie/albastră de aici?</p>
+        <div class="cands"></div>
+        <p>Bățul ${n} → testez ${tested.map(c =>
+          `<code>${c.cmd.name}</code>${c.at.length > 1 ? ` (bețele ${c.at[0] + 1}+${c.at[1] + 1})` : ''}: ${px(c.local.err)}`
+        ).join(', ')} → aleg <b><code>${r.best.cmd.name}</code></b>.
+        Eroarea pe toată măsura: ${px(r.before)} → <b>${px(r.best.total)}</b>.</p>`);
+      const box = el.querySelector('.cands');
+      for (const c of r.candidates) {
+        const card = document.createElement('div');
+        card.className = 'cand' + (c === r.best ? ' win' : c.skip ? ' na' : '');
+        if (c.skip) {
+          card.innerHTML = `<b>${c.cmd.name}</b><br>Nu se poate desena: ${c.skip}.`;
+        } else {
+          const x0 = Math.max(0, sim.stems[c.at[0]].x - 45);
+          const x1 = Math.min(sim.W, sim.stems[c.at[c.at.length - 1]].x + 48);
+          const cv = document.createElement('canvas');
+          const rows = [sim.ys[0] - 60, sim.ys[4] + 60];      // decupaj doar pentru miniatură
+          cv.width = x1 - x0; cv.height = rows[1] - rows[0];
+          paintDiff(cv.getContext('2d'), c.ink, [x0, x1], rows);
+          card.innerHTML = `<b>${c.cmd.name}</b>${c === r.best ? ' <span class="pick">✓ ales</span>' : ''}<br>
+            ${rb(c.local)}<br>
+            zona ${c.at.length > 1 ? 'bețelor' : 'bățului'} ${c.at.map(i => i + 1).join('+')}:
+            ${c.at.length > 1 ? `${px(c.before.err)} → ` : ''}<b>${px(c.local.err)}</b><br>
+            toată măsura: ${px(c.total)}`;
+          card.prepend(cv);
+        }
+        box.append(card);
+      }
+      paintSim(r.best.zone);
+    },
+
+    validate(r) {
+      const ok = r.sum === 4 && r.total.err === 0;
+      addEntry('Pasul 4: validare matematică', `
+        ${cleanNote(r.clean)}
+        <p>${r.total.err === 0
+          ? 'Toată cerneala e explicată: 0 px roșii, 0 px albaștri.'
+          : `A rămas cerneală neexplicată: ${rb(r.total)}.`} Adun duratele comenzilor alese, fără să schimb nimic.</p>
+        <p class="verdict ${ok ? 'ok' : 'bad'}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4
+        (${r.sum === 4 ? 'VALID ✓' : 'INVALID ✗'})</p>`);
+      paintSim();
+    },
+  };
+
+  function step() {
+    const r = sim.step();
+    if (!r) return;
+    report[r.type](r);
+    log.scrollTop = log.lastElementChild.offsetTop - log.offsetTop;
+    if (sim.phase === 'done') {
+      stopAuto();
+      $('btnStep').disabled = $('btnAuto').disabled = true;
+    }
+  }
+
+  function stopAuto() {
+    clearInterval(timer);
+    timer = null;
+    $('btnAuto').textContent = 'Rulează automat';
+  }
+
+  function toggleAuto() {
+    if (timer) return stopAuto();
+    $('btnAuto').textContent = 'Pauză';
+    timer = setInterval(step, 1100);
+    step();
+  }
+
+  function newMeasure() {
+    stopAuto();
+    const staffYs = drawRandomMeasure(targetCanvas);
+    // ── Granița: de aici încolo simulatorul are doar pixeli + 5 numere. ──
+    const pixels = targetCanvas.getContext('2d').getImageData(0, 0, targetCanvas.width, targetCanvas.height);
+    sim = new Simulator(pixels, staffYs);
+    $('handoff').textContent =
+      `Simulatorul primește doar ImageData ${pixels.width}×${pixels.height} și liniile portativului: y = ${staffYs.join(', ')}.`;
+    log.innerHTML = '<div class="entry"><p>Măsură nouă. Simulatorul a desenat doar portativul, deci toată cerneala notelor e albastră. Apasă „Pasul următor” sau „Rulează automat”.</p></div>';
+    $('btnStep').disabled = $('btnAuto').disabled = false;
+    paintSim();
+  }
+
+  $('btnNew').onclick = newMeasure;
+  $('btnStep').onclick = step;
+  $('btnAuto').onclick = toggleAuto;
+  newMeasure();
+})();
+</script>
+</body>
+</html>
