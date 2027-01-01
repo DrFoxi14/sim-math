@@ -231,6 +231,27 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
 #labInfo{font-size:13px;display:block;padding:4px 0}
 #lab .protocol{font-size:13px;margin-top:12px}
 #lab .protocol summary{font-weight:600}
+#matrix{width:100%;margin:12px 0;border-spacing:0;font:13px/1.5 var(--mono);text-align:right}
+#matrix th{font:500 13px Arial;color:var(--muted)}
+#matrix td,#matrix th{border-bottom:1px solid var(--line);padding:7px 5px}
+#matrix tr>:first-child{text-align:left}
+#matrix .hit{font-weight:bold;background:var(--positive);color:var(--good)}
+#matrix .compact{display:none}
+@media(max-width:500px){
+  #matrix{font-size:11px;font-variant-numeric:tabular-nums;font-family:Arial,sans-serif}
+  #matrix th{font-size:11px}
+  #matrix td,#matrix th{padding:7px 3px}
+  #matrix .full{display:none}
+  #matrix .compact{display:inline}
+}
+#lab #suite{max-width:100%;font-size:13px;padding:8px}
+#lab .matrixWrap{overflow-x:auto}
+#labList .sample[hidden]{display:none}
+#lab .filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;margin:6px 0}
+#lab .filter label{margin-right:auto}
+#lab .filter select,#lab .filter input[type=search]{background:var(--panel);color:var(--text);border:1px solid var(--line);font-size:12px;padding:6px;border-radius:6px}
+#lab .filter input[type=search]{width:146px}
+#noSamples{color:var(--muted);padding:16px 0}
 #lab .protocol div{padding:10px 0;color:var(--muted)}
 @media(max-width:700px){
   #guide span{display:none}
@@ -243,6 +264,17 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
 #saveImage{padding:6px;border-radius:7px}
 #saveImage svg{width:17px;height:17px}
 @media(max-width:390px){.targetTools{gap:2px}.targetTools .tag{padding:4px 6px}}
+.inspect{display:flex;align-items:center;gap:6px;margin:12px 0 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.inspect button{font-size:12px;padding:5px 10px;border-radius:6px}
+.inspect button[aria-pressed="true"]{color:#fff;background:#5833cc;border-color:#5833cc}
+#manual{width:min(650px,95%);line-height:1.55}
+#manual details{margin:12px 0 0;color:var(--muted);font-size:14px}
+#manual .math{padding:10px 12px;border-left:3px solid var(--primary);background:var(--soft);color:var(--text);font:13px/1.7 var(--mono);overflow-wrap:anywhere;margin:10px 0}
+.zoom canvas{height:142px}
+.zoom strong{font-family:inherit;font-size:14px}
+.zoom strong:first-letter{text-transform:uppercase}
+@media(max-width:700px){.zoom canvas{height:108px}.zoom strong{font-size:12px}.inspect span{display:none}}
+@media(min-width:555px){.zoom{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -345,10 +377,17 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <div class="top"><h2 id="labTitle">Test pe scris real</h2><button class="plain" id="closeLab" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
   <div class="instructions">Testează simboluri izolate din <a href="https://grfia.dlsi.ua.es/homus/" target="_blank" rel="noopener noreferrer">HOMUS ↗</a>, colecția Universității din Alicante. Descarcă și dezarhivează colecția, apoi alege folderul HOMUS sau câteva fișiere .txt. Procesarea se face local.</div>
   <details class="protocol"><summary>Cum se reproduce evaluarea</summary>
-    <div>Lotul folosește autorii 21–100. Din fiecare categorie (pătrime, doime, optime cu steag), se iau primul și al cincilea exemplu în ordinea numerică a fișierelor. Primele 20 de persoane au fost rezervate dezvoltării. Testul complet are 480 de exemple.<br><br>
+    <div>Alege folderul complet pentru a reproduce un lot. Pentru autorii 21–100, lotul inițial include desenele 1 și 5 din fiecare clasă, în ordinea numerică a fișierelor. Lotul de 1.440 include celelalte șase. Ambele loturi au contribuit la ajustarea motorului. Autorii 1–20 au fost ținuți separat la această revizie. Poți testa și toate cele 2.400 de simboluri din cele trei clase. Alegerea fișierelor individuale ignoră selecția de lot.<br><br>
     Traseele sunt centrate și scalate proporțional la 96 px înălțime, cu o tușă de 4 px. Simulatorul primește rasterul și liniile portativului. Toleranța este 3,5 px. Un rezultat fără tijă sau cu mai multe note este o eroare. Nu se aplică validarea 4/4 la un simbol izolat. Perechile cu bară se testează separat în generator.</div>
   </details>
   <div class="penTools">
+    <select id="suite" aria-label="Lot pentru evaluarea folderului HOMUS">
+      <option value="480">Lot inițial · 480</option>
+      <option value="1440">Al doilea lot · 1.440</option>
+      <option value="1920">Autorii 21–100 · 1.920</option>
+      <option value="writers">Autorii 1–20 · 480</option>
+      <option value="2400">Toți autorii · 2.400</option>
+    </select>
     <input id="batchFolder" type="file" webkitdirectory multiple hidden>
     <input id="batchFiles" type="file" accept=".txt" multiple hidden>
     <button id="pickBatch">Alege folderul de test</button>
@@ -360,8 +399,22 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <output id="labInfo" role="status">În așteptarea fișierelor.</output>
   <div id="labReport" hidden>
     <div class="summary"></div>
-    <label><input id="errorsOnly" type="checkbox"> Doar erorile</label>
+    <details class="protocol">
+      <summary>Ce simboluri a confundat simulatorul?</summary>
+      <div class="matrixWrap"><table id="matrix" aria-label="Matricea de confuzie, rândurile sunt referințele"></table>
+        Ultima coloană arată câte simboluri reale din fiecare clasă au fost recunoscute. Ultimul rând arată câte predicții din fiecare clasă au fost corecte.
+      </div>
+    </details>
+    <div class="filter"><label><input id="errorsOnly" type="checkbox"> Doar erorile</label>
+      <select id="filterType" aria-label="Filtrează după referință sau predicție">
+        <option value="">Toate simbolurile</option>
+        <optgroup label="Referință"><option value="0">Pătrimi</option><option value="1">Doimi</option><option value="2">Optimi cu steag</option></optgroup>
+        <optgroup label="Predicția simulatorului"><option value="p0">Citite ca pătrimi</option><option value="p1">Citite ca doimi</option><option value="p2">Citite ca optimi</option><option value="p-1">Nedeterminate</option></optgroup>
+      </select>
+      <input type="search" id="sampleName" aria-label="Caută după numele fișierului" placeholder="Caută un fișier…" autocomplete="off">
+    </div>
     <div id="labList"></div>
+    <div id="noSamples" hidden>Niciun rezultat nu corespunde filtrelor.</div>
   </div>
 </dialog>
 <dialog id="manual" aria-labelledby="guide-title">
@@ -372,7 +425,20 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
     <li><b>Testarea candidaților.</b> La fiecare pas adaugă o tijă la secvența analizată. Compară trei note simple și, dacă tijele au aceeași orientare, o pereche cu tija precedentă. Reține cea mai bună reconstrucție pentru fiecare lungime. Perechea poate înlocui o alegere anterioară.</li>
     <li><b>Validarea.</b> Rezultatul vizual și suma duratelor se afișează separat. Duratele nu influențează alegerea notelor.</li>
   </ol>
-  <p>La 0 px se numără toate diferențele. Cu toleranță, griul arată diferențele apropiate de contur. Scorul Chamfer penalizează distanța peste prag, ponderată cu 2,2 pentru albastru și 0,85 pentru roșu. Schimbarea pragului reia simularea pe aceeași imagine. Butonul de descărcare de lângă numărul măsurii salvează doar imaginea țintei.</p>
+  <p><b>Cum se ajustează un steag?</b> Simulatorul încearcă ambele orientări și desenează arce Bézier și linii frânte la mai multe scări. Pentru a regla fin o coordonată, măsoară costul în trei poziții. Dacă parabola prin cele trei puncte are un minim în interval, îl poate încerca printr-un nou desen. Numai scorul imaginii redesenate poate schimba soluția. Căutarea geometrică este aproximativă. Alegerea secvenței prin programare dinamică este exactă pentru variantele testate.</p>
+  <p>Fiecare pixel nepotrivit contează, inclusiv cel gri. La toleranță zero, scorul este suma pixelilor roșii și albaștri. La toleranță pozitivă adăugăm și costul Chamfer al distanțelor peste prag (2,2 pentru lipsuri și 0,85 pentru surplus). Schimbarea pragului reia simularea pe aceeași imagine. Butonul de descărcare de lângă numărul măsurii salvează doar imaginea țintei.</p>
+  <details>
+    <summary>Formula scorului și alegerea secvenței</summary>
+    <div>În zona analizată, A conține pixelii țintei și B pe cei ai candidatului. Fundalul fix este exclus. Distanța d măsoară în pixeli distanța euclidiană până la cel mai apropiat punct de cerneală. R este toleranța.</div>
+    <div class="math">g(d) = max(0, d − R) dacă R &gt; 0<br>g(d) = 0 dacă R = 0<br><br>
+      E = |A △ B|<br>
+      + 2,2 · Σ<sub>p ∈ A ∖ B</sub> g(d(p, B))<br>
+      + 0,85 · Σ<sub>p ∈ B ∖ A</sub> g(d(p, țintă))
+    </div>
+    <div>Primul termen numără pixelii care apar într-un singur desen. Pentru lipsuri căutăm cerneala candidatului în zona sa. Pentru surplus folosim distanța până la cerneala întregii ținte.</div>
+    <div class="math">D(0) = 0<br>D(j) = min<sub>c</sub> [ D(j − k<sub>c</sub>) + E(c) ]</div>
+    <div>Considerăm fiecare comandă c care se termină la tija j. Ea ocupă k<sub>c</sub> tije, una sau două. D(j) reține costul minim pe primele j tije. La egalitate, preferăm soluția cu mai puțini pixeli diferiți. Duratele intră în calcul abia după alegerea secvenței.</div>
+  </details>
 </dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="top"><h2 id="sheetTitle">Desenează o măsură</h2><button class="plain" id="cancel" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
@@ -384,7 +450,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
     <button id="useInk">Folosește desenul</button>
   </div>
 </dialog>
-<script>
+<script id="raster">
 "use strict";
 /* ═══════════════════════════════════════════════════════════════════════════
    1. UTILITARE MATEMATICE: EDT 2D EXACT (Felzenszwalb-Huttenlocher) & BFS
@@ -560,6 +626,9 @@ function drawStaffBackground(ctx, staffYs) {
    2. GENERATORUL DE ȚINTĂ (HandwrittenTarget) — COMPLET SEPARAT DE SIMULATOR
       Nu returnează niciodată notele, duratele sau pozițiile; doar staffYs.
    ═══════════════════════════════════════════════════════════════════════════ */
+</script>
+<script>
+"use strict";
 const HandwrittenTarget = (() => {
   const staffYs = Object.freeze([108, 134, 160, 186, 212]);
   const sp = 26;
@@ -774,16 +843,29 @@ const HandwrittenTarget = (() => {
 
   return Object.freeze({ generate });
 })();
+</script>
+<script id="engraver">
+"use strict";
 // Motor comun de gravură. Parametrii sunt geometrici și pot fi ajustați prin redesenare.
 const Engraver = (() => {
   function head(c,s,n,open) {
     c.save();
     c.translate(n.x+(n.up?-1:1)*.48*s+(n.hx||0),n.y+(n.hy||0));
     c.rotate(-.35+(n.rot||0));
-    c.scale(n.scale||1,(n.scale||1)*(n.aspect||1));
+    const size=s*(n.scale||1),aspect=n.aspect||1;
     c.beginPath();
-    c.ellipse(0,0,s*(open ? .50 : .56),s*(open ? .35 : .40),0,0,Math.PI*2);
-    if(open){c.lineWidth=n.outline||3.8;c.stroke()} else c.fill();
+    if(open){
+      // La doime modelăm separat grosimea tușei și spațiul interior.
+      // Micșorarea conturului nu trebuie să transforme inelul într-un disc.
+      const pen=n.outline||3.8;
+      const rx=Math.max(size*.50,pen/2+s*.19);
+      const ry=Math.max(size*.35*aspect,pen/2+s*.117);
+      c.ellipse(0,0,rx,ry,0,0,Math.PI*2);
+      c.lineWidth=pen;c.stroke();
+    }else{
+      c.ellipse(0,0,size*.56,size*.4*aspect,0,0,Math.PI*2);
+      c.fill();
+    }
     c.restore();
   }
   function tip(n){return [n.x+(n.dx||0), n.y+(n.up?-1:1)*n.stemLen]}
@@ -791,8 +873,22 @@ const Engraver = (() => {
     const [x,y]=tip(n);
     c.save();
     c.lineWidth=n.width||4;c.lineCap='round';
-    c.beginPath();c.moveTo(n.x,n.y);
-    c.quadraticCurveTo((x+n.x)/2+(n.curve||0),(y+n.y)/2,x,y);
+    c.beginPath();
+    if(n.lead){
+      c.moveTo(n.x+n.lead[0],n.y+n.lead[1]);c.lineTo(n.x,n.y);
+    }else c.moveTo(n.x,n.y);
+    c.lineJoin='round';
+    if(n.knots){
+      for(const [x,y] of n.knots)c.lineTo(x,y);
+      c.lineTo(x,y);
+    }else if(n.flex){
+      c.bezierCurveTo(n.x+(x-n.x)/3+2*n.curve/3+n.flex,n.y+(y-n.y)/3,
+        n.x+2*(x-n.x)/3+2*n.curve/3-n.flex,n.y+2*(y-n.y)/3,x,y);
+    }else c.quadraticCurveTo((x+n.x)/2+(n.curve||0),(y+n.y)/2,x,y);
+    if(n.tail){
+      const [a,b]=n.tail;
+      c.quadraticCurveTo(x+a*.35,y+b*.75,x+a,y+b);
+    }
     c.stroke(); c.restore();
   }
   function single(c,s,n,open=false){head(c,s,n,open);stem(c,n)}
@@ -800,6 +896,23 @@ const Engraver = (() => {
   // produce o tușă dreaptă, iar o săgeată mare a curbei o poate întoarce.
   function flag(c,s,n,o){
     const [x,y]=tip(n);
+    if(o.path){
+      const a=o.path,d=n.up?1:-1;
+      c.save();c.lineCap='round';c.lineJoin='round';c.lineWidth=o.weight;
+      c.beginPath();c.moveTo(x+a[0],y+d*a[1]);
+      for(let j=2;j<a.length;j+=2)c.lineTo(x+a[j],y+d*a[j+1]);
+      c.stroke();c.restore();
+      return;
+    }
+    if(o.arc){
+      const [u,v,cx,cy,ex,ey]=o.arc;
+      const d=n.up?1:-1;
+      c.save();c.lineCap='round';c.lineWidth=o.weight;
+      c.beginPath();c.moveTo(x+u,y+d*v);
+      c.quadraticCurveTo(x+cx,y+d*cy,x+ex,y+d*ey);
+      c.stroke();c.restore();
+      return;
+    }
     const reach=(o.reach??.8)*s,fall=(o.fall??1.4)*s,bow=(o.bow??.5)*s;
     c.save();
     c.translate(x+(o.gap??0),y);
@@ -830,6 +943,9 @@ const Engraver = (() => {
   return Object.freeze({DB,stem});
 })();
 
+</script>
+<script>
+"use strict";
 // Referință fără perturbații. Este folosit exact același alfabet grafic.
 function generateExact(canvas){
   const ys=[108,134,160,186,212], ctx=canvas.getContext("2d");
@@ -851,7 +967,11 @@ function generateExact(canvas){
   return ys;
 }
 
+</script>
+<script id="solver">
+"use strict";
 function blankContext(w,h){
+  if(typeof document==="undefined")return new OffscreenCanvas(w,h).getContext("2d",{willReadFrequently:true});
   const canvas=document.createElement("canvas");
   canvas.width=w;canvas.height=h;
   return canvas.getContext("2d",{willReadFrequently:true});
@@ -870,77 +990,674 @@ class InkWindow {
     this.end=first+span;
     const [l,r]=sim.zone(first,this.end-1);
     this.l=l;this.r=r;
-    // Cutia include atât cerneala țintei cât și domeniul tuturor parametrilor.
-    const pts=sim.stems.slice(first,this.end);
-    let x0=pts[0].x-105,x1=pts[span-1].x+125;
-    let y0=Math.min(...pts.map(p=>p.y0))-62,y1=Math.max(...pts.map(p=>p.y1))+62;
-    for(let y=0;y<sim.H;y++) for(let x=l;x<r;x++) if(sim.targetInk[y*sim.W+x]){
-      x0=Math.min(x,x0);x1=Math.max(x+1,x1);y0=Math.min(y,y0);y1=Math.max(y+1,y1);
-    }
-    this.x=Math.max(l,x0);this.y=Math.max(0,y0);
-    this.w=Math.min(x1,r)-this.x;this.h=Math.min(y1,sim.H)-this.y;
-    this.mask=new Uint8Array(this.w*this.h);
-    this.dx=new Uint16Array(this.mask.length);
-    this.ink=[];this.target=new Uint8Array(this.mask.length);
-    this.bg=new Uint8Array(this.mask.length);this.dt=new Float32Array(this.mask.length);
-    for(let y=0;y<this.h;y++) for(let x=0;x<this.w;x++){
-      const p=y*this.w+x,j=(y+this.y)*sim.W+x+this.x;
-      this.bg[p]=sim.bgMask[j];this.dt[p]=sim.distToTarget[j];
-      if(sim.targetInk[j]){this.target[p]=1;this.ink.push(p)}
-    }
-  }
-  measure(k,points,opt){
-    const {w,h,x,y,mask,dx,ink,target,bg,dt,sim}=this;
-    const c=sim.ctx,R=sim.R;
-    // Opacitatea reprezintă cerneala pe un canvas transparent.
-    c.clearRect(x,y,w,h);
-    Engraver.DB[k].draw(c,sim.sp,points,opt);
-    const rgba=c.getImageData(x,y,w,h).data;
-    let red=0,blue=0,plus=0,minus=0;
-    for(let p=0;p<mask.length;p++){
-      const bit=mask[p]=Number(rgba[4*p+3]>105&&!bg[p]);
-      if(bit&&!target[p]){red++;if(dt[p]>R) plus+=dt[p]-R}
-    }
-    // Distanța euclidiană exactă, evaluată doar la pixelii necesari.
-    // Întâi calculăm distanța orizontală minimă pe fiecare linie.
-    if(R){
-      for(let row=0;row<mask.length;row+=w){
-        let near=4096;
-        for(let p=row;p<row+w;p++) dx[p]=near=mask[p]?0:near+1;
-        near=4096;
-        for(let p=row+w-1;p>=row;p--){
-          near=mask[p]?0:near+1;
-          if(near<dx[p]) dx[p]=near;
-        }
+    // Decupajul este doar o optimizare de calcul. Include toată cerneala din
+    // celulă și întregul desen al candidatului (inclusiv conturul).
+    let x0=r-1,x1=l,y0=sim.H-1,y1=0;
+    this.ink=[];
+    for(let y=0;y<sim.H;y++) for(let x=l;x<r;x++){
+      const index=y*sim.W+x;
+      if(sim.targetInk[index]){
+        this.ink.push(index);
+        x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
       }
     }
+    this.extent={x0,x1,y0,y1};
+    this.mask=new Uint8Array(sim.W*sim.H);
+    this.dx=new Uint16Array(this.mask.length);
+  }
+  measure(k,points,opt){
+    const {sim,mask,dx,ink,l,r}=this, {ctx:c,R,sp,W:stride,H,bgMask,targetInk,distToTarget}=sim;
+    let {x0,x1,y0,y1}=this.extent;
+    const include=(x,y,pad)=>{
+      x0=Math.min(x0,x-pad);x1=Math.max(x1,x+pad);
+      y0=Math.min(y0,y-pad);y1=Math.max(y1,y+pad);
+    };
+    for(const n of points){
+      const offset=n.dx||0,X=n.x+offset,Y=n.y+(n.up?-1:1)*n.stemLen;
+      include(n.x+(n.up?-1:1)*sp*.48+n.hx,n.y+n.hy,
+              Math.max(13,sp*n.scale*Math.max(.56,.4*n.aspect)+4));
+      if(n.knots)for(const [x,y] of n.knots)include(x,y,5);
+      if(n.lead)include(n.x+n.lead[0],n.y+n.lead[1],5);
+      include(n.x,n.y,5);include(n.x+offset/2+n.curve,(n.y+Y)/2,5);
+      if(n.flex){
+        include(n.x+offset/3+2*n.curve/3+n.flex,n.y+(Y-n.y)/3,5);
+        include(n.x+2*offset/3+2*n.curve/3-n.flex,n.y+2*(Y-n.y)/3,5);
+      }
+      include(X,Y,k===3?27:n.tail?Math.max(...n.tail.map(Math.abs))+5:5);
+      if(k===2&&opt.path){
+        for(let i=0;i<opt.path.length;i+=2)
+          include(X+opt.path[i],Y+(n.up?1:-1)*opt.path[i+1],6);
+      }else if(k===2&&opt.arc){
+        for(let i=0;i<opt.arc.length;i+=2)
+          include(X+opt.arc[i],Y+(n.up?1:-1)*opt.arc[i+1],6);
+      }else if(k===2){
+        const e=(opt.reach??.8)*sp,f=(opt.fall??1.4)*sp;
+        const arc=(x,y)=>{
+          const v=y+(opt.drop||0);
+          include(X+(opt.gap||0)+x-offset*v/n.stemLen,Y+(n.up?1:-1)*v,9);
+        };
+        arc(0,0);arc(e/2+(opt.bow??.5)*sp,f*(opt.control??.38));arc(e,f);
+      }
+    }
+    x0=Math.max(l,Math.floor(x0));x1=Math.min(r,Math.ceil(x1)+1);
+    y0=Math.max(0,Math.floor(y0));y1=Math.min(H,Math.ceil(y1)+1);
+    const w=x1-x0,h=y1-y0;
+    c.clearRect(x0,y0,w,h);
+    Engraver.DB[k].draw(c,sp,points,opt);
+    const rgba=c.getImageData(x0,y0,w,h).data;
+    let red=0,blue=0,plus=0,minus=0;
+    const pixels=new Uint32Array(rgba.buffer,rgba.byteOffset,w*h);
+    // Pe fiecare rând, vecinii orizontali împart intervalul gol în
+    // două la mediatoarea lor. O singură trecere dă distanțele exacte.
+    for(let y=y0,o=0;y<y1;y++){
+      const row=y*stride+x0,end=row+w;
+      mask.fill(0,row,end);
+      let prev=-1;
+      for(let p=row;p<end;p++,o++){
+        // Patru pixeli transparenți se pot sări în bloc.
+        if(p+3<end&&!(pixels[o]|pixels[o+1]|pixels[o+2]|pixels[o+3])){
+          p+=3;o+=3;continue;
+        }
+        if(rgba[4*o+3]<=105||bgMask[p])continue;
+        mask[p]=1;
+        if(!targetInk[p]){red++;if(distToTarget[p]>R) plus+=distToTarget[p]-R}
+        if(R){
+          const mid=prev<0?row-1:(prev+p)>>1;
+          if(prev>=0)for(let q=prev+1;q<=mid;q++)dx[q]=q-prev;
+          for(let q=mid+1;q<=p;q++)dx[q]=p-q;
+          prev=p;
+        }
+      }
+      if(!R)continue;
+      if(prev<0)dx.fill(4096,row,end);
+      else for(let q=prev+1;q<end;q++)dx[q]=q-prev;
+    }
+    this.box=[x0,x1,y0,y1];
+    const top=y0*stride,bottom=y1*stride;
     for(let i=0;i<ink.length;i++){
       const q=ink[i];if(mask[q])continue;
       blue++;
       if(!R)continue;
       let best=dx[q]*dx[q];
-      // min(dy²+dx²). Se poate opri când restul ar costa zero
-      // sau nicio linie mai îndepărtată nu poate reduce distanța.
       for(let d=1;d*d<best && best>R*R && d<h;d++){
-        const off=d*w;
-        const u=q>=off?dx[q-off]:4096,v=q+off<mask.length?dx[q+off]:4096;
+        const off=d*stride;
+        const u=q-off>=top?dx[q-off]:4096,v=q+off<bottom?dx[q+off]:4096;
         const a=u<v?u:v;
         best=Math.min(best,d*d+a*a);
       }
       if(best>R*R)minus+=Math.sqrt(best)-R;
     }
-    const raw=red+blue,cost=R?2.2*minus+.85*plus:raw;
-    return {red,blue,raw,cost};
+    // Diferențele apropiate continuă să coste un pixel. Depășirile de
+    // toleranță adaugă distanța Chamfer, la fel pentru toate comenzile.
+    const raw=red+blue,penalty=R?2.2*minus+.85*plus:0;
+    return {red,blue,raw,penalty,cost:raw+penalty};
   }
   save(){
     const width=this.r-this.l;
     const full=new Uint8Array(this.sim.H*width);
-    for(let v=0;v<this.h;v++) full.set(this.mask.subarray(v*this.w,(v+1)*this.w),(v+this.y)*width+this.x-this.l);
+    const [x0,x1,y0,y1]=this.box;
+    for(let y=y0;y<y1;y++)full.set(this.mask.subarray(y*this.sim.W+x0,y*this.sim.W+x1),y*width+x0-this.l);
     return full;
   }
 }
 function better(a,b){
   return !b||a.cost<b.cost||(a.cost===b.cost&&a.raw<b.raw);
+}
+
+// Căutare locală pornită separat de la fiecare extremitate. Fiecare
+// probă conține simbolul întreg, inclusiv capul și tija.
+class ContourSearch {
+  constructor(sim,i,tiles){
+    this.win=new InkWindow(sim,i,1);
+    this.stem=sim.stems[i];
+    this.axis=sim.axes.find(({m,cx})=>Math.abs(cx-this.stem.center)<1.86*sim.sp
+      && Math.abs(m-this.stem.slope)>.27&&Math.abs(cx-this.stem.center)>.3*sim.sp);
+    this.sp=sim.sp;
+    this.tiles=tiles;
+  }
+  // Domeniu geometric în coordonate proprii tijei. Restricțiile
+  // descriu exclusiv traseul propus. Nu citesc imaginea de intrare.
+  allowed(n,o){
+    // Un cap plin nu poate degenera într-un punct în timpul rafinării.
+    if(n.scale<.54||n.scale*n.aspect<.16)return false;
+    if(!o.path&&!o.arc)
+      return (o.drop||0)+(o.fall??1.4)*this.sp < n.stemLen;
+    const sp=this.sp,d=n.up?1:-1;
+    const [u,v,a,b,c,e,x,y]=o.path||o.arc;
+    const endY=o.path?y:e,endX=o.path?x:c;
+    const proj=(x,y)=>x+n.dx*y/n.stemLen;
+    if(d*n.hx>.33*sp||d*n.hy<-.48*sp)return false;
+    if(Math.abs(u)>.76*sp||v<-.6*sp||v>1.2*sp)return false;
+    if(endY<v){
+      // Ridicarea peniței spre exterior este modelată printr-un
+      // singur arc, pe partea opusă capului.
+      return !o.path&&d*n.hx<.18*sp&&endX-u>=.64*sp&&endY-v<-.28*sp
+        && endX>=.76*sp&&v<=.15*sp&&endY>=-1.25*sp;
+    }
+    const xe=proj(endX,endY);
+    let extent=xe;
+    if(o.path){
+      const x1=proj(a,b),x2=proj(c,e);
+      if(Math.min(x1,x2)<-.2*sp||Math.min(b,e)<v-.4*sp)return false;
+      extent=Math.max(x1,x2,xe);
+    }else{
+      const x0=proj(u,v),x1=proj(a,b);
+      const bend=2*x1-x0-xe;
+      if(x1>Math.max(x0,xe))extent=x0+(x1-x0)**2/bend;
+    }
+    return extent>=.74*sp && endY-v>=.58*sp && xe>-.26*sp;
+  }
+  probe(k,n,o,label){
+    if(k===2&&!this.allowed(n,o))return null;
+    const t=this.tiles[k],points=[n];
+    const sample=this.win.measure(k,points,o);
+    const index=t.variants.push({geometry:label,...sample})-1;
+    const trial={points,opt:o,index,...sample};
+    if(better(trial,t))Object.assign(t,trial,{mask:this.win.save()});
+    return trial;
+  }
+  seed(up){
+    const n=this.stem,d=up?1:-1;
+    const stemLen=Math.round(n.y1-n.y0-6),dx=Math.round(-d*stemLen*n.slope);
+    const y=up?n.y1-4:n.y0+4;
+    return {...n,up,x:Math.round(n.center-dx/2),y,dx,stemLen,scale:.82,aspect:.47,rot:-.24};
+  }
+  arcSearch(up){
+    const d=up?1:-1,s=this.sp;
+    let best=null;
+    const test=(n,arc,label,weight=4)=>{
+      const [u,v]=arc;
+      if(u<-.38*s||u>.72*s||v<-.6*s||v>1.2*s)return;
+
+      const t=this.probe(2,n,{arc,weight},(up?'↑ ':'↓ ')+label);
+      if(t&&better(t,best))best=t;
+    };
+    const start=this.seed(up);
+    const slant=start.dx/start.stemLen;
+    const shape=[0,0,(1.58-slant*.55)*s,.55*s,(1.03-slant*1.43)*s,1.43*s];
+    for(const dy of [0,14,30,44])for(const dx of [-10,0]){
+      test({...start,hx:dx*d,hy:dy*d},shape,'ancoră '+dx+','+dy);
+    }
+    for(const t of this.tiles.slice(0,2)){
+      const n=t.points[0];
+      if(n.up===up)test(n,shape,'transfer '+Engraver.DB[t.k].name);
+    }
+    const node=()=>best.points[0],arc=()=>best.opt.arc;
+    const n=node();
+    // Parametrizarea arcului în funcție de coardă și săgeată.
+    for(const r of [.44,1,1.7])for(const h of [.9,1.65,2.4]){
+      for(const bow of [0,1,2.2]){
+        test(n,[0,0,(r/2+bow)*s,.42*h*s,r*s,h*s],'arc '+[r,h,bow]);
+      }
+    }
+    for(const h of [-.65,-.25])for(const r of [.8,1.3,1.9]){
+      test(n,[0,0,.5*r*s,.5*h*s,r*s,h*s],'arc '+[r,h]);
+    }
+    const move=(dx,dy,a)=>a.map((v,i)=>v+(i%2?dy:dx));
+    const a=arc();
+    for(const x of [-4,0,6,12])for(const y of [-7,0,8,16,24]){
+      if(x||y)test(n,move(x,y,a),'Δarc '+[x,y]);
+    }
+    for(const step of [10,5,2]){
+      for(const j of [4,5,2,3,0,1]){
+        const vals=arc();
+        for(const sign of [-1,1]){
+          const next=vals.slice();next[j]+=sign*step*(j===2||j===3?1.5:1);
+          test(n,next,'arc '+j+'='+next[j]);
+        }
+      }
+    }
+    const flag=arc();
+    const adjust=(patch,label)=>test({...node(),...patch},flag,label);
+    const ref=node();
+    for(const y of [-9,0,9])for(const x of [-7,0,7]){
+      if(x||y)adjust({hx:ref.hx+x,hy:ref.hy+y},'cap '+[x,y]);
+    }
+    const vary=(key,values)=>{
+      const p=node();
+      for(const v of values)if(v!==p[key])adjust({[key]:v},key+'='+v);
+    };
+    vary('scale',[.58,.8,1,1.25,1.5]);
+    vary('aspect',[.18,.34,.55,.72,1,1.2]);
+    vary('rot',[-.7,-.38,-.1,.2,.6]);
+    for(const key of ['hx','hy']){
+      const pos=node()[key];vary(key,[-5,-2,2,5].map(x=>pos+x));
+    }
+    const p=node();
+    for(const x of [-6,-3,-1,1,3,6]){
+      adjust({x:p.x+x,dx:p.dx-x,hx:p.hx-x},'bază '+x);
+    }
+    const q=node();
+    for(const y of [-8,-4,4,8]){
+      if(q.stemLen+y>s)adjust({y:q.y+d*y,hy:q.hy-d*y,stemLen:q.stemLen+y},'tijă '+y);
+    }
+    vary('curve',[-12,-7,-4,-2,0,2,4,7,12]);
+    vary('width',[3,4,5]);
+    const tip=node();
+    for(const x of [-5,-2,0,2,5])for(const y of [-4,0,4]){
+      if(x||y)test({...tip,dx:tip.dx+x,stemLen:tip.stemLen+y},move(-x,y,flag),'vârf '+[x,y]);
+    }
+    for(const weight of [3,5,6])test(node(),arc(),'grosime '+weight,weight);
+    this.polygon(best);
+    // Ajustarea coordonatelor globale ale arcului și tijei în
+    // blocuri, inclusiv pentru o trăsătură detașată de vârf.
+    this.chordSearch(up);
+  }
+  // Căutăm simultan deplasarea capului și coarda steagului.
+  chordSearch(up){
+    const s=this.sp,d=up?1:-1,start=this.seed(up);
+    let best=null;
+    const trial=(n,arc)=>{
+      const sample=this.probe(2,n,{arc,weight:4},(up?'↑ ':'↓ ')+'coardă '+arc.map(Math.round).join(',')+' / '+[n.hx,n.hy]);
+      if(sample&&better(sample,best))best=sample;
+    };
+    for(const x of [-28,-9,1,9])for(const y of [0,20,42]){
+      const n={...start,hx:x*d,hy:y*d};
+      for(const [x,y,a,b] of [[0,0,.92,-.59],[.28,-.38,1.3,-1],[0,0,1.9,2.4],[0,.8,1.9,2.6],[.14,.86,1.5,1.28],[0,0,1.21,1.05]]){
+        trial(n,[x*s,y*s,(x+a)*s/2,(y+b)*s/2,a*s,b*s]);
+      }
+    }
+    if(!best)return;
+    const point=()=>best.points[0];
+    for(const h of [9,4,2]){
+      for(const key of ['hx','hy','curve','dx']){
+        const n=point();
+        for(const v of [-h,h])trial({...n,[key]:n[key]+v},best.opt.arc);
+      }
+      for(const j of [4,5,0,1,2,3]){
+        const a=best.opt.arc;
+        for(const v of [-h,h]){
+          const next=a.slice();next[j]+=v;
+          if(next[0]>=-.35*s&&next[0]<=.7*s&&next[1]>=-.6*s&&next[1]<=1.1*s)
+            trial(point(),next);
+        }
+      }
+    }
+  }
+  polygon(seed){
+    const n=seed.points[0],s=this.sp,d=n.up?1:-1;
+    let best=null;
+    const test=(path,weight=4)=>{
+      const [x,y,a,b,u,v,z,w]=path;
+      if(x<-.36*s||x>.69*s||y<-.55*s||y>1.18*s)return;
+      if(Math.max(a,u,z)<.71*s||Math.hypot(x-z,y-w)<.66*s)return;
+      const t=this.probe(2,n,{path,weight},(n.up?'↑ ':'↓ ')+'linie '+path.map(Math.round).join(',')+' / '+weight);
+      if(t&&better(t,best))best=t;
+    };
+    const [u,v,cx,cy,ex,ey]=seed.opt.arc;
+    const sample=(a,b,c,t)=>a*(1-t)**2+2*b*t*(1-t)+c*t*t;
+    const initial=[0,1/3,2/3,1].flatMap(t=>[sample(u,cx,ex,t),sample(v,cy,ey,t)]);
+    test(initial,seed.opt.weight);
+    // Deschidere și înălțime independente de coardă.
+    for(const r of [.8,1.35,1.92,2.44])for(const h of [1,1.85,2.38]){
+      const x=r*s,y=h*s;
+      test([0,0,x,.42*y,.66*x,.76*y,.52*x,y]);
+      test([0,0,.7*x,.18*y,x,.53*y,.62*x,y]);
+      test([0,0,x,.32*y,.4*x,.76*y,x,y]);
+      test([0,0,.48*x,.12*y,x,.36*y,.12*x,y]);
+    }
+    for(const h of [.8,1.5,2]){
+      for(const r of [.9,1.45]){
+        const x=r*s,y=h*s;
+        test([0,0,x/3,y/3,2*x/3,2*y/3,x,y]);
+        test([0,0,0,.24*y,.6*x,.8*y,x,y]);
+      }
+    }
+    if(!best)return;
+    for(const delta of [10,5,2,1]){
+      for(const j of [6,4,2,0]){
+        const a=best.opt.path;
+        for(const [x,y] of [[delta,0],[-delta,0],[0,delta],[0,-delta]]){
+          const next=a.slice();next[j]+=x;next[j+1]+=y;
+          test(next,best.opt.weight);
+        }
+      }
+    }
+    for(const weight of [3,4,5])test(best.opt.path,weight);
+  }
+  // Căutare în blocuri. Mișcarea unei extremități a tijei este
+  // compensată în celelalte coordonate pentru a nu deplasa capul.
+  fitBody(k){
+    const t=this.tiles[k],s=this.sp;
+    const node=()=>t.points[0];
+    const probe=(p,name)=>{
+      if(k===2&&(p.up?1:-1)*p.hx>.42*s)return;
+      this.probe(k,p,t.opt,name);
+    };
+    const vary=(key,values)=>{
+      const p=node();
+      for(const v of values)if(v!==p[key])probe({...p,[key]:v},key+'='+v);
+    };
+    if(k!==2){
+      for(const up of [true,false]){
+        const d=up?1:-1,start=this.seed(up);
+        for(const y of [0,14,30,44])for(const x of [-10,2,14])
+          probe({...start,hx:d*x,hy:d*y},(up?'↑ ':'↓ ')+'decalaj '+[x,y]);
+      }
+    }
+    for(const c of this.tiles){
+      if(c.k===k)continue;
+      probe(c.points[0],'reproiecție '+Engraver.DB[c.k].name);
+    }
+    const head=(h)=>{
+      const p=node();
+      for(const x of [-h,0,h])for(const y of [-h,0,h]){
+        if(x||y)probe({...p,hx:p.hx+x,hy:p.hy+y},'cap '+[x,y]);
+      }
+      const q=node();
+      for(const f of [.68,.82,.92,1.1,1.25,1.5]){
+        const scale=q.scale*f,aspect=q.aspect/f;
+        if(scale>.38&&scale<2.5&&aspect<2)
+          probe({...q,scale,aspect},'rază x × '+f);
+      }
+      vary('aspect',[.16,.27,.39,.52,.65,.82,1,1.22,1.48,1.82]);
+      const rot=node().rot;
+      vary('rot',[-1.2,-.92,-.6,-.3,0,.3,.7,1.2,rot-.12,rot+.12]);
+      if(k===1)for(const outline of [2.8,3.5,4,4.6,5.3]){
+        this.probe(k,node(),{outline},'contur '+outline);
+      }
+    };
+    head(6);
+    for(const h of [6,2]){
+      const root=node();
+      for(const x of [-h,0,h])for(const y of [-h,0,h]){
+        if(!(x||y))continue;
+        const stemLen=root.stemLen+(root.up?y:-y);
+        if(stemLen>s)
+          probe({...root,x:root.x+x,hx:root.hx-x,y:root.y+y,hy:root.hy-y,dx:root.dx-x,stemLen},'rădăcină '+[x,y]);
+      }
+      const tip=node();
+      for(const x of [-h,0,h])for(const y of [-h,0,h]){
+        if(!(x||y))continue;
+        const stemLen=tip.stemLen+y;
+        if(stemLen>s)probe({...tip,dx:tip.dx+x,stemLen},'vârf '+[x,y]);
+      }
+      vary('curve',[-2,-1,1,2].map(x=>node().curve+x*h));
+      vary('flex',[-2,-1,1,2].map(x=>(node().flex||0)+x*h));
+    }
+    head(2);
+    vary('width',[3,4,5]);
+    const tip=node();
+    for(const x of [-8,-4,0,4,8])for(const y of [-5,0,5]){
+      if(x||y)probe({...tip,tail:[x,y]},'terminal '+[x,y]);
+    }
+  }
+  // Reproiectăm fiecare soluție în celelalte două modele, fără
+  // a transfera opțiunile specifice unei alte comenzi.
+  balance(){
+    const nodes=this.tiles.map(t=>t.points[0]);
+    for(const t of this.tiles){
+      const k=t.k;
+      for(const [j,other] of nodes.entries()){
+        if(j===k)continue;
+        const own=t.points[0];
+        if(k===2&&other.up!==own.up)continue;
+        const points=[other];
+        if(own.up===other.up){
+          for(const [line,h] of [[own,other],[other,own]]){
+            points.push({...line,hx:h.x+h.hx-line.x,hy:h.y+h.hy-line.y,rot:h.rot,scale:h.scale,aspect:h.aspect});
+          }
+        }
+        for(const n of points){
+          const label='transfer din '+Engraver.DB[j].name;
+          this.probe(k,n,t.opt,label);
+          if(k===2)continue;
+          if(n.tail)this.probe(k,{...n,tail:null},t.opt,label+' / linie');
+          if(k===1){
+            for(const aspect of [.52,.82,1.1])
+              this.probe(k,{...n,aspect},t.opt,label+' / aspect '+aspect);
+          }
+        }
+      }
+      const node=()=>t.points[0];
+      // Ajustăm și intersecția de la vârful tijei.
+      if(k!==2){
+        const p=node();
+        for(const x of [-8,-4,0,4,8])for(const y of [-8,-4,0,4,8]){
+          this.probe(k,{...p,tail:[x,y]},t.opt,'capăt '+[x,y]);
+        }
+      }
+      for(const delta of [2,1]){
+        for(const key of ['hx','hy','scale','aspect','rot','curve','flex','dx','stemLen']){
+          const n=node();
+          const h=delta*(['scale','rot','aspect'].includes(key) ? .065 : 1);
+          for(const v of [-h,h]){
+            const value=(n[key]||0)+v;
+            if((key==='aspect'||key==='scale')&&value<.14)continue;
+            this.probe(k,{...n,[key]:value},t.opt,key+'='+value.toFixed(3));
+          }
+        }
+      }
+    }
+  }
+  // Mutări compensatorii ale extremităților. Menținem capul și,
+  // când este posibil, steagul în coordonate absolute.
+  junctions(t){
+    const test=(n,o,label)=>this.probe(t.k,n,o,label);
+    const node=()=>t.points[0];
+    const tip=node();
+    const d=tip.up?1:-1;
+    test({...tip,tail:null},t.opt,'capăt simplu');
+    for(const x of [-10,-5,5,10])for(const y of [10,18,26]){
+      test({...tip,tail:[x,y*d]},t.opt,'revenire '+[x,y]);
+    }
+    for(const h of [5,2,1]){
+      const root=node();
+      for(const x of [-h,0,h])for(const y of [-h,0,h]){
+        if(!x&&!y)continue;
+        const stemLen=root.stemLen+d*y;
+        if(stemLen>this.sp)
+          test({...root,x:root.x+x,y:root.y+y,dx:root.dx-x,hx:root.hx-x,hy:root.hy-y,stemLen},t.opt,'bază '+[x,y]);
+      }
+      const n=node(),o=t.opt;
+      const key=o.path?'path':o.arc?'arc':null;
+      for(const x of [-h,0,h])for(const y of [-h,0,h]){
+        if(!x&&!y)continue;
+        const opt=key?{...o,[key]:o[key].map((v,j)=>v+(j%2?y:-x))}:o;
+        const stemLen=n.stemLen+y;
+        if(stemLen>this.sp)test({...n,dx:n.dx+x,stemLen},opt,'vârf fix '+[x,y]);
+      }
+      for(const key of ['curve','flex']){
+        const n=node();
+        for(const v of [-h,h])test({...n,[key]:(n[key]||0)+v},t.opt,key+' Δ'+v);
+      }
+    }
+    // Pentru tija cubică, la t=1/3 și 2/3, bazele lui curve și flex
+    // valorează (4/9, ±2/9). Alegem Δcurve și Δflex astfel încât
+    // deplasarea vârfului să păstreze ambele puncte interioare fixe.
+    for(const h of [6,3,1]){
+      const n=node(),o=t.opt,key=o.path?'path':o.arc?'arc':null;
+      for(const x of [-h,h]){
+        const opt=key?{...o,[key]:o[key].map((v,j)=>j%2?v:v-x)}:o;
+        test({...n,dx:n.dx+x,curve:n.curve-9*x/8,flex:(n.flex||0)+.75*x},opt,'pivot vârf '+x);
+      }
+      for(const j of [-1,1]){
+        const a=node();
+        for(const x of [-h,h])
+          test({...a,curve:a.curve+9*x/8,flex:(a.flex||0)+j*9*x/4},t.opt,'pivot interior '+[j,x]);
+      }
+    }
+    const last=node();
+    test({...last,tail:null},t.opt,'capăt simplu');
+    for(const width of [3,4,5])test({...node(),width},t.opt,'tușă '+width);
+    const k=t.opt.arc?'arc':t.opt.path?'path':null;
+    if(k){
+      for(const h of [3,1]){
+        const n=node(),o=t.opt;
+        for(const x of [-h,0,h])for(const y of [-h,0,h]){
+          if(x||y)test(n,{...o,[k]:o[k].map((v,j)=>v+(j%2?y:x))},'deplasare '+[x,y]);
+        }
+      }
+      for(const weight of [3,4,5,6])test(node(),{...t.opt,weight},'tușă arc '+weight);
+    }
+  }
+  // Interpolare parabolică în fiecare direcție. Vârful parabolei
+  // propune un pas subpixel, acceptat numai după o nouă randare.
+  parabolic(t){
+    const k=t.k;
+    const line=(h,f)=>{
+      const zero=t.cost;
+      const left=f(-h),right=f(h);
+      if(!left||!right)return;
+      const curvature=left.cost+right.cost-2*zero;
+      if(curvature<=0)return;
+      const v=.5*(left.cost-right.cost)/curvature;
+      if(Math.abs(v)>.04&&Math.abs(v)<.96)f(h*v);
+    };
+    const keys={hx:1.6,hy:1.6,scale:.09,aspect:.09,rot:.12,dx:1.5,curve:2,stemLen:2};
+    for(const [name,step] of Object.entries(keys)){
+      const n=t.points[0],o=t.opt;
+      line(step,delta=>{
+        const v=n[name]+delta;
+        if((name==='aspect'||name==='scale')&&v<.14)return;
+        return this.probe(k,{...n,[name]:v},o,'subpixel '+name+'='+v.toFixed(3));
+      });
+    }
+    const key=t.opt.arc?'arc':t.opt.path?'path':null;
+    if(!key)return;
+    for(const step of [4,1.5])for(let i=0;i<t.opt[key].length;i++){
+      const n=t.points[0],o=t.opt;
+      line(step,delta=>{
+        const a=o[key].slice();a[i]+=delta;
+        return this.probe(k,n,{...o,[key]:a},'nod '+i+'='+a[i].toFixed(3));
+      });
+    }
+  }
+  // Aproximarea poligonală pornește din puncte de pe tija Bézier.
+  // Păstrăm separat minimul din această familie până la ultima probă.
+  stroke(t){
+    const start=t.points[0],d=start.up?-1:1;
+    const trial=(n,label)=>this.probe(t.k,n,t.opt,label);
+    for(const x of [-6,-3,3,6])for(const y of [-4,0,4])
+      trial({...start,lead:[x,y]},'pornire '+[x,y]);
+    const n=t.points[0];
+    const knots=[1/3,2/3].map(u=>[
+      n.x+u*n.dx+u*(1-u)*(2*n.curve+3*(1-2*u)*(n.flex||0)),n.y+d*u*n.stemLen
+    ]);
+    let local=trial({...n,knots},'tijă poligonală');
+    if(!local)return;
+    const update=(p,label)=>{
+      const r=trial(p,label);
+      if(r&&better(r,local))local=r;
+    };
+    for(const step of [4,2,1]){
+      for(const i of [0,1]){
+        const base=local.points[0];
+        for(const x of [-step,step]){
+          const knots=base.knots.map(([a,b],j)=>[i===j?a+x:a,b]);
+          update({...base,knots},'articulație '+[i,x]);
+        }
+      }
+      const root=local.points[0];
+      for(const x of [-step,0,step])for(const y of [-step,0,step]){
+        if(!x&&!y)continue;
+        update({...root,x:root.x+x,y:root.y+y,dx:root.dx-x,stemLen:root.stemLen-d*y,
+                hx:root.hx-x,hy:root.hy-y},'pornire '+[x,y]);
+      }
+    }
+    const p=local.points[0];
+    update({...p,tail:null},'vârf simplu');
+    update({...p,lead:null},'bază simplă');
+  }
+  alternateAxis(){
+    if(!this.axis)return;
+    const {a,b,cx,m}=this.axis,s=this.sp;
+    for(const up of [true,false]){
+      const d=up?1:-1,stemLen=b-a-5,dx=Math.round(-d*stemLen*m);
+      const root={...this.seed(up),stemLen,dx,x:Math.round(cx-dx/2),y:up?b-3:a+3};
+      for(const hy of [2,20,40])for(const hx of [-10,2,9]){
+        const n={...root,hx:hx*d,hy:hy*d};
+        const name='axă alternativă '+[n.x,n.y,hx,hy];
+        this.probe(0,n,{},name);
+        this.probe(1,n,{},name);
+        for(const [x,y] of [[1.1,1.15],[1.9,2.4],[2.5,2.15]]){
+          const arc=[0,0,x*s/2,y*s/2,x*s,y*s];
+          this.probe(2,n,{arc,weight:4},name+' / '+[x,y]);
+        }
+        for(const width of [1.4,2.35]){
+          const x=s*width,y=s*2.35;
+          this.probe(2,n,{path:[0,0,x,y*.72,x*.6,y*.83,x*.2,y],weight:4},name+' / arc '+width);
+        }
+      }
+    }
+  }
+  // Când costul rămâne ridicat pentru toate reconstrucțiile,
+  // extindem grila pentru toate cele trei comenzi. Pragul controlează
+  // numai efortul de calcul. Alegerea finală folosește costul măsurat.
+  restart(){
+    const s=this.sp;
+    if(this.tiles.some(t=>t.cost<s*s))return;
+    const offsets=[-1.75,-1.2,-.8,-.4,0,.4];
+    for(const up of [true,false]){
+      const seed=this.seed(up),d=up?1:-1;
+      let best=null;
+      const draw=(n,o,label)=>{
+        const v=this.probe(2,n,o,label);
+        if(v&&better(v,best))best=v;
+      };
+      for(const x of offsets)for(const slope of [-.22,0,.22]){
+        const center=seed.center+x*s,dx=Math.round(-d*seed.stemLen*slope);
+        const base={...seed,x:Math.round(center-dx/2),dx};
+        for(const y of [0,.82,1.55]){
+          const n={...base,hy:d*y*s},name='grilă '+[x,slope,y];
+          this.probe(0,n,{},name);
+          this.probe(1,n,{},name);
+          for(const [w,h,bow] of [[1.75,2.4,0],[2.1,2.7,0],[2.65,2.4,0],[1.6,2.3,.7]]){
+            draw(n,{arc:[0,0,(.5*w+bow)*s,.5*h*s,w*s,h*s],weight:4},name+' / '+[w,h,bow]);
+          }
+          for(const w of [1.75,2.55]){
+            const a=w*s,b=2.2*s;
+            for(const path of [[0,0,.88*a,.48*b,.56*a,.82*b,a,b],
+                        [0,0,a,.74*b,.45*a,.94*b,.07*a,b],
+                        [0,0,a,.08*b,.85*a,b,1.38*a,b]])
+              draw(n,{path,weight:4},name+' / linie '+path.map(Math.round));
+          }
+        }
+      }
+      const init=this.tiles[2].points[0];
+      if(init.up===up)for(const w of [1.35,1.8,2.3,2.8])for(const h of [1.2,1.9,2.5]){
+        for(const y of [0,.5,1]){
+          const x=w*s,z=h*s,u=y*s;
+          for(const path of [[0,u,x,u+.36*z,.6*x,u+.76*z,x,u+z],
+                             [0,u,x,u+.48*z,.5*x,u+.9*z,.35*x,u+z],
+                             [0,u,x,u+.14*z,.87*x,u+z,1.36*x,u+.8*z]])
+            draw(init,{path,weight:4},'extensie '+path.map(Math.round));
+        }
+      }
+      if(!best)continue;
+      for(const h of [11,5,2,1]){
+        const n=best.points[0];
+        for(const x of [-h,h])draw({...n,x:n.x+x},best.opt,'translație '+x);
+        for(const key of ['hx','hy','stemLen','curve']){
+          const n=best.points[0];
+          for(const delta of [-h,h])
+            draw({...n,[key]:n[key]+delta},best.opt,key+' Δ'+delta);
+        }
+        const field=best.opt.arc?'arc':'path';
+        for(let i=best.opt[field].length-1;i>=0;i--){
+          const a=best.opt[field];
+          for(const delta of [-h,h]){
+            const b=a.slice();b[i]+=delta;
+            draw(best.points[0],{...best.opt,[field]:b},'nod '+i+' Δ'+delta);
+          }
+        }
+      }
+    }
+  }
+  run(){
+    if(this.tiles.some(t=>t.raw===0))return;
+    this.alternateAxis();
+    this.arcSearch(true);
+    this.arcSearch(false);
+    this.restart();
+    for(const k of [0,1,2])this.fitBody(k);
+    this.balance();
+    for(const t of this.tiles){
+      this.junctions(t);
+      this.parabolic(t);
+      this.stroke(t);
+    }
+  }
 }
 
 class InverseSimulator {
@@ -987,7 +1704,7 @@ class InverseSimulator {
 
     // Proiecții înclinate. Urmărim numai continuitatea verticală a cernelii.
     // Tolerăm întreruperi scurte și grupăm proiecțiile aceleiași tije.
-    const minRun=Math.round(sp*1.94);
+    const minRun=Math.round(sp*1.27);
     const wide=new Uint8Array(W*H), spans=[];
     for(let y=0;y<H;y++){
       let lo=W,hi=0;
@@ -1026,7 +1743,7 @@ class InverseSimulator {
     lines.sort((a,b)=>b.quality-a.quality);
     for(const line of lines){
       const {a,b,m,cx,mid}=line;
-      if(rawStems.some(p=>Math.abs(p.x-cx)<1.86*sp)) continue;
+      if(rawStems.some(p=>Math.abs(p.x-cx)<(b-a<sp*1.94?2.7:1.86)*sp))continue;
       // Regresie pe porțiunea mediană a segmentului. Capetele sunt
       // excluse din estimarea inițială a pantei.
       let n=0,sx=0,sy=0,sxy=0,syy=0;
@@ -1042,10 +1759,14 @@ class InverseSimulator {
       }
       const slope=n>2?(n*sxy-sx*sy)/(n*syy-sy*sy||1):m;
       const x=Math.round(n?sx/n+slope*(mid-sy/n):cx);
-      const stemLen=Math.max(sp*1.75,Math.min(sp*5.2,b-a-sp*.35));
+      const stemLen=Math.max(sp*1.05,Math.min(sp*5.2,b-a-sp*.35));
       rawStems.push({x,y0:a,y1:b,stemLen,slope:Math.max(-.55,Math.min(.55,slope))});
     }
     rawStems.sort((a,b)=>a.x-b.x);
+    // Două segmente apropiate cu pante distincte pot concura pentru
+    // aceeași ancoră. Păstrăm și o proiecție aproape verticală pentru
+    // etapa de redesenare. Nu îi asociem aici vreo comandă.
+    this.axes=lines.filter(line=>Math.abs(line.m)<=.25);
     // Găsim capul (y, up) prin simulator invers (fără reguli hardcodate):
     // testăm așezarea bazei la ambele capete și alegem eroarea Chamfer minimă în zona capului
     const patrimeCmd = Engraver.DB[0];
@@ -1057,7 +1778,7 @@ class InverseSimulator {
         const anchorY = up ? s.y1 - sp * 0.3 : s.y0 + sp * 0.3;
         for (let step = -1; step <= 9; step++) {
           const cy = this.ys[4] - step * (sp / 2);
-          if (Math.abs(cy - anchorY) > sp * .78) continue;
+          if (Math.abs(cy - anchorY) > sp * 1.32) continue;
 
           const x=Math.round(s.x+(cy-(s.y0+s.y1)/2)*s.slope);
           const probe={x,y:cy,up,stemLen:s.stemLen,dx:Math.round((up?-1:1)*s.stemLen*s.slope)};
@@ -1115,7 +1836,7 @@ class InverseSimulator {
     const stems=this.stems.slice(first,end);
     const standard=stems.map(t=>({...t,x:t.center,dx:0,stemLen:86}));
     const trials=[];
-    let best=null,winningMask;
+    let best=null;
     const trial=(pts,opt,label)=>{
       // Păstrăm o deschidere laterală minimă a arcului în modelul de desen.
       if(k===2){
@@ -1127,7 +1848,7 @@ class InverseSimulator {
       trials.push({geometry:label,...result});
       if(better(result,best)){
         best={...result,points:pts,opt,index:trials.length-1};
-        winningMask=window.mask.slice();
+
       }
     };
     trial(standard,{},'geometrie standard');
@@ -1151,9 +1872,27 @@ class InverseSimulator {
     if(best.raw){
       trial(stems,{},'poziții observate');
       // O soluție anterioară este doar o propunere suplimentară de pornire.
-      if(k>0)trial(this.base.slice(first,end).map(b=>b.points[0]),{},'alternativă din ipoteza inițială');
+      if(k>0){
+        const initial=this.base.slice(first,end).map(b=>b.points[0]);
+        if(span===1||initial.every((p,i)=>p.up===stems[i].up))trial(initial,{},'alternativă din ipoteza inițială');
+      }
       for(let j=0;j<span;j++){
-        const a=stems[j],len=a.stemLen;
+        const detected=stems[j];
+        // Reexaminăm poziția capului la ambele extremități, prin probe
+        // complete. Capul și tija nu trebuie să se atingă perfect.
+        if(span===1){
+          for(const up of [detected.up,!detected.up]){
+            const t=detected, direction=up?-1:1;
+            const y=up?t.y1-7:t.y0+7;
+            const len=t.stemLen;
+            const dx=Math.round(direction*len*t.slope),x=Math.round(t.center-dx/2);
+            for(const gap of [0,14,30,44]){
+              const n={...t,up,x,y,dx,hy:-direction*gap};
+              trial([n],{},(up?'↑':'↓')+' decalaj='+gap);
+            }
+          }
+        }
+        const a=best.points[j].up===detected.up?detected:best.points[j],len=a.stemLen;
         for(const dx of new Set([0,a.dx,a.dx-3,a.dx+3])){
           const x=Math.round(a.center-dx/2);
           trial(change(j,{...a,x,dx}),best.opt,'#'+(first+j+1)+' x='+x+' dx='+dx);
@@ -1161,7 +1900,7 @@ class InverseSimulator {
         vary(j,'stemLen',[len-7,len-3,len,len+3,len+7]);
         const x=best.points[j].x;
         vary(j,'x',[x-2,x-1,x+1,x+2]);
-        vary(j,'curve',[-4,-2,0,2,4]);
+        vary(j,'curve',[-9,-5,-2,0,2,5,9]);
         vary(j,'width',[3,4,5]);
         vary(j,'dx',[a.dx-5,a.dx-2,a.dx+2,a.dx+5]);
       }
@@ -1192,23 +1931,65 @@ class InverseSimulator {
         // Redesenăm și capul propriu simbolului (plin sau gol).
         // Se încearcă poziții de o parte și de alta a ancorei, inclusiv
         // deplasări întâlnite la trasarea cu creionul ridicat.
-        vary(j,'hx',[-10,-6,-3,-1,0,1,3,6,10]);
-        vary(j,'hy',[-8,-4,-2,0,2,4,8]);
+        vary(j,'hx',[-17,-10,-6,-3,-1,0,1,3,6,10,17]);
+        vary(j,'hy',[-44,-32,-24,-16,-10,-6,-3,0,3,6,10,16,24,32,44]);
         vary(j,'rot',[-.55,-.3,0,.3,.6]);
         vary(j,'scale',[.7,.85,1,1.15,1.32,1.55,1.8]);
-        vary(j,'aspect',[.52,.72,.88,1,1.2,1.45]);
+        vary(j,'aspect',k===1?[.52,.72,.88,1,1.2,1.45]:[.18,.32,.5,.72,.88,1,1.2,1.45]);
         if(k===1)vary(-1,'outline',[2.7,3.4,4.2,5]);
         const p=best.points[j];
-        vary(j,'rot',[p.rot-.15,p.rot+.15]);
+        vary(j,'rot' ,[p.rot-.15,p.rot+.15]);
         vary(j,'scale',[p.scale*.9,p.scale*1.1]);
         vary(j,'hx',[p.hx-2,p.hx-1,p.hx+1,p.hx+2]);
         vary(j,'hy',[p.hy-2,p.hy-1,p.hy+1,p.hy+2]);
+        // Translatarea cuplată evită minimele locale când o tușă este
+        // desprinsă pe ambele axe. Se compară permanent simbolul complet.
+        const origin=best.points[j];
+        for(const ox of [-16,0,16]) for(const oy of [-12,0,12]){
+          if(ox||oy) trial(change(j,{...origin,hx:origin.hx+ox,hy:origin.hy+oy}),best.opt,'Δx='+ox+' Δy='+oy);
+        }
+        const mid=best.points[j];
+        vary(j,'hx',[-20,-14,-8,0,8,14,20]);
+        vary(j,'hy',[mid.hy-7,mid.hy+7]);
+        vary(j,'rot',[-.7,-.45,-.2,0,.2,.4,.7]);
+        vary(j,'scale',[.62,.8,1,1.2,1.5,1.8]);
+        vary(j,'aspect',k===1?[.52,.72,.88,1,1.2,1.45]:[.18,.32,.5,.72,.88,1,1.2,1.45]);
+        const cur=best.points[j];
+        vary(j,'hx',[-4,-2,-1,1,2,4].map(d=>cur.hx+d));
+        vary(j,'hy',[-4,-2,-1,1,2,4].map(d=>cur.hy+d));
+        const ref=best.points[j];
+        // Mutăm baza tijei, păstrând pozițiile capului și vârfului.
+        for(const dy of [-13,-7,7,13]){
+          const stemLen=ref.stemLen+(ref.up?dy:-dy);
+          if(stemLen>this.sp)trial(change(j,{...ref,y:ref.y+dy,hy:ref.hy-dy,stemLen}),best.opt,'tijă Δy='+dy);
+        }
+        const anchor=best.points[j];
+        for(const d of [-5,-2,2,5]){
+          trial(change(j,{...anchor,x:anchor.x+d,hx:anchor.hx-d,dx:anchor.dx-d}),best.opt,'tijă Δx='+d);
+        }
         const refined=best.points[j];
         vary(j,'dx',[refined.dx-3,refined.dx-1,refined.dx+1,refined.dx+3]);
         vary(j,'stemLen',[refined.stemLen-4,refined.stemLen-2,refined.stemLen+2,refined.stemLen+4]);
+        vary(j,'curve',[-22,-16,-10,-6,-3,0,3,6,10,16,22]);
+        // Reluăm pe o grilă mai fină cu tija și capul decuplate.
+        const post=best.points[j];
+        vary(j,'dx',[post.dx-7,post.dx-3,post.dx-1,post.dx+1,post.dx+3,post.dx+7]);
+        vary(j,'flex',[-9,-5,-2,0,2,5,9]);
+        const root=best.points[j];
+        for(const d of [-6,-3,-1,1,3,6]){
+          trial(change(j,{...root,x:root.x+d,hx:root.hx-d,dx:root.dx-d}),best.opt,'bază Δx='+d);
+        }
+        const head=best.points[j];
+        vary(j,'hx',[-4,-2,-1,1,2,4].map(v=>head.hx+v));
+        vary(j,'hy',[-4,-2,-1,1,2,4].map(v=>head.hy+v));
+        vary(j,'scale',[.58,.7,.84,.96,1.08,1.2,1.36,1.5,1.7,1.95]);
+        vary(j,'aspect',[.2,.35,.46,.58,.68,.8,.9,1,1.18,1.35]);
+        vary(j,'rot',[-.7,-.45,-.25,-.1,.1,.25,.5]);
+        vary(j,'width',[3,4,5,6]);
+        if(k===1)vary(-1,'outline',[2.8,3.3,4,4.7,5.3]);
       }
     }
-    window.mask=winningMask;
+    window.measure(k,best.points,best.opt);
     return {k,first,end,l:window.l,r:window.r,w:window.r-window.l,
             mask:window.save(),...best,variants:trials};
   }
@@ -1216,13 +1997,23 @@ class InverseSimulator {
   // găsită la altă probă, strict dacă o confirmă prin propriul desen.
   crossFit(candidates,i){
     const win=new InkWindow(this,i,1);
-    const seeds=candidates.map(t=>t.points);
-    for(const c of candidates) for(const [j,points] of seeds.entries()){
-      if(c.k===j || c.raw===0)continue;
-      const result=win.measure(c.k,points,c.opt);
-      c.variants.push({geometry:'baza '+Engraver.DB[j].name,...result});
-      if(better(result,c)){
-        Object.assign(c,result,{points,mask:win.save(),index:c.variants.length-1});
+    const seeds=candidates.map(t=>t.points[0]);
+    for(const c of candidates){
+      const own=seeds[c.k];
+      for(const [j,other] of seeds.entries()){
+        if(c.k===j||!c.raw)continue;
+        // Transferăm și separat geometria capului și linia tijei.
+        const attach=(line,head)=>({...line,hx:head.x+head.hx-line.x,hy:head.y+head.hy-line.y,
+                     scale:head.scale,aspect:head.aspect,rot:head.rot});
+        const list=other.up===own.up?[other,attach(own,other),attach(other,own)]:[other];
+        for(const [h,n] of list.entries()){
+          const points=[n],result=win.measure(c.k,points,c.opt);
+          const geometry=['baza','capul','tija'][h]+' '+Engraver.DB[j].name;
+          c.variants.push({geometry,...result});
+          if(better(result,c)){
+            Object.assign(c,result,{points,mask:win.save(),index:c.variants.length-1});
+          }
+        }
       }
     }
   }
@@ -1244,6 +2035,8 @@ class InverseSimulator {
     const hits=this.residuals.filter(o=>intersects(o,l,r));
     const candidates=[this.base[i],this.candidate(1,i),this.candidate(2,i)];
     this.crossFit(candidates,i);
+    const refinement=new ContourSearch(this,i,candidates);
+    refinement.run();
     const canPair=i>0 && this.stems[i-1].up===this.stems[i].up;
     if(canPair) candidates.push(this.candidate(3,i-1));
     let winner=null;
@@ -1319,6 +2112,19 @@ class InverseSimulator {
   }
 }
 
+// Protocolul pentru simboluri izolate este identic în worker și pe firul principal.
+function readIsolated(img,ys){
+  const sim=new InverseSimulator(img,ys);
+  sim.R=3.5;
+  let candidates;
+  while(sim.phase!==4){
+    const step=sim.step();
+    if(step.candidates)candidates=step.candidates;
+  }
+  const scores=sim.stems.length===1?candidates.map(t=>t.cost.toFixed(5)):["","",""];
+  const pred=sim.program.length===1&&sim.program[0].end===1?sim.program[0].k:-1;
+  return {scores,pred};
+}
 </script>
 <script>
 "use strict";
@@ -1347,30 +2153,64 @@ class InverseSimulator {
     journal.scrollTop=0;
     return row;
   }
+  // Lupă de inspecție. Citim exclusiv măștile deja calculate. Nu se
+  // execută o a doua clasificare la schimbarea reprezentării.
+  function inspectCandidates(row,tiles){
+    const canvases=row.querySelectorAll(".candidate canvas");
+    const {W,H,targetInk,bgMask}=sim;
+    const paint=diff=>{
+      tiles.forEach((t,index)=>{
+        const c=canvases[index],g=c.getContext("2d");
+        c.width=216;c.height=144;
+        const img=g.createImageData(c.width,c.height),rgb=img.data;
+        for(let y=0,i=0;y<c.height;y++)for(let x=0;x<c.width;x++,i+=4){
+          const p=(y+(H-c.height)/2)*W+x+(W-c.width)/2;
+          const a=targetInk[p],b=t.mask[p];
+          const gray=b?0:bgMask[p]?232:255;
+          rgb[i]=rgb[i+1]=rgb[i+2]=gray;rgb[i+3]=255;
+          if(diff&&a!==b){
+            rgb[i]=a?31:228;rgb[i+1]=a?96:57;rgb[i+2]=a?243:71;
+          }
+        }
+        g.putImageData(img,0,0);
+      });
+    };
+    const tabs=row.querySelectorAll(".inspect button");
+    tabs.forEach((button,j)=>button.onclick=()=>{
+      tabs.forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+      paint(j===0);
+    });
+    paint(true);
+  }
   function reportTest(rep){
     const {i,candidates,winner,hits}=rep;
-    const method=sim.R?"Chamfer":"în pixeli";
+    const zoom=mode==="homus"&&sim.stems.length===1;
+    const runner=candidates.filter(t=>t!==winner).sort((a,b)=>a.prefixCost-b.prefixCost)[0];
+    const method=sim.R?"combinat":"în pixeli";
     const note=rep.canPair?"Compar cele trei note simple și perechea cu tija "+i+".":i?"Testez cele trei note simple. Pereche exclusă, tijele au orientări opuse.":"Testez cele trei note simple. Nu există o tijă anterioară.";
     const desc=winner.first<i?"Perechea înlocuiește alegerea provizorie pentru tija "+i+".":"Tijele anterioare rămân neschimbate.";
     const row=log("Pasul 3",`<b>Tija ${i+1} din ${sim.stems.length}.</b> ${note}
-      Zone de eroare intersectate în ipoteza inițială: ${hits.length}.
-      <div class="candidates"></div>
-      Aleg <code>${name(winner)}</code>. ${i?desc:""} Scorul minim ${method} pentru primele ${i+1} tije este <b>${format(winner.prefixCost)}</b>.
+      ${zoom?'<div class="inspect"><span>Mărire</span><button aria-pressed="true">Diferențe brute</button><button aria-pressed="false">Desene</button></div>':"Ipoteza inițială intersectează "+hits.length+" zone de eroare."}
+      <div class="candidates${zoom?" zoom":""}"></div>
+      Aleg <code>${name(winner)}</code>. ${i?desc:""} Scorul minim ${method} pentru ${i?"primele "+(i+1)+" tije":"prima tijă"} este <b>${format(winner.prefixCost)}</b>.
+      ${zoom?"Diferența de cost față de "+labels[runner.k]+" este "+format(runner.cost-winner.cost)+".":""}
       <details><summary>Calcul și variante de contur</summary>
       Scorul cumulat adună costul local la cea mai bună soluție pentru tijele anterioare comenzii. La egalitate câștigă diferența brută mai mică.
-      ${sim.R?"Costul local însumează distanțele peste pragul ales, ponderate cu 2,2 pentru lipsuri și 0,85 pentru surplus.":"Costul local este numărul pixelilor în plus și în minus."}
+      ${sim.R?"Costul local adună diferența brută de pixeli și distanțele peste pragul ales, ponderate cu 2,2 pentru lipsuri și 0,85 pentru surplus.":"Costul local este numărul pixelilor în plus și în minus."}
       Pentru fiecare comandă aleg conturul după același cost ca la compararea comenzilor. Fiecare probă apare mai jos, cu surplusul și lipsurile în pixeli. La o comandă simplă se numără doar pixelii din zona tijei curente. Pentru pereche se includ ambele zone.
       <pre>${candidates.map(t=>name(t)+"\n"+t.variants.map((v,j)=>(t.index===j?"✓ ":"")+v.geometry+" → "+v.red+" + "+v.blue+" = "+v.raw+" px · cost "+format(v.cost)).join("\n")).join("\n\n")}</pre></details>`);
     const box=row.querySelector(".candidates");
     for(const t of candidates){
       const card=document.createElement("div");
       card.className="candidate"+(t===winner?" chosen":"");
-      card.innerHTML=`<strong>${name(t)}${t===winner?" ✓":""}</strong>
+      card.innerHTML=`<strong title="${name(t)}">${zoom?labels[t.k]:name(t)}${t===winner?" ✓":""}</strong>
         <canvas aria-label="Probă ${labels[t.k]}"></canvas>
         <div class="scores"><span><i class="dot red"></i> ${format(t.red)}</span><span>+ <i class="dot blue"></i> ${format(t.blue)}</span><b>= ${px(t.raw)}</b></div>
+        ${sim.R?'<div class="scores">Chamfer <b>+ '+format(t.penalty)+'</b></div>':""}
         <div class="scores">Cost local <b>${format(t.cost)}</b></div>
-        <div class="scores">Cumulat <b>${format(t.prefixCost)}</b></div>`;
+        <div class="scores">${zoom?"Desene testate":"Cumulat"} <b>${format(zoom?t.variants.length:t.prefixCost)}</b></div>`;
       box.append(card);
+      if(zoom)continue;
       const canvas=card.querySelector("canvas");
       const [l,r]=sim.zone(Math.max(0,i-1),i);
       const program=[...sim.paths[t.first].items,t];
@@ -1378,6 +2218,7 @@ class InverseSimulator {
       canvas.width=r-l;canvas.height=img.height-38;
       canvas.getContext("2d").putImageData(img,0,-19);
     }
+    if(zoom)inspectCandidates(row,candidates);
   }
   function show(rep,elapsed){
     const {phase,stems,program}=sim;
@@ -1423,14 +2264,14 @@ class InverseSimulator {
       "<small>"+zones+" · "+elapsed+" ms</small>";
     modButon("#next",final?"restart":"step",final?"Reia simularea":"Pasul următor");
     if(phase===0){
-      log("Sistem",(isolated?"HOMUS "+sample.id:"Măsura "+String(num).padStart(2,"0"))+" · "+modes[mode]+". "+(sim.R?"Comparație Chamfer cu toleranță de "+px(sim.R)+".":"Comparație exactă, pixel cu pixel."));
+      log("Sistem",(isolated?"HOMUS "+sample.id:"Măsura "+String(num).padStart(2,"0"))+" · "+modes[mode]+". "+(sim.R?"Diferență de pixeli și distanță Chamfer cu pragul de "+px(sim.R)+".":"Comparație exactă, pixel cu pixel."));
       log("Intrare","Imagine de "+sim.W+" × "+sim.H+" px și cinci linii de portativ la Y = ["+lines.join(", ")+"].",true);
     }
     if(phase===1) log("Pasul 1",stems.length?
       "Am ignorat portativul. Am căutat segmente verticale lungi și am probat poziții la ambele capete pentru a determina orientarea și înălțimea."+
       '<div class="coords">'+stems.map((t,i)=>"#"+(i+1)+" ("+t.x+", "+t.y+") "+(t.up?"↑":"↓")).join(" · ")+"</div>":
       "Nu am găsit tije suficient de lungi. Încearcă un desen cu tije de aproximativ trei spații de portativ.");
-    if(phase===2) log("Pasul 2",`Am desenat câte o <code>patrime</code> la fiecare tijă. Am ajustat geometria pătrimilor prin redesenare. Fiecare comandă va putea reajusta separat capul și tija.
+    if(phase===2) log("Pasul 2",`Am desenat câte o <code>patrime</code> la fiecare tijă. Am ajustat geometria pătrimilor prin redesenare, testând și capete subțiri sau desprinse de tijă. Fiecare comandă își poate reajusta separat capul și tija.
       Diferență brută de <b>${px(raw)}</b>, din care ${px(gray)} în toleranță. Rămân ${px(red)} în plus și ${px(blue)} lipsă.
       <details><summary>Probe geometrice pentru fiecare tijă</summary><pre>${sim.base.map((t,i)=>"#"+(i+1)+" · "+t.variants.map((v,j)=>(t.index===j?"✓ ":"")+v.geometry+" → "+v.raw+" px / cost "+format(v.cost)).join("  |  ")).join("\n\n")}</pre></details>`);
     if(phase===3) reportTest(rep);
@@ -1588,25 +2429,109 @@ class InverseSimulator {
   const predictionText=k=>labels[k]||"nedeterminat";
   function busy(value){
     running=value;
-    $("#pickBatch").disabled=$("#pickFiles").disabled=running;
+    $("#suite").disabled=$("#pickBatch").disabled=$("#pickFiles").disabled=running;
     $("#stopLab").hidden=!running;
     $("#exportLab").disabled=running||!results.length;
     progress.hidden=!running;
   }
+  // Procesarea în fundal folosește doar motorul și funcțiile de desenare.
+  // Generatorul, etichetele, numele de fișiere și ordinea nu intră în worker.
+  let stopPool=()=>{};
+  function createPool(size){
+    let url=null;
+    const pool=[];
+    function close(){
+      for(const lane of pool){
+        lane.cancel?.();
+        lane.worker?.terminate();
+      }
+      if(url)URL.revokeObjectURL(url);
+      url=null;
+    }
+    try{
+      if(typeof Worker==="function"&&typeof OffscreenCanvas==="function"){
+        const parts=["raster","engraver","solver"].map(id=>$("#"+id).textContent);
+        parts.push("self.onmessage=({data})=>self.postMessage(readIsolated(data.img,data.ys));");
+        url=URL.createObjectURL(new Blob(parts,{type:"text/javascript"}));
+      }
+      const limit=url?Math.min(size,4,Math.max(1,(navigator.hardwareConcurrency||2)-1)):1;
+      for(let j=0;j<limit;j++)pool.push({worker:url?new Worker(url):null});
+    }catch{
+      close();
+      pool.length=0;pool.push({worker:null});
+    }
+    for(const lane of pool){
+      const c=lane.context=blankContext(960,320);
+      lane.evaluate=async item=>{
+        paintSample(c,item.strokes);
+        const snapshot=()=>c.getImageData(0,0,960,320);
+        const w=lane.worker;
+        if(!w)return readIsolated(snapshot(),staff);
+        return new Promise((resolve,reject)=>{
+          const finish=answer=>{
+            lane.cancel=w.onmessage=w.onerror=w.onmessageerror=null;
+            resolve(answer);
+          };
+          lane.cancel=()=>finish(null);
+          w.onmessage=e=>finish(e.data);
+          w.onmessageerror=w.onerror=e=>{
+            // Unele browsere restricționează worker-ele în fișiere locale.
+            e.preventDefault();
+            w.terminate();lane.worker=null;
+            try{finish(readIsolated(snapshot(),staff))}catch(err){reject(err)}
+          };
+          const img=snapshot();
+          w.postMessage({img,ys:staff},[img.data.buffer]);
+        });
+      };
+    }
+    return {pool,close};
+  }
   function stop(){
     if(!running)return;
-    ++job;busy(false);info.textContent="Test întrerupt. "+summary();
+    ++job;stopPool();busy(false);emptyMessage();info.textContent="Test întrerupt. "+summary();
   }
   function summary(){
-    const correct=results.filter(a=>a.y===a.pred).length;
+    const counts=category.map(()=>[0,0,0,0]);
+    for(const a of results)counts[a.y][a.pred<0?3:a.pred]++;
+    const correct=counts.reduce((sum,r,i)=>sum+r[i],0);
+    const precision=counts.map((r,j)=>{
+      const n=counts.reduce((sum,row)=>sum+row[j],0);
+      return '<td>'+(n?format(100*r[j]/n)+'%':'—')+'</td>';
+    }).join("");
+    $("#matrix").innerHTML='<thead><tr><th><span class="full">Referință ↓ / Predicție →</span><span class="compact">Ref. ↓</span></th><th>Pătrime</th><th>Doime</th><th>Optime</th><th>Altele</th><th><span class="full">Recunoscute</span><span class="compact">Corect</span></th></tr></thead><tbody>'+
+      counts.map((r,i)=>{
+        const n=r.reduce((x,y)=>x+y,0);
+        return '<tr><th scope="row">'+labels[i]+'</th>'+r.map((v,j)=>'<td class="'+(i===j?'hit':'')+'">'+v+'</td>').join('')+
+          '<td>'+(n?format(100*r[i]/n)+'%':'—')+'</td></tr>';
+      }).join('')+'</tbody><tfoot><tr><th scope="row">Precizie</th>'+precision+'<td colspan="2"></td></tr></tfoot>';
     $(".summary").textContent=category.map((_,k)=>{
       const sel=results.filter(a=>a.y===k);
       return sel.length?labels[k]+" "+sel.filter(a=>a.pred===k).length+"/"+sel.length:"";
     }).filter(Boolean).join("  ·  ");
     return correct+" din "+results.length+" corecte"+(results.length?" ("+format(100*correct/results.length)+"%).":".");
   }
+  const filterType=$("#filterType"),sampleName=$("#sampleName"),labList=$("#labList");
+  function matchesSample(row){
+    const type=filterType.value,query=sampleName.value.trim().toLowerCase();
+    return (!type||type===row.dataset.type||type===row.dataset.pred)&&
+      (!query||row.dataset.file.includes(query));
+  }
+  function emptyMessage(){
+    const selector=$("#errorsOnly").checked?".miss:not([hidden])":".sample:not([hidden])";
+    $("#noSamples").hidden=running||!!labList.querySelector(selector);
+  }
+  function filterSamples(){
+    for(const row of labList.children)row.hidden=!matchesSample(row);
+    labList.scrollTop=0;
+    emptyMessage();
+  }
   function addSample(item,c){
     const row=document.createElement("div");
+    row.dataset.type=item.y;
+    row.dataset.pred="p"+item.pred;
+    row.dataset.file=item.id+".txt";
+    row.hidden=!matchesSample(row);
     row.className="sample"+(item.y===item.pred?"":" miss");
     const thumb=document.createElement("canvas");
     thumb.width=112;thumb.height=116;
@@ -1621,21 +2546,28 @@ class InverseSimulator {
       paintSample(ctx,item.strokes);lines=[...staff];mode="homus";tol.value=3.5;restart();
     };
     row.append(thumb,id,expected,pred,replay);
-    $("#labList").append(row);
+    labList.append(row);
     report.hidden=false;
   }
   async function evaluateFiles(input,batch){
     const files=[...input.files];input.value="";
     if(!files.length)return;
-    const run=++job;
-    busy(true);report.hidden=true;results=[];$("#labList").replaceChildren();
+    const run=++job,choice=$("#suite").value;
+    const firstWriters=choice==="writers",lot=firstWriters?480:Number(choice);
+    busy(true);report.hidden=true;results=[];labList.replaceChildren();
+    emptyMessage();
     info.textContent="Citesc fișierele locale…";
     progress.removeAttribute("value");
     try{
       const eligible=[];
       for(const file of files){
         const m=/^(\d+)-(\d+)\.txt$/i.exec(file.name);
-        if(!m||file.size>100000||batch&&(+m[1]<21||+m[1]>100))continue;
+        if(!m||file.size>100000)continue;
+        if(batch){
+          const writer=+m[1];
+          if(writer<1||writer>100)continue;
+          if(lot!==2400&&firstWriters!==(writer<=20))continue;
+        }
         eligible.push({file,writer:+m[1],nr:+m[2]});
       }
       eligible.sort((a,b)=>a.writer-b.writer||a.nr-b.nr);
@@ -1649,31 +2581,42 @@ class InverseSimulator {
           const y=category.indexOf(label.trim());if(y<0)continue;
           const key=writer+"_"+y,rank=(freq.get(key)||0)+1;
           freq.set(key,rank);
-          if(!batch||rank===1||rank===5) selection.push({id:writer+"-"+nr,y,strokes});
+          const initial=rank===1||rank===5;
+          if(!batch||firstWriters||lot>=1920||(lot===480)===initial) selection.push({id:writer+"-"+nr,y,strokes});
         }
       }
       if(!selection.length){
         info.textContent="Nu am găsit fișiere HOMUS compatibile. Folosește fișiere .txt originale, de exemplu 21-93.txt.";
         return;
       }
-      const c=blankContext(960,320);
+      const {pool,close}=createPool(selection.length);
+      stopPool=close;
       progress.max=selection.length;progress.value=0;
-      for(const item of selection){
-        await waitFrame();if(job!==run)return;
-        paintSample(c,item.strokes);
-        const model=new InverseSimulator(c.getImageData(0,0,960,320),[...staff]);
-        model.R=3.5;
-        while(model.phase!==4)model.step();
-        item.pred=answer(model.program);
-        results.push(item);progress.value=results.length;
-        addSample(item,c);
-        info.textContent=results.length+" / "+selection.length+" evaluate. "+summary();
+      const start=performance.now();
+      try{
+        for(let i=0;i<selection.length;i+=pool.length){
+          await waitFrame();if(job!==run)return;
+          const part=selection.slice(i,i+pool.length);
+          const answers=await Promise.all(part.map((item,j)=>pool[j].evaluate(item)));
+          if(job!==run)return;
+          part.forEach((item,j)=>{
+            Object.assign(item,answers[j]);
+            results.push(item);addSample(item,pool[j].context);
+          });
+          progress.value=results.length;
+          const remaining=(selection.length-results.length)*(performance.now()-start)/results.length;
+          const eta=results.length>=16&&remaining>60000?" Aproximativ "+Math.ceil(remaining/60000)+" min rămase.":"";
+          info.textContent=results.length+" / "+selection.length+" evaluate. "+summary()+eta;
+        }
+      }finally{
+        close();
+        if(stopPool===close)stopPool=()=>{};
       }
-      info.textContent=(batch&&results.length!==480?"Lot parțial. ":"Test încheiat. ")+summary();
+      info.textContent=(batch&&results.length!==lot?"Lot parțial. ":"Test încheiat. ")+summary();
     }catch{
       if(job===run)info.textContent="Test oprit. Verifică dacă fișierele conțin trasee HOMUS valide.";
     }finally{
-      if(job===run)busy(false);
+      if(job===run){busy(false);emptyMessage()}
     }
   }
   $("#openLab").onclick=()=>{pause();lab.showModal()};
@@ -1684,9 +2627,14 @@ class InverseSimulator {
   $("#batchFolder").onchange=e=>evaluateFiles(e.target,true);
   $("#batchFiles").onchange=e=>evaluateFiles(e.target,false);
   $("#stopLab").onclick=stop;
-  $("#errorsOnly").onchange=e=>report.classList.toggle("errors",e.target.checked);
+  filterType.onchange=sampleName.oninput=filterSamples;
+  $("#errorsOnly").onchange=e=>{
+    report.classList.toggle("errors",e.target.checked);
+    labList.scrollTop=0;
+    emptyMessage();
+  };
   $("#exportLab").onclick=()=>{
-    const csv=["fisier,referinta,predictie,corect",...results.map(r=>[r.id+".txt",category[r.y],category[r.pred]||"unknown",Number(r.y===r.pred)].join(","))].join("\r\n");
+    const csv=["fisier,referinta,predictie,corect,cost_patrime,cost_doime,cost_optime",...results.map(r=>[r.id+".txt",category[r.y],category[r.pred]||"unknown",Number(r.y===r.pred),...r.scores].join(","))].join("\r\n");
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     a.download="OMR-HOMUS.csv";a.click();
