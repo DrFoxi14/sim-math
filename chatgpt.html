@@ -1,0 +1,1720 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMR Lab · Simulator invers</title>
+<style>
+:root{
+  --page:#f7f8fc;--panel:#fff;--text:#17192b;--muted:#63697e;--line:#e2e4ee;
+  --primary:#6845e8;--deep:#5833cc;--soft:#f0ecff;--hover:#f6f5fd;--chip:#f3f4f8;
+  --shadow:0 2px 4px #21214b05,0 4px 14px #21214b03;
+  --good:#09775b;--positive:#e7f8f2;--red:#e44350;--blue:#2267ef;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+:root.dark{
+  color-scheme:dark;--page:#14141f;--panel:#20202e;--text:#f6f5ff;--muted:#b6b5c9;
+  --line:#363649;--primary:#aa94ff;--deep:#c0acff;--soft:#383056;--hover:#302e43;
+  --chip:#303042;--good:#5bdcb7;--positive:#173d36;--red:#ff6677;--blue:#669aff;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--page);font:15px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;font-weight:600;cursor:pointer;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;border:1px solid var(--line);border-radius:10px;background:var(--panel);transition:box-shadow .15s,transform .15s}
+button:hover:enabled{background:var(--hover);box-shadow:0 2px 5px #2324460a}
+button:active:enabled{transform:translateY(1px)}
+button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+button:disabled{opacity:.52;cursor:default}
+svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.shell{width:min(1200px,91%);margin:auto}
+nav{background:var(--panel);border-bottom:1px solid var(--line)}
+nav .shell,.brand,.tools,.top,.actions,.card-title,.card-head,.legend,.metrics,.error,.log-head,.tag,.step,.key,.log-line{display:flex;align-items:center}
+nav .shell,.top,.card-head,.metrics,.log-head{justify-content:space-between}
+nav .shell{height:74px}
+.brand{font-size:23px;font-weight:750;letter-spacing:-.9px;gap:11px}
+.brand span span{color:var(--primary)}
+.brand>svg{width:39px;height:39px}
+.tools{gap:16px}
+.plain{padding:7px;background:transparent;color:var(--muted);border:0;font-size:14px}
+.tools .plain:hover,.log-head button:hover{color:var(--deep);box-shadow:none}
+.tools .plain:first-child svg{width:18px}
+.divider{height:21px;width:1px;background:var(--line)}
+main{padding:38px 0 46px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,2.52vw,36px);line-height:1.22;letter-spacing:-1.35px;font-weight:730}
+.top{gap:18px}
+.actions{gap:12px}
+.actions button{font-size:14px;height:46px;padding:0 18px;box-shadow:0 2px 3px #18173807}
+.actions svg{width:18px;height:18px}
+.actions .auto{color:white;background:#6944e9;border-color:#613bdf;box-shadow:0 2px 5px #613bdf30;min-width:183px}
+.auto:hover:enabled{background:#5b34dc;box-shadow:0 3px 8px #613bdf42}
+.steps{padding:0 5px;margin:36px 0 28px;display:flex;list-style:none;align-items:center}
+.step{font-size:15px;color:var(--muted);gap:11px;font-weight:550;white-space:nowrap}
+.step:not(:last-child){flex:1}
+.step:not(:last-child)::after{content:"";height:1px;background:var(--line);margin:0 clamp(12px,1.8vw,32px);flex:1}
+.step.done::after{background:var(--primary)}
+.num{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:14px}
+.step.current{color:var(--primary);font-weight:650}
+.current .num{background:#6b47ea;border-color:transparent;box-shadow:0 0 0 5px var(--soft);color:white}
+.done .num{background:var(--soft);border-color:transparent;color:var(--deep)}
+.done .num svg{width:17px;stroke-width:2.6}
+.done{color:var(--text)}
+.canvases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.card,.journal,dialog{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:17px;overflow:hidden}
+.card-head{padding:21px 23px 0;gap:5px}
+.card-title{gap:11px}
+h2{font-size:20px;line-height:1.3;letter-spacing:-.54px;font-weight:670}
+.tile{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--soft);color:var(--primary)}
+.tile svg{width:21px;height:21px}
+.tag{gap:7px;font-size:12.5px;font-weight:550;background:var(--chip);color:var(--muted);border-radius:7px;padding:4px 10px}
+#status{color:var(--deep);background:var(--soft);border-radius:20px}
+#status::before{content:"";background:currentColor;width:7px;height:7px;border-radius:50%}
+#status.success,.validation.success{background:var(--positive);color:var(--good)}
+.score{margin:13px 10px 20px;position:relative;background:white;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;height:auto}
+.markers{position:absolute;inset:0;pointer-events:none}
+.marker{position:absolute;bottom:1%;transform:translateX(-50%);background:#f1eeff;color:#6040d5;border-radius:6px;min-width:22px;text-align:center;font:600 12px/22px var(--mono)}
+.marker.chosen{background:#6744df;color:white}
+.metrics{margin:21px 2px 29px;gap:14px;flex-wrap:wrap;font-size:14px}
+.legend{gap:28px;flex-wrap:wrap}
+.key,.error{gap:9px}
+.key{color:var(--muted);font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.black{background:#11121a}
+.dark .black{box-shadow:0 0 0 1px #999}
+.red{background:var(--red)}
+.blue{background:var(--blue)}
+.key b,.error b{font:600 13px/1.4 var(--mono);letter-spacing:-.3px;color:var(--text)}
+.error{font-weight:550}
+.error svg{color:var(--primary);width:18px}
+.error b{color:var(--deep);background:var(--soft);padding:4px 9px;border-radius:6px;font-size:14px}
+.error.clear b{color:var(--good);background:var(--positive)}
+.journal{border-radius:16px}
+.log-head{padding:16px 23px;border-bottom:1px solid var(--line)}
+.log-head h2{font-size:18px;letter-spacing:-.4px}
+.log-head .card-title>svg{color:var(--primary);width:22px;height:22px;stroke-width:2.2}
+.log-head button{font-size:13px;font-weight:550}
+.log-head button svg{height:16px;width:16px}
+#log{padding:10px 24px;min-height:132px;max-height:405px;overflow:auto;scrollbar-width:thin}
+.log-line{padding:10px 0;align-items:baseline;gap:16px;font-size:14px;line-height:1.6}
+.time{color:var(--muted);font:13px var(--mono);font-variant-numeric:tabular-nums}
+.kind{font:600 12px/1.6 var(--mono);text-align:center;min-width:70px;color:var(--deep);border-radius:5px;background:var(--soft);padding:2px 7px}
+.kind.info{background:var(--chip);color:var(--muted)}
+.entry{flex:1;min-width:0;overflow-wrap:anywhere}
+code{font:500 13px var(--mono);background:var(--chip);padding:2px 4px;border-radius:4px}
+.coords{margin-top:5px;font:13px/1.7 var(--mono);color:var(--muted)}
+.validation{display:none;margin:0 0 22px;align-items:center;justify-content:center;gap:10px;border-radius:12px;background:var(--chip);padding:14px;font-weight:600;text-align:center}
+.validation.show{display:flex}
+dialog{color:var(--text);width:min(510px,92%);padding:26px;overflow:auto;box-shadow:0 20px 70px #120e3040}
+dialog::backdrop{background:#16172d66;backdrop-filter:blur(3px)}
+dialog ol{padding-left:22px;color:var(--muted);margin:20px 0}
+dialog li{padding-left:4px;margin-bottom:12px}
+dialog b{color:var(--text)}
+dialog p{background:var(--soft);color:var(--deep);border-radius:10px;padding:14px;font-size:14px}
+[hidden]{display:none!important}
+main>.top{position:sticky;z-index:2;top:0;background:var(--page);padding:12px 0;margin:-12px 0 0}
+@media(min-width:1450px){main{padding-top:46px}main .steps{margin:30px 0 32px}.score{margin:18px 12px 26px}}
+@media(max-width:1110px){
+  .shell{width:94%}.actions{gap:8px}.actions button{padding:0 12px;font-size:13px;gap:7px}.actions .auto{min-width:160px}
+  .legend{gap:16px}.metrics{font-size:13px}.key{gap:6px}.step{font-size:14px;gap:8px}
+}
+@media(max-width:960px){
+  main>.top{flex-direction:column;align-items:flex-start;position:static;background:none;padding:0;margin:0}.actions{width:100%;gap:12px}.actions button{flex:1;font-size:14px}
+  main .steps{margin:28px 0 24px}.step{font-size:13px}.step:not(:last-child)::after{margin:0 10px}
+  .canvases{gap:14px}.card-head{padding:15px 15px 0}.card-title{gap:8px}h2{font-size:18px}
+  .metrics{justify-content:center;margin:15px 0 20px}.legend{gap:20px}.key{flex-wrap:wrap}.error{margin-left:auto}
+  .score{margin:10px 5px 16px}.marker{font-size:10px;line-height:16px;min-width:16px}
+  .log-line{gap:10px}#log{padding:9px 16px}
+}
+@media(max-width:800px){
+  .step{flex-direction:column;position:relative;white-space:normal;text-align:center;text-wrap:balance;flex:1;line-height:1.25}
+  .steps{align-items:flex-start;padding:0}
+  .step:not(:last-child)::after{position:absolute;top:16px;left:calc(50% + 24px);width:calc(100% - 48px);margin:0}
+  .legend{width:100%;justify-content:space-between}.error{margin:0 auto}
+}
+@media(max-width:700px){
+  .shell{width:92%}nav .shell{height:60px}.brand{font-size:20px;gap:7px}.brand>svg{height:32px;width:32px}
+  .tools{gap:6px}.tools .plain{font-size:12px;gap:5px}.tools .divider{height:16px}
+  main{padding:24px 0 30px}.top{gap:15px}h1{font-size:26px;letter-spacing:-1px}
+  main>.top{display:contents}h1{margin-bottom:14px}
+  .actions{position:sticky;top:0;z-index:2;background:var(--page);padding:7px 0;margin:-7px 0;display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{height:42px;padding:0 5px;font-size:13px}
+  .actions .auto{min-width:0}.actions button:first-child{grid-column:span 2}
+  main .steps{margin:22px 0 18px}.step{font-size:12px;gap:7px}.num{width:28px;height:28px;font-size:13px}
+  .step:not(:last-child)::after{top:14px}.canvases{grid-template-columns:1fr;gap:12px}
+  .card-head{padding:12px 14px 0}.tile{width:29px;height:29px;border-radius:8px}.tile svg{width:18px;height:18px}
+  h2{font-size:17px}.tag{font-size:11px}.score{margin:3px 5px 9px}.card,.journal{border-radius:13px}
+  .legend{gap:6px;align-items:start}.key{display:grid;grid-template-columns:auto auto;gap:2px 6px;font-size:12px}
+  .key b{grid-column:2;font-size:12px}.dot{width:8px;height:8px}.metrics{gap:12px}.error b{font-size:13px}
+  .log-head{padding:11px 12px}.log-head h2{font-size:16px}.log-head button{font-size:12px;gap:5px}
+  .log-line{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;font-size:13px}
+  .entry{grid-column:span 2}.kind{justify-self:start}.time,.coords,code{font-size:12px}
+  #log{padding:5px 12px}
+}
+@media(max-width:390px){.actions button,.tools .plain{font-size:11.5px}.step{font-size:11px}.key{font-size:11px}.log-head button{font-size:0;gap:0}}
+/* Instrumente și probe vizuale */
+.settings,.range,.modes,.penTools,.prog,.scores{display:flex;align-items:center}
+.settings{justify-content:space-between;margin:22px 0 0;gap:12px;flex-wrap:wrap}
+.modes{background:var(--line);border-radius:11px;padding:4px;gap:1px}
+.modes button{height:34px;padding:0 15px;border:none;border-radius:8px;color:var(--muted);background:none;font-size:13px;font-weight:600;gap:7px}
+.modes button[aria-pressed=true]{color:var(--deep);background:var(--panel);box-shadow:0 1px 5px #1a174014}
+.modes svg{width:16px;height:16px}
+.range{font-size:13px;font-weight:550;gap:11px;color:var(--muted)}
+.range input{accent-color:var(--primary);cursor:pointer;width:136px}
+.range output{font:600 13px var(--mono);color:var(--deep);background:var(--soft);border-radius:6px;padding:5px 8px;min-width:63px;text-align:center}
+main .steps{margin:27px 4px 23px}
+.score{margin:14px 12px 18px}
+.marker{font-size:11px;line-height:18px;min-width:18px;bottom:0}
+.metrics{margin:16px 3px 20px}
+.gray{background:#7d9190}
+.legend{gap:20px}
+.prog{gap:8px;flex-wrap:wrap;margin:0 0 18px;font-size:14px;font-weight:550}
+.prog code{padding:5px 8px;border-radius:6px;background:var(--soft);color:var(--deep);font-size:12px}
+.prog .future{background:var(--line);color:var(--muted)}
+.prog small{color:var(--muted);margin-left:auto;font:12px var(--mono)}
+.validation{background:transparent;padding:0;gap:12px;text-align:left;align-items:stretch}
+.validation div{flex:1;background:var(--positive);color:var(--good);padding:13px 15px;border-radius:10px;font-size:14px}
+.validation .warning,.tag#status.warning{background:#fff1d9;color:#96530b}
+.candidates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:10px;margin:12px 0}
+.candidate{padding:10px;border:1px solid var(--line);border-radius:12px}
+.candidate.chosen{box-shadow:inset 0 0 0 1px var(--primary);border-color:var(--primary);background:var(--soft)}
+.candidate canvas{background:#fff;height:94px;object-fit:contain;border-radius:7px;margin:4px 0}
+.candidate strong{font:600 12px/1.5 var(--mono);display:block;text-wrap:balance}
+.candidate .scores{font:12px/1.65 var(--mono);justify-content:space-between;color:var(--muted);flex-wrap:wrap}
+.candidate .scores b{color:var(--text)}
+.candidate .dot{width:7px;height:7px}
+.entry details{margin:6px 0;color:var(--muted);font-size:12px}
+summary{cursor:pointer;color:var(--deep);font-weight:550}
+details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono)}
+#log{max-height:490px}
+#sheet{width:min(1020px,96%)}
+#paper{background:white;border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:crosshair;margin:15px 0}
+.instructions,.penTools{font-size:14px;color:var(--muted);margin-top:12px}
+.penTools{flex-wrap:wrap;gap:10px}
+.penTools button,.penTools select{padding:9px 13px;font:600 13px Arial;color:var(--text)}
+.penTools select{border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+#useInk{margin-left:auto;background:#6845e8;color:white}
+@media(min-width:961px){main{padding-top:30px}}
+@media(max-width:1060px){.range input{width:100px}.modes button{padding:0 10px}.metrics,.key{font-size:12px}.legend{gap:11px}}
+@media(max-width:960px){.range{margin-left:auto}.marker{font-size:10px;line-height:15px;min-width:15px}.score{margin:10px 8px 14px}.metrics{gap:9px}}
+@media(max-width:800px){.settings{justify-content:center}.range{margin:auto}.legend{gap:6px}.candidate{padding:8px}.key b{font-size:11px}.validation{flex-direction:column}}
+@media(max-width:700px){
+  main .steps{margin:18px 0}.settings{gap:9px;margin-top:18px}
+  .modes{display:grid;grid-template-columns:repeat(6,1fr);width:100%}.modes button{grid-column:span 2;font-size:12px;padding:0 3px;height:31px}
+  .modes button:nth-child(n+4){grid-column:span 3}
+  .range{width:96%;font-size:12px}.range input{flex:1}.score{margin:6px 5px 9px}
+  .legend{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.key{display:flex;flex-wrap:nowrap;font-size:12px}.key b{margin-left:auto}
+  .metrics{margin:15px 1px}.key:nth-child(odd){padding-right:7px}
+  .candidates{grid-template-columns:1fr 1fr;gap:5px}.candidate canvas{height:75px}
+  .candidate .scores,.candidate strong{font-size:10.5px}
+  #sheet{padding:12px}.instructions{font-size:12px}
+  .penTools{font-size:12px;gap:5px}.penTools button,.penTools select{padding:7px;font-size:12px}
+  .prog code{font-size:11px}.prog{gap:5px}.prog small{font-size:10px}
+  #log{max-height:620px}
+}
+#lab{width:min(790px,96%);max-height:92dvh}
+#lab .instructions{font-size:14px}
+#lab a{color:var(--deep);font-weight:600}
+#lab .penTools{margin:18px 0;gap:8px}
+#lab .penTools button{font:600 13px Arial;padding:9px 13px}
+#lab #pickBatch{background:#6944e9;color:#fff;border-color:#6944e9}
+#lab progress{accent-color:var(--primary);width:100%;height:8px;display:block}
+#labReport{font-size:14px}
+#labReport .summary{display:flex;flex-wrap:wrap;gap:8px 18px;font:600 12px var(--mono);color:var(--deep);padding:10px 0}
+#labReport label{display:block;color:var(--muted);font-size:13px;margin:6px 0}
+#labReport input{accent-color:var(--primary)}
+#labList{border-top:1px solid var(--line);max-height:35dvh;overflow-y:auto}
+#labList .sample{display:grid;grid-template-columns:58px 1.1fr 1.5fr 1.5fr auto;align-items:center;gap:10px;font-size:13px;overflow-wrap:anywhere;padding:6px 0;border-bottom:1px solid var(--line)}
+#labList canvas{background:#fff;border:1px solid var(--line);border-radius:8px}
+#labList .sample b{color:var(--good)}
+#labList .sample.miss b{color:var(--red)}
+#labList button{padding:7px 12px}
+#labReport.errors .sample:not(.miss){display:none}
+#labInfo{font-size:13px;display:block;padding:4px 0}
+#lab .protocol{font-size:13px;margin-top:12px}
+#lab .protocol summary{font-weight:600}
+#lab .protocol div{padding:10px 0;color:var(--muted)}
+@media(max-width:700px){
+  #guide span{display:none}
+  #lab{padding:14px}
+  #lab .penTools button{font-size:12px;padding:8px}
+  #labList .sample{grid-template-columns:42px .8fr 1fr 1fr auto;font-size:11px;gap:5px}
+  #labList button{padding:5px;font-size:11px}
+}
+.targetTools{display:flex;align-items:center;gap:7px}
+#saveImage{padding:6px;border-radius:7px}
+#saveImage svg{width:17px;height:17px}
+@media(max-width:390px){.targetTools{gap:2px}.targetTools .tag{padding:4px 6px}}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.7c0 2.1-2.8 2.1-2.8 4M12 17h.01"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 13.1A9 9 0 1 1 10.9 3.2a7.3 7.3 0 0 0 9.9 9.9Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.5-2 4.8-4M14.2 10C15.5 8 16 6 18 6h3m-3-3 3 3-3 3"/></symbol>
+<symbol id="step" viewBox="0 0 24 24"><path d="M5 4.5 16 12 5 19.5Z M19 4.5v15"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4.3q0-1.4 1.3-.6L20 11.3q1 .7 0 1.4L7.3 20.3q-1.3.8-1.3-.6Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="restart" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 1.8 6M3 5v6h6"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</defs>
+</svg>
+<nav aria-label="Instrumente"><div class="shell">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="grad" x2="1" y2="1"><stop stop-color="#865dff"/><stop offset="1" stop-color="#5632d8"/></linearGradient></defs>
+      <rect width="40" height="40" rx="11" fill="url(#grad)" stroke="none"/>
+      <g stroke="white" stroke-width="1.7"><path d="M8 13V9q0-1 1-1h4m14 0h4q1 0 1 1v4M8 27v4q0 1 1 1h4m14 0h4q1 0 1-1v-4"/>
+      <path d="M17 25V15l9-2v10" stroke-width="2"/><path fill="white" d="M17 17v-2l9-2v2Z"/>
+      <g fill="white" stroke="none"><ellipse cx="14.4" cy="25.2" rx="3.6" ry="2.8" transform="rotate(-20 14.4 25.2)"/><ellipse cx="23.4" cy="23.2" rx="3.6" ry="2.8" transform="rotate(-20 23.4 23.2)"/></g></g>
+    </svg>
+    <span>OMR <span>Lab</span></span>
+  </div>
+  <div class="tools">
+    <button class="plain" id="openLab"><svg viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-6 9q-.6 2 2 2h12q2.6 0 2-2l-6-9V3M7 15h10"/></svg>Test HOMUS</button>
+    <button class="plain" id="guide" aria-label="Cum funcționează"><svg><use href="#help"/></svg><span>Cum funcționează</span></button>
+    <span class="divider"></span>
+    <button class="plain" id="theme" aria-label="Mod întunecat" aria-pressed="false" title="Schimbă tema"><svg><use href="#moon"/></svg></button>
+  </div>
+</div></nav>
+<main class="shell">
+  <div class="top">
+    <h1>OMR prin simulator invers</h1>
+    <div class="actions">
+      <button id="generate"><svg><use href="#shuffle"/></svg>Generează măsură nouă</button>
+      <button id="next"><svg><use href="#step"/></svg><span>Pasul următor</span></button>
+      <button id="auto" class="auto"><svg><use href="#play"/></svg><span>Rulează automat</span></button>
+    </div>
+  </div>
+  <div class="settings">
+    <div class="modes" role="group" aria-label="Stil de scriere">
+      <button data-mode="exact" aria-pressed="false">Tipar exact</button>
+      <button data-mode="clean" aria-pressed="false">Tipar curat</button>
+      <button data-mode="hand" aria-pressed="true">Scris de mână</button>
+      <button data-mode="messy" aria-pressed="false">Scris grăbit</button>
+      <button data-mode="draw" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/></svg>Desenează</button>
+    </div>
+    <div class="range">
+      <label for="tol">Toleranță</label>
+      <input type="range" min="0" max="5.5" step="0.1" value="3.5" id="tol">
+      <output for="tol" id="tolText"></output>
+    </div>
+  </div>
+  <ol class="steps" aria-label="Etapele simulării">
+    <li class="step"><span class="num">1</span>Detectarea tijelor</li>
+    <li class="step"><span class="num">2</span>Ipoteza pătrimilor</li>
+    <li class="step"><span class="num">3</span>Testarea candidaților</li>
+    <li class="step"><span class="num">4</span>Validarea măsurii</li>
+  </ol>
+  <div class="canvases">
+    <section class="card">
+      <div class="card-head"><div class="card-title"><span class="tile"><svg><use href="#target"/></svg></span><h2>Ținta</h2></div><div class="targetTools"><span class="tag" id="number"></span><button class="plain" id="saveImage" title="Salvează ținta ca PNG" aria-label="Salvează ținta ca PNG"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button></div></div>
+      <div class="score"><canvas id="source" width="960" height="320" aria-label="Imaginea măsurii generate în 4/4"></canvas></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><div class="card-title"><span class="tile"><svg><use href="#layers"/></svg></span><h2>Simulatorul</h2></div><span class="tag" id="status" role="status"></span></div>
+      <div class="score"><canvas id="result" width="960" height="320" aria-label="Reconstrucția și harta diferențelor"></canvas><div class="markers" aria-hidden="true"></div></div>
+    </section>
+  </div>
+  <div class="metrics">
+    <div class="legend">
+      <span class="key"><i class="dot black"></i>Potrivire <b id="match"></b></span>
+      <span class="key"><i class="dot red"></i>În plus <b id="extra"></b></span>
+      <span class="key"><i class="dot blue"></i>Lipsă <b id="missing"></b></span>
+      <span class="key" id="grayKey"><i class="dot gray"></i>În toleranță <b id="gray"></b></span>
+    </div>
+    <span class="error"><svg><use href="#pulse"/></svg><span id="errorLabel">Eroare totală</span> <b id="total"></b></span>
+  </div>
+  <div class="validation" role="status"></div>
+  <div class="prog" hidden></div>
+  <section class="journal">
+    <div class="log-head">
+      <div class="card-title"><svg><use href="#terminal"/></svg><h2>Jurnal de execuție</h2></div>
+      <button id="copyLog" class="plain" aria-label="Copiază jurnalul"><svg><use href="#copy"/></svg><span>Copiază jurnalul</span></button>
+    </div>
+    <div id="log" tabindex="0" role="log" aria-label="Jurnal de execuție"></div>
+  </section>
+</main>
+<dialog id="lab" aria-labelledby="labTitle">
+  <div class="top"><h2 id="labTitle">Test pe scris real</h2><button class="plain" id="closeLab" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
+  <div class="instructions">Testează simboluri izolate din <a href="https://grfia.dlsi.ua.es/homus/" target="_blank" rel="noopener noreferrer">HOMUS ↗</a>, colecția Universității din Alicante. Descarcă și dezarhivează colecția, apoi alege folderul HOMUS sau câteva fișiere .txt. Procesarea se face local.</div>
+  <details class="protocol"><summary>Cum se reproduce evaluarea</summary>
+    <div>Lotul folosește autorii 21–100. Din fiecare categorie (pătrime, doime, optime cu steag), se iau primul și al cincilea exemplu în ordinea numerică a fișierelor. Primele 20 de persoane au fost rezervate dezvoltării. Testul complet are 480 de exemple.<br><br>
+    Traseele sunt centrate și scalate proporțional la 96 px înălțime, cu o tușă de 4 px. Simulatorul primește rasterul și liniile portativului. Toleranța este 3,5 px. Un rezultat fără tijă sau cu mai multe note este o eroare. Nu se aplică validarea 4/4 la un simbol izolat. Perechile cu bară se testează separat în generator.</div>
+  </details>
+  <div class="penTools">
+    <input id="batchFolder" type="file" webkitdirectory multiple hidden>
+    <input id="batchFiles" type="file" accept=".txt" multiple hidden>
+    <button id="pickBatch">Alege folderul de test</button>
+    <button id="pickFiles">Alege fișiere .txt</button>
+    <button id="stopLab" hidden>Oprește</button>
+    <button id="exportLab" disabled>Exportă CSV</button>
+  </div>
+  <progress id="labProgress" hidden></progress>
+  <output id="labInfo" role="status">În așteptarea fișierelor.</output>
+  <div id="labReport" hidden>
+    <div class="summary"></div>
+    <label><input id="errorsOnly" type="checkbox"> Doar erorile</label>
+    <div id="labList"></div>
+  </div>
+</dialog>
+<dialog id="manual" aria-labelledby="guide-title">
+  <div class="top"><h2 id="guide-title">Cum funcționează</h2><button class="plain" id="dismiss" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
+  <ol>
+    <li><b>Detectarea tijelor.</b> Simulatorul primește doar imaginea și pozițiile celor cinci linii. Găsește segmente lungi, apoi încearcă poziții ale capului la ambele extremități.</li>
+    <li><b>Ipoteza pătrimilor.</b> Pe fiecare tijă desenează o pătrime. Ajustează geometria prin probe succesive și marchează diferențele. Chenarele punctate grupează zonele de cel puțin 24 px.</li>
+    <li><b>Testarea candidaților.</b> La fiecare pas adaugă o tijă la secvența analizată. Compară trei note simple și, dacă tijele au aceeași orientare, o pereche cu tija precedentă. Reține cea mai bună reconstrucție pentru fiecare lungime. Perechea poate înlocui o alegere anterioară.</li>
+    <li><b>Validarea.</b> Rezultatul vizual și suma duratelor se afișează separat. Duratele nu influențează alegerea notelor.</li>
+  </ol>
+  <p>La 0 px se numără toate diferențele. Cu toleranță, griul arată diferențele apropiate de contur. Scorul Chamfer penalizează distanța peste prag, ponderată cu 2,2 pentru albastru și 0,85 pentru roșu. Schimbarea pragului reia simularea pe aceeași imagine. Butonul de descărcare de lângă numărul măsurii salvează doar imaginea țintei.</p>
+</dialog>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="top"><h2 id="sheetTitle">Desenează o măsură</h2><button class="plain" id="cancel" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
+  <div class="instructions">Scrie la dreapta indicației 4/4. Folosește câte o tijă de aproximativ trei spații de portativ, în sus sau în jos. Lasă loc între note și umple capetele pătrimilor și optimilor.</div>
+  <canvas id="paper" width="960" height="320" aria-label="Spațiu de desenare liberă"></canvas>
+  <div class="penTools">
+    <label>Grosime <select id="brush"><option value="4">4 px</option><option value="7">7 px</option><option value="10">10 px</option><option value="15">15 px</option></select></label>
+    <button id="undo">Anulează tușa</button><button id="clear">Șterge tot</button>
+    <button id="useInk">Folosește desenul</button>
+  </div>
+</dialog>
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════════════════
+   1. UTILITARE MATEMATICE: EDT 2D EXACT (Felzenszwalb-Huttenlocher) & BFS
+   ═══════════════════════════════════════════════════════════════════════════ */
+const INF = 1e12;
+
+// Transformare de distanță 1D (parabola lower envelope)
+function edt1d(f, n, d, v, z) {
+  let k = 0;
+  v[0] = 0;
+  z[0] = -INF;
+  z[1] = INF;
+  for (let q = 1; q < n; q++) {
+    let s;
+    while (true) {
+      const r = v[k];
+      s = ((f[q] + q * q) - (f[r] + r * r)) / (2 * q - 2 * r);
+      if (s <= z[k]) {
+        k--;
+      } else {
+        break;
+      }
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    const dq = q - v[k];
+    d[q] = dq * dq + f[v[k]];
+  }
+}
+
+// Distanța Euclidiană 2D exactă de la fiecare pixel la cel mai apropiat pixel = 1
+function edt2d(mask, W, H) {
+  const out = new Float32Array(W * H);
+  let hasInk = false;
+  for (let i = 0; i < W * H; i++) {
+    if (mask[i]) {
+      out[i] = 0;
+      hasInk = true;
+    } else {
+      out[i] = INF;
+    }
+  }
+  if (!hasInk) {
+    out.fill(1e5);
+    return out;
+  }
+
+  const maxDim = Math.max(W, H);
+  const f = new Float32Array(maxDim);
+  const d = new Float32Array(maxDim);
+  const v = new Int32Array(maxDim);
+  const z = new Float32Array(maxDim + 1);
+
+  // Pass 1: pe rânduri
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    for (let x = 0; x < W; x++) f[x] = out[row + x];
+    edt1d(f, W, d, v, z);
+    for (let x = 0; x < W; x++) out[row + x] = d[x];
+  }
+
+  // Pass 2: pe coloane
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) f[y] = out[y * W + x];
+    edt1d(f, H, d, v, z);
+    for (let y = 0; y < H; y++) out[y * W + x] = Math.sqrt(d[y]);
+  }
+
+  return out;
+}
+
+// Extragere componente conexe (BFS 8-vecini) cu arie >= minArea
+function extractComponents(mask, W, H, minArea = 24, x0 = 0, x1 = W) {
+  const visited = new Uint8Array(W * H);
+  const comps = [];
+  const queue = new Int32Array(W * H);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = x0; x < x1; x++) {
+      const idx = y * W + x;
+      if (!mask[idx] || visited[idx]) continue;
+
+      let head = 0, tail = 0;
+      queue[tail++] = idx;
+      visited[idx] = 1;
+
+      const pixels = [];
+      let minX = x, maxX = x, minY = y, maxY = y;
+      let sumX = 0, sumY = 0;
+
+      while (head < tail) {
+        const p = queue[head++];
+        const px = p % W;
+        const py = (p - px) / W;
+        pixels.push(p);
+        sumX += px;
+        sumY += py;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = py + dy;
+          if (ny < 0 || ny >= H) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = px + dx;
+            if (nx < x0 || nx >= x1) continue;
+            const np = ny * W + nx;
+            if (mask[np] && !visited[np]) {
+              visited[np] = 1;
+              queue[tail++] = np;
+            }
+          }
+        }
+      }
+
+      if (pixels.length >= minArea) {
+        comps.push({
+          pixels,
+          area: pixels.length,
+          minX, maxX, minY, maxY,
+          cx: sumX / pixels.length,
+          cy: sumY / pixels.length
+        });
+      }
+    }
+  }
+  return comps;
+}
+
+// Desenare portativ curat + cheie Sol (fundal comun cunoscut)
+function drawStaffBackground(ctx, staffYs) {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#000000";
+  for (const y of staffYs) {
+    ctx.fillRect(20, y - 1, W - 40, 2);
+  }
+  // Bară finală de măsură
+  ctx.fillRect(W - 24, staffYs[0] - 1, 3, staffYs[4] - staffYs[0] + 2);
+
+  // Cheia Sol stilizată în stânga (în afara zonei notelor)
+  ctx.save();
+  ctx.translate(68, staffYs[3]);
+  ctx.scale(0.27, 0.27);
+  ctx.fill(new Path2D(
+    "M -51 58 C -136 -23 -40 -166 70 -117 C 205 -57 131 131 -18 109 " +
+    "C -130 93 -204 -41 -121 -168 C -64 -256 105 -339 25 -466 " +
+    "C -65 -408 -22 -254 5 -118 L 55 154 C 82 291 -92 291 -99 206 " +
+    "C -104 144 -23 144 -25 197 C -26 220 -48 238 -72 224 " +
+    "C -32 267 59 243 41 157 L -10 -115 C -35 -244 -106 -441 24 -540 " +
+    "C 39 -551 91 -458 65 -354 C 36 -232 -112 -164 -127 -64 " +
+    "C -155 115 79 153 85 1 C 89 -109 -86 -93 -42 50 Z"
+  ));
+  ctx.restore();
+    // Indicația 4/4 este cerneală fixă, exclusă din toate comparațiile.
+    const four=new Path2D("M26 0H47Q31 29 7 47H31V32L47 20V47H56V53H47V60Q47 66 55 66V70H22V66Q31 66 31 60V53H0V46Q19 24 26 0Z");
+    for(const y of [staffYs[0],staffYs[2]]){
+      ctx.save();ctx.translate(113,y+1);ctx.scale(.70,.70);ctx.fill(four);ctx.restore();
+    }
+}
+/* ═══════════════════════════════════════════════════════════════════════════
+   2. GENERATORUL DE ȚINTĂ (HandwrittenTarget) — COMPLET SEPARAT DE SIMULATOR
+      Nu returnează niciodată notele, duratele sau pozițiile; doar staffYs.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const HandwrittenTarget = (() => {
+  const staffYs = Object.freeze([108, 134, 160, 186, 212]);
+  const sp = 26;
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rndInt = (a, b) => Math.floor(rnd(a, b + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  function drawHandHead(ctx, cx, cy, open, mode) {
+    const j = mode === "clean" ? 0 : mode === "hand" ? 1 : 1.7;
+    const rx = sp * 0.56 * (1 + rnd(-0.08, 0.08) * j);
+    const ry = sp * 0.40 * (1 + rnd(-0.08, 0.08) * j);
+    const rot = -0.35 + rnd(-0.15, 0.15) * j;
+    const ox = cx + rnd(-1.5, 1.5) * j;
+    const oy = cy + rnd(-1.2, 1.2) * j;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(rot);
+    if (open) {
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = mode === "clean" ? 3.8 : rnd(3.5, 4.6);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx - 1.5, ry - 1.0, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawHandStem(ctx, x0, y0, x1, y1, mode) {
+    const j = mode === "clean" ? 0 : mode === "hand" ? 1 : 1.8;
+    const lw = mode === "clean" ? 3.4 : rnd(3.0, 4.4);
+    const midX = (x0 + x1) / 2 + rnd(-1.8, 1.8) * j;
+    const midY = (y0 + y1) / 2;
+
+    ctx.save();
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = lw;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(midX, midY, x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHandFlag(ctx, tipX, tipY, up, mode) {
+    const dir = up ? 1 : -1;
+    const style = mode === "clean" ? 0 : rndInt(0, 2);
+    ctx.save();
+    ctx.fillStyle = "#000000";
+    ctx.strokeStyle = "#000000";
+    ctx.lineCap = "round";
+
+    if (style === 0) {
+      // (a) Steag curbat clasic cu variații umane
+      const s = sp * rnd(0.85, 1.15);
+      const ox = tipX + (mode === "messy" ? rnd(0, 3.5) : 0);
+      ctx.beginPath();
+      ctx.moveTo(ox, tipY);
+      ctx.bezierCurveTo(
+        ox + 0.3 * s, tipY + 0.7 * dir * s,
+        ox + 1.35 * s, tipY + 0.9 * dir * s,
+        ox + 0.75 * s, tipY + 2.0 * dir * s
+      );
+      ctx.bezierCurveTo(
+        ox + 0.95 * s, tipY + 1.25 * dir * s,
+        ox + 0.45 * s, tipY + 0.95 * dir * s,
+        ox, tipY + 0.75 * dir * s
+      );
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === 1) {
+      // (b) Liniuță diagonală dreaptă și rapidă („slash/flick”)
+      const lenX = sp * rnd(0.75, 1.15);
+      const lenY = sp * rnd(0.85, 1.35) * dir;
+      const ox = tipX + (mode === "messy" ? rnd(1, 4.5) : 0);
+      ctx.lineWidth = rnd(5.5, 8.0);
+      ctx.beginPath();
+      ctx.moveTo(ox, tipY + 2 * dir);
+      ctx.lineTo(ox + lenX, tipY + lenY);
+      ctx.stroke();
+    } else {
+      // (c) Cârlig scurt, ușor mai jos sau desprins în modul grăbit
+      const gap = mode === "messy" ? rnd(2.5, 5.5) : rnd(0, 2);
+      const sy = tipY + dir * rnd(4, 10);
+      ctx.lineWidth = rnd(5.0, 7.2);
+      ctx.beginPath();
+      ctx.moveTo(tipX + gap, sy);
+      ctx.quadraticCurveTo(
+        tipX + gap + sp * 0.95, sy + dir * sp * 0.45,
+        tipX + gap + sp * 0.55, sy + dir * sp * 1.25
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawHandBeam(ctx, a, b, up, mode) {
+    const dir = up ? 1 : -1;
+    const thick = mode === "clean" ? 8.5 : rnd(7.5, 11.5);
+    const gapA = mode === "messy" ? rnd(-3, 5.5) : rnd(-1, 1.5);
+    const gapB = mode === "messy" ? rnd(-3, 5.5) : rnd(-1, 1.5);
+    const xA = a.tipX + gapA;
+    const xB = b.tipX - gapB;
+    const yA = a.tipY + (mode === "clean" ? 0 : rnd(-2, 3) * dir);
+    const yB = b.tipY + (mode === "clean" ? 0 : rnd(-2, 3) * dir);
+    const midX = (xA + xB) / 2;
+    const midY = (yA + yB) / 2 + (mode === "clean" ? 0 : rnd(-3.5, 3.5));
+
+    ctx.save();
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = thick;
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    ctx.moveTo(xA, yA + dir * thick * 0.4);
+    ctx.quadraticCurveTo(midX, midY + dir * thick * 0.4, xB, yB + dir * thick * 0.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function generate(canvas, mode, isFirst) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    drawStaffBackground(ctx, staffYs);
+
+    // Generăm o măsură validă de 4/4 (8 optimi)
+    const durs = { patrime: 2, doime: 4, optime_cu_steag: 1, optimi_legate_cu_bara: 2 };
+    let cmds = [];
+    if (isFirst) {
+      // Prima măsură garantează toate cele 3 tipuri de reziduuri:
+      // doime (2) + optimi_legate_cu_bara (1) + 2x optime_cu_steag (1) = 4
+      const pool = [["doime"], ["optimi_legate_cu_bara"], ["optime_cu_steag", "optime_cu_steag"]];
+      while (pool.length) {
+        const idx = Math.floor(Math.random() * pool.length);
+        cmds.push(...pool.splice(idx, 1)[0]);
+      }
+    } else {
+      do {
+        cmds = [];
+        let rem = 8;
+        while (rem > 0) {
+          const opts = Object.keys(durs).filter(k => durs[k] <= rem);
+          const chosen = pick(opts);
+          cmds.push(chosen);
+          rem -= durs[chosen];
+        }
+      } while (new Set(cmds).size < 2);
+    }
+
+    // Calculăm pozițiile pe X și înălțimile
+    const totalStems = cmds.reduce((acc, k) => acc + (k === "optimi_legate_cu_bara" ? 2 : 1), 0);
+    const startX = 165;
+    const endX = canvas.width - 75;
+    const stepX = (endX - startX) / totalStems;
+
+    const yOf = step => staffYs[4] - step * (sp / 2); // 0 = linia de jos, 8 = linia de sus
+    let stemIdx = 0;
+
+    for (const k of cmds) {
+      const isPair = k === "optimi_legate_cu_bara";
+      const s1 = rndInt(0, 8);
+      const steps = isPair ? [s1, Math.max(0, Math.min(8, s1 + rndInt(-3, 3)))] : [s1];
+      const avgStep = steps.reduce((a, b) => a + b, 0) / steps.length;
+      const up = avgStep < 4 ? true : avgStep > 4 ? false : Math.random() < 0.5;
+      const dir = up ? -1 : 1;
+
+      const maxTilt = mode === "clean" ? 0 : mode === "hand" ? 3 : 5.5;
+      const built = steps.map(st => {
+        const cx = startX + (stemIdx + 0.5) * stepX + (mode === "clean" ? 0 : rnd(-6, 6));
+        const cy = yOf(st);
+        stemIdx++;
+        const stemX0 = up ? cx + sp * 0.48 : cx - sp * 0.48;
+        const len = mode === "clean" ? sp * 3.3 : sp * rnd(2.9, 3.85);
+        const tiltRad = (rnd(-maxTilt, maxTilt) * Math.PI) / 180;
+        const tipX = stemX0 + Math.sin(tiltRad) * len;
+        const tipY = cy + dir * Math.cos(tiltRad) * len;
+        return { cx, cy, stemX0, tipX, tipY };
+      });
+
+      if (isPair) {
+        // Aliniem capetele tijelor pentru bară
+        const a = built[0], b = built[1];
+        const commonTip = up
+          ? Math.min(a.tipY, b.tipY)
+          : Math.max(a.tipY, b.tipY);
+        const slope = (b.cy - a.cy) * 0.28;
+        a.tipY = commonTip - slope * 0.5;
+        b.tipY = commonTip + slope * 0.5;
+        drawHandHead(ctx, a.cx, a.cy, false, mode);
+        drawHandStem(ctx, a.stemX0, a.cy, a.tipX, a.tipY, mode);
+        drawHandHead(ctx, b.cx, b.cy, false, mode);
+        drawHandStem(ctx, b.stemX0, b.cy, b.tipX, b.tipY, mode);
+        drawHandBeam(ctx, a, b, up, mode);
+      } else {
+        const n = built[0];
+        drawHandHead(ctx, n.cx, n.cy, k === "doime", mode);
+        drawHandStem(ctx, n.stemX0, n.cy, n.tipX, n.tipY, mode);
+        if (k === "optime_cu_steag") {
+          drawHandFlag(ctx, n.tipX, n.tipY, up, mode);
+        }
+      }
+    }
+
+    // Returnăm STRICT coordonatele portativului, nimic altceva!
+    return [...staffYs];
+  }
+
+  return Object.freeze({ generate });
+})();
+// Motor comun de gravură. Parametrii sunt geometrici și pot fi ajustați prin redesenare.
+const Engraver = (() => {
+  function head(c,s,n,open) {
+    c.save();
+    c.translate(n.x+(n.up?-1:1)*.48*s+(n.hx||0),n.y+(n.hy||0));
+    c.rotate(-.35+(n.rot||0));
+    c.scale(n.scale||1,(n.scale||1)*(n.aspect||1));
+    c.beginPath();
+    c.ellipse(0,0,s*(open ? .50 : .56),s*(open ? .35 : .40),0,0,Math.PI*2);
+    if(open){c.lineWidth=n.outline||3.8;c.stroke()} else c.fill();
+    c.restore();
+  }
+  function tip(n){return [n.x+(n.dx||0), n.y+(n.up?-1:1)*n.stemLen]}
+  function stem(c,n){
+    const [x,y]=tip(n);
+    c.save();
+    c.lineWidth=n.width||4;c.lineCap='round';
+    c.beginPath();c.moveTo(n.x,n.y);
+    c.quadraticCurveTo((x+n.x)/2+(n.curve||0),(y+n.y)/2,x,y);
+    c.stroke(); c.restore();
+  }
+  function single(c,s,n,open=false){head(c,s,n,open);stem(c,n)}
+  // Un singur traseu parametric independent de stilul țintei. Curbura nulă
+  // produce o tușă dreaptă, iar o săgeată mare a curbei o poate întoarce.
+  function flag(c,s,n,o){
+    const [x,y]=tip(n);
+    const reach=(o.reach??.8)*s,fall=(o.fall??1.4)*s,bow=(o.bow??.5)*s;
+    c.save();
+    c.translate(x+(o.gap??0),y);
+    c.scale(1,n.up?1:-1);
+    // Organizează tușa în coordonatele proprii ale tijei înclinate.
+    c.transform(1,0,-(n.dx||0)/n.stemLen,1,0,0);
+    c.translate(0,o.drop??0);
+    c.lineCap="round";
+    c.lineWidth=o.weight??5;
+    c.beginPath();c.moveTo(0,0);
+    c.quadraticCurveTo(reach/2+bow, fall*(o.control??.38),reach,fall);
+    c.stroke();c.restore();
+  }
+  function beam(c,a,b,o){
+    const [x,y]=tip(a),[v,w]=tip(b);
+    const thick=o.thick||8.5, shift=(a.up?1:-1)*thick*.4+(o.shift||0);
+    c.save();c.lineWidth=thick;c.lineCap='butt';
+    c.beginPath();c.moveTo(x,y+shift);
+    c.quadraticCurveTo((x+v)/2,(y+w)/2+shift+(o.bend||0),v,w+shift);
+    c.stroke();c.restore();
+  }
+  const DB=[
+    {name:'patrime',span:1,draw(c,s,[a]){single(c,s,a)}},
+    {name:'doime',span:1,draw(c,s,[a],o={}){single(c,s,{...a,outline:o.outline},true)}},
+    {name:'optime_cu_steag',span:1,draw(c,s,[a],o={}){single(c,s,a);flag(c,s,a,o)}},
+    {name:'optimi_legate_cu_bara',span:2,draw(c,s,[a,b],o={}){single(c,s,a);single(c,s,b);beam(c,a,b,o)}}
+  ];
+  return Object.freeze({DB,stem});
+})();
+
+// Referință fără perturbații. Este folosit exact același alfabet grafic.
+function generateExact(canvas){
+  const ys=[108,134,160,186,212], ctx=canvas.getContext("2d");
+  drawStaffBackground(ctx,ys);
+  const pick=a=>a[Math.floor(Math.random()*a.length)], cost=[2,4,1,2], cmds=[];
+  for(let left=8;left>0;){
+    const k=pick([0,1,2,3].filter(i=>cost[i]<=left));
+    cmds.push(k);left-=cost[k];
+  }
+  const count=cmds.reduce((n,k)=>n+Engraver.DB[k].span,0);
+  let i=0;
+  for(const k of cmds){
+    const cmd=Engraver.DB[k], level=pick([1,2,3,4,5,6,7]),up=level<=4;
+    const points=Array.from({length:cmd.span},(_,j)=>({
+      x:Math.round(155+(i++ +.5)*730/count),y:212-13*(level+(j?pick([-1,0,1]):0)),up,stemLen:86
+    }));
+    cmd.draw(ctx,26,points);
+  }
+  return ys;
+}
+
+function blankContext(w,h){
+  const canvas=document.createElement("canvas");
+  canvas.width=w;canvas.height=h;
+  return canvas.getContext("2d",{willReadFrequently:true});
+}
+function intersects(obj,x0,x1){return obj.maxX>=x0 && obj.minX<x1}
+const describeGeometry=o=>Object.entries(o).map(([k,v])=>k+"="+(Number.isInteger(v)?v:v.toFixed(2))).join(" · ")||"standard";
+
+// Numai imaginea și înălțimile liniilor vin dinspre generator.
+// Toleranța este o setare a observatorului. Nicio etichetă nu trece granița.
+// Costul aceleiași imagini pentru toate probele. Ferestrele rămân fixe pe
+// durata căutării, inclusiv când se modifică forma sau poziția unei tije.
+class InkWindow {
+  constructor(sim,first,span){
+    this.sim=sim;
+    this.first=first;
+    this.end=first+span;
+    const [l,r]=sim.zone(first,this.end-1);
+    this.l=l;this.r=r;
+    // Cutia include atât cerneala țintei cât și domeniul tuturor parametrilor.
+    const pts=sim.stems.slice(first,this.end);
+    let x0=pts[0].x-105,x1=pts[span-1].x+125;
+    let y0=Math.min(...pts.map(p=>p.y0))-62,y1=Math.max(...pts.map(p=>p.y1))+62;
+    for(let y=0;y<sim.H;y++) for(let x=l;x<r;x++) if(sim.targetInk[y*sim.W+x]){
+      x0=Math.min(x,x0);x1=Math.max(x+1,x1);y0=Math.min(y,y0);y1=Math.max(y+1,y1);
+    }
+    this.x=Math.max(l,x0);this.y=Math.max(0,y0);
+    this.w=Math.min(x1,r)-this.x;this.h=Math.min(y1,sim.H)-this.y;
+    this.mask=new Uint8Array(this.w*this.h);
+    this.dx=new Uint16Array(this.mask.length);
+    this.ink=[];this.target=new Uint8Array(this.mask.length);
+    this.bg=new Uint8Array(this.mask.length);this.dt=new Float32Array(this.mask.length);
+    for(let y=0;y<this.h;y++) for(let x=0;x<this.w;x++){
+      const p=y*this.w+x,j=(y+this.y)*sim.W+x+this.x;
+      this.bg[p]=sim.bgMask[j];this.dt[p]=sim.distToTarget[j];
+      if(sim.targetInk[j]){this.target[p]=1;this.ink.push(p)}
+    }
+  }
+  measure(k,points,opt){
+    const {w,h,x,y,mask,dx,ink,target,bg,dt,sim}=this;
+    const c=sim.ctx,R=sim.R;
+    // Opacitatea reprezintă cerneala pe un canvas transparent.
+    c.clearRect(x,y,w,h);
+    Engraver.DB[k].draw(c,sim.sp,points,opt);
+    const rgba=c.getImageData(x,y,w,h).data;
+    let red=0,blue=0,plus=0,minus=0;
+    for(let p=0;p<mask.length;p++){
+      const bit=mask[p]=Number(rgba[4*p+3]>105&&!bg[p]);
+      if(bit&&!target[p]){red++;if(dt[p]>R) plus+=dt[p]-R}
+    }
+    // Distanța euclidiană exactă, evaluată doar la pixelii necesari.
+    // Întâi calculăm distanța orizontală minimă pe fiecare linie.
+    if(R){
+      for(let row=0;row<mask.length;row+=w){
+        let near=4096;
+        for(let p=row;p<row+w;p++) dx[p]=near=mask[p]?0:near+1;
+        near=4096;
+        for(let p=row+w-1;p>=row;p--){
+          near=mask[p]?0:near+1;
+          if(near<dx[p]) dx[p]=near;
+        }
+      }
+    }
+    for(let i=0;i<ink.length;i++){
+      const q=ink[i];if(mask[q])continue;
+      blue++;
+      if(!R)continue;
+      let best=dx[q]*dx[q];
+      // min(dy²+dx²). Se poate opri când restul ar costa zero
+      // sau nicio linie mai îndepărtată nu poate reduce distanța.
+      for(let d=1;d*d<best && best>R*R && d<h;d++){
+        const off=d*w;
+        const u=q>=off?dx[q-off]:4096,v=q+off<mask.length?dx[q+off]:4096;
+        const a=u<v?u:v;
+        best=Math.min(best,d*d+a*a);
+      }
+      if(best>R*R)minus+=Math.sqrt(best)-R;
+    }
+    const raw=red+blue,cost=R?2.2*minus+.85*plus:raw;
+    return {red,blue,raw,cost};
+  }
+  save(){
+    const width=this.r-this.l;
+    const full=new Uint8Array(this.sim.H*width);
+    for(let v=0;v<this.h;v++) full.set(this.mask.subarray(v*this.w,(v+1)*this.w),(v+this.y)*width+this.x-this.l);
+    return full;
+  }
+}
+function better(a,b){
+  return !b||a.cost<b.cost||(a.cost===b.cost&&a.raw<b.raw);
+}
+
+class InverseSimulator {
+  constructor(img,staffYs){
+    const {width:w,height:h,data}=img;
+    this.W=w;this.H=h;this.ys=[...staffYs];this.sp=(staffYs[4]-staffYs[0])/4;
+    this.ctx=blankContext(w,h);
+    drawStaffBackground(this.ctx,this.ys);
+    this.bg=this.ctx.getImageData(0,0,w,h);
+    this.bgMask=new Uint8Array(w*h);
+    this.targetInk=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++){
+      this.bgMask[i]=this.bg.data[i*4]<150;
+      this.targetInk[i]=!this.bgMask[i]&&data[i*4]<150;
+    }
+    this.distToTarget=edt2d(this.targetInk,w,h);
+    this.phase=0;this.R=3.5;this.stems=[];this.program=[];
+    this.cursor=0;this.paths=[{cost:0,raw:0,items:[]}];
+  }
+  // Celule disjuncte, cu limitele la mijlocul distanței dintre tije.
+  zone(i,j=i){
+    const cut=k=>Math.round((this.stems[k].x+this.stems[k+1].x)/2);
+    return [i===0?0:cut(i-1),j===this.stems.length-1?this.W:cut(j)];
+  }
+  // Pasul 1: Detectare bețe (robustă la înclinare) + găsire cap prin simulator invers
+  stepStems() {
+    const { W, H, sp } = this;
+    // Reconstituim o mască curată a notelor fără liniile portativului
+    const clean = this.targetInk.slice();
+    // Păstrăm continuitatea tijelor care traversează liniile portativului
+    for (const ly of this.ys) {
+      for (let x = 115; x < W - 26; x++) {
+        let above = false, below = false;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (clean[(ly - 2) * W + x + dx] || clean[(ly - 3) * W + x + dx]) above = true;
+          if (clean[(ly + 2) * W + x + dx] || clean[(ly + 3) * W + x + dx]) below = true;
+        }
+        if (above && below) {
+          clean[(ly - 1) * W + x] = 1;
+          clean[ly * W + x] = 1;
+        }
+      }
+    }
+
+    // Proiecții înclinate. Urmărim numai continuitatea verticală a cernelii.
+    // Tolerăm întreruperi scurte și grupăm proiecțiile aceleiași tije.
+    const minRun=Math.round(sp*1.94);
+    const wide=new Uint8Array(W*H), spans=[];
+    for(let y=0;y<H;y++){
+      let lo=W,hi=0;
+      for(let x=115;x<W-26;x++) if(clean[y*W+x]){
+        lo=Math.min(lo,x-2);hi=x+2;
+        wide.fill(1,y*W+x-2,y*W+x+3);
+      }
+      spans.push([lo,hi]);
+    }
+    const lines=[];
+    const starts=new Int32Array(W),ends=new Int32Array(W),counts=new Int32Array(W);
+    for(let k=-10;k<=10;k++){
+      const m=k/20;
+      counts.fill(0);
+      for(let y=0;y<H;y++){
+        const [lo,hi]=spans[y],d=Math.round((y-H/2)*m);
+        for(let x=lo;x<=hi;x++){
+          if(!wide[y*W+x])continue;
+          const u=x-d;
+          if(u<0||u>=W) continue;
+          if(!counts[u]||y-ends[u]>4){starts[u]=y;counts[u]=0}
+          ends[u]=y;
+          counts[u]++;
+          if(counts[u]>=minRun && (!wide[(y+1)*W+x]||y===H-1)){
+            const a=starts[u],b=y+1;
+            if(counts[u]<(b-a)*.85)continue;
+            const mid=(a+b)/2, cx=u+(mid-H/2)*m;
+            let central=0;
+            for(let v=a;v<b;v++) central+=clean[v*W+Math.round(cx+(v-mid)*m)]||0;
+            lines.push({a,b,m,cx,mid,quality:counts[u]+central*.55-4*Math.abs(m)});
+          }
+        }
+      }
+    }
+    const rawStems=[];
+    lines.sort((a,b)=>b.quality-a.quality);
+    for(const line of lines){
+      const {a,b,m,cx,mid}=line;
+      if(rawStems.some(p=>Math.abs(p.x-cx)<1.86*sp)) continue;
+      // Regresie pe porțiunea mediană a segmentului. Capetele sunt
+      // excluse din estimarea inițială a pantei.
+      let n=0,sx=0,sy=0,sxy=0,syy=0;
+      const margin=Math.floor((b-a)*.22);
+      for(let y=a+margin;y<b-margin;y++){
+        const u=Math.round(cx+(y-mid)*m);
+        let xsum=0,nn=0;
+        for(let x=u-5;x<=u+5;x++) if(clean[y*W+x]){xsum+=x+.5;nn++}
+        if(nn){
+          const x=xsum/nn;
+          sx+=x;sy+=y;sxy+=x*y;syy+=y*y;n++;
+        }
+      }
+      const slope=n>2?(n*sxy-sx*sy)/(n*syy-sy*sy||1):m;
+      const x=Math.round(n?sx/n+slope*(mid-sy/n):cx);
+      const stemLen=Math.max(sp*1.75,Math.min(sp*5.2,b-a-sp*.35));
+      rawStems.push({x,y0:a,y1:b,stemLen,slope:Math.max(-.55,Math.min(.55,slope))});
+    }
+    rawStems.sort((a,b)=>a.x-b.x);
+    // Găsim capul (y, up) prin simulator invers (fără reguli hardcodate):
+    // testăm așezarea bazei la ambele capete și alegem eroarea Chamfer minimă în zona capului
+    const patrimeCmd = Engraver.DB[0];
+    const doimeCmd = Engraver.DB[1];
+
+    this.stems = rawStems.map(s => {
+      let best = null;
+      for (const up of [true, false]) {
+        const anchorY = up ? s.y1 - sp * 0.3 : s.y0 + sp * 0.3;
+        for (let step = -1; step <= 9; step++) {
+          const cy = this.ys[4] - step * (sp / 2);
+          if (Math.abs(cy - anchorY) > sp * .78) continue;
+
+          const x=Math.round(s.x+(cy-(s.y0+s.y1)/2)*s.slope);
+          const probe={x,y:cy,up,stemLen:s.stemLen,dx:Math.round((up?-1:1)*s.stemLen*s.slope)};
+          const hx0 = Math.max(115, Math.round(x - sp * 1.65));
+          const hx1 = Math.min(W - 26, Math.round(x + sp * 1.65));
+          const hy0 = Math.max(0, Math.round(cy - sp * 0.9));
+          const hy1 = Math.min(H, Math.round(cy + sp * 0.9));
+
+          // Testăm atât baza plină cât și cea goală ca să nu fim păcăliți de doimi
+          for (const cmd of [patrimeCmd, doimeCmd]) {
+            this.ctx.fillStyle = "#ffffff";
+            this.ctx.fillRect(hx0,hy0,hx1-hx0,hy1-hy0); this.ctx.fillStyle="#000";
+            cmd.draw(this.ctx, sp, [probe]);
+            const d = this.ctx.getImageData(hx0,hy0,hx1-hx0,hy1-hy0).data;
+            let sumDist = 0, pCnt = 0;
+            for (let y = hy0; y < hy1; y++) {
+              for (let x = hx0; x < hx1; x++) {
+                const idx = y * W + x;
+                if (!this.bgMask[idx] && d[((y-hy0)*(hx1-hx0)+x-hx0)*4] < 150) {
+                  sumDist += this.distToTarget[idx];
+                  pCnt++;
+                }
+              }
+            }
+            const meanDist = pCnt > 0 ? sumDist / pCnt : 999;
+            if (!best || meanDist < best.score) {
+              best = { x, y: cy, up, score: meanDist };
+            }
+          }
+        }
+      }
+      if(!best) return null;
+      return {
+        x: best.x,center:s.x,
+        hx:0,hy:0,curve:0,rot:0,scale:1,aspect:1,width:4,
+        dx:Math.round((best.up?-1:1)*s.stemLen*s.slope),
+        y: best.y,
+        up: best.up,
+        stemLen: Math.round(s.stemLen),
+        slope:s.slope,
+        y0: s.y0,
+        y1: s.y1
+      };
+    }).filter(Boolean);
+
+    this.phase = 1;
+    return { type: "stems", stems: this.stems };
+  }
+
+  // Căutare separată pentru fiecare comandă, cu aceeași funcție de cost ca în
+  // programarea dinamică. Nicio potrivire nu modifică observațiile din etapa 1.
+  candidate(k,first){
+    const span=Engraver.DB[k].span, end=first+span;
+    const window=new InkWindow(this,first,span);
+    const stems=this.stems.slice(first,end);
+    const standard=stems.map(t=>({...t,x:t.center,dx:0,stemLen:86}));
+    const trials=[];
+    let best=null,winningMask;
+    const trial=(pts,opt,label)=>{
+      // Păstrăm o deschidere laterală minimă a arcului în modelul de desen.
+      if(k===2){
+        const reach=opt.reach??.8, bow=opt.bow??.5;
+        const open=Math.max(reach,(reach+bow)/2);
+        if(open+(opt.gap||0)/this.sp<.70)return;
+      }
+      const result=window.measure(k,pts,opt);
+      trials.push({geometry:label,...result});
+      if(better(result,best)){
+        best={...result,points:pts,opt,index:trials.length-1};
+        winningMask=window.mask.slice();
+      }
+    };
+    trial(standard,{},'geometrie standard');
+    const change=(j,patch)=>{
+      const pts=best.points.slice();
+      pts[j]={...pts[j],...patch};
+      return pts;
+    };
+    const vary=(j,key,values)=>{
+      const start=best;
+      for(const value of new Set(values)){
+        if(j<0){
+          if(value!==start.opt[key])trial(start.points,{...start.opt,[key]:value},key+'='+value);
+        }else if(value!==start.points[j][key]){
+          const pts=start.points.slice();
+          pts[j]={...pts[j],[key]:value};
+          trial(pts,start.opt,'#'+(first+j+1)+' '+key+'='+value);
+        }
+      }
+    };
+    if(best.raw){
+      trial(stems,{},'poziții observate');
+      // O soluție anterioară este doar o propunere suplimentară de pornire.
+      if(k>0)trial(this.base.slice(first,end).map(b=>b.points[0]),{},'alternativă din ipoteza inițială');
+      for(let j=0;j<span;j++){
+        const a=stems[j],len=a.stemLen;
+        for(const dx of new Set([0,a.dx,a.dx-3,a.dx+3])){
+          const x=Math.round(a.center-dx/2);
+          trial(change(j,{...a,x,dx}),best.opt,'#'+(first+j+1)+' x='+x+' dx='+dx);
+        }
+        vary(j,'stemLen',[len-7,len-3,len,len+3,len+7]);
+        const x=best.points[j].x;
+        vary(j,'x',[x-2,x-1,x+1,x+2]);
+        vary(j,'curve',[-4,-2,0,2,4]);
+        vary(j,'width',[3,4,5]);
+        vary(j,'dx',[a.dx-5,a.dx-2,a.dx+2,a.dx+5]);
+      }
+      if(k===2){
+        // Deformarea continuă a unei singure tușe, fără șabloane de stil.
+        for(const reach of [.4,1,1.6]) for(const bow of [0,1.1])
+          for(const fall of [1,1.7])trial(best.points,{reach,bow,fall},'arc '+reach+' / '+bow+' / '+fall);
+        vary(-1,'gap',[0,3,6]);
+        vary(-1,'drop',[-3,0,5,10,16]);
+        vary(-1,'reach',[.22,.55,.88,1.2,1.55,1.9]);
+        vary(-1,'fall',[.8,1,1.24,1.52,1.82,2.1,2.4]);
+        vary(-1,'bow',[-.5,0,.4,.8,1.2,1.7,2.1]);
+        vary(-1,'control',[.15,.5,.85,1.2]);
+        vary(-1,'weight',[3,4,6,8]);
+        const p=best.points[0];
+        vary(0,'dx',[p.dx-3,p.dx-1,p.dx+1,p.dx+3]);
+        vary(0,'stemLen',[p.stemLen-4,p.stemLen-2,p.stemLen+2,p.stemLen+4]);
+      }else if(k===3){
+        vary(-1,'shift',[-5,-2,0,2,5]);
+        vary(-1,'bend',[-8,-4,0,4,8]);
+        vary(-1,'thick',[5,7,9,11,13]);
+        for(let j=0;j<2;j++){
+          const length=best.points[j].stemLen;
+          vary(j,'stemLen',[length-4,length-2,length+2,length+4]);
+        }
+      }
+      for(let j=0;j<span;j++){
+        // Redesenăm și capul propriu simbolului (plin sau gol).
+        // Se încearcă poziții de o parte și de alta a ancorei, inclusiv
+        // deplasări întâlnite la trasarea cu creionul ridicat.
+        vary(j,'hx',[-10,-6,-3,-1,0,1,3,6,10]);
+        vary(j,'hy',[-8,-4,-2,0,2,4,8]);
+        vary(j,'rot',[-.55,-.3,0,.3,.6]);
+        vary(j,'scale',[.7,.85,1,1.15,1.32,1.55,1.8]);
+        vary(j,'aspect',[.52,.72,.88,1,1.2,1.45]);
+        if(k===1)vary(-1,'outline',[2.7,3.4,4.2,5]);
+        const p=best.points[j];
+        vary(j,'rot',[p.rot-.15,p.rot+.15]);
+        vary(j,'scale',[p.scale*.9,p.scale*1.1]);
+        vary(j,'hx',[p.hx-2,p.hx-1,p.hx+1,p.hx+2]);
+        vary(j,'hy',[p.hy-2,p.hy-1,p.hy+1,p.hy+2]);
+        const refined=best.points[j];
+        vary(j,'dx',[refined.dx-3,refined.dx-1,refined.dx+1,refined.dx+3]);
+        vary(j,'stemLen',[refined.stemLen-4,refined.stemLen-2,refined.stemLen+2,refined.stemLen+4]);
+      }
+    }
+    window.mask=winningMask;
+    return {k,first,end,l:window.l,r:window.r,w:window.r-window.l,
+            mask:window.save(),...best,variants:trials};
+  }
+  // Transfer simetric. Fiecare comandă poate folosi o geometrie mai bună
+  // găsită la altă probă, strict dacă o confirmă prin propriul desen.
+  crossFit(candidates,i){
+    const win=new InkWindow(this,i,1);
+    const seeds=candidates.map(t=>t.points);
+    for(const c of candidates) for(const [j,points] of seeds.entries()){
+      if(c.k===j || c.raw===0)continue;
+      const result=win.measure(c.k,points,c.opt);
+      c.variants.push({geometry:'baza '+Engraver.DB[j].name,...result});
+      if(better(result,c)){
+        Object.assign(c,result,{points,mask:win.save(),index:c.variants.length-1});
+      }
+    }
+  }
+  stepQuarters(){
+    this.base=this.stems.map((_,i)=>this.candidate(0,i));
+    this.program=this.base.slice();
+    this.phase=2;
+    const map=this.map();
+    this.residuals=map.components;
+    return {type:'quarters',map};
+  }
+  stepResolve(){
+    const i=this.cursor;
+    if(i===this.stems.length) return this.stepValidate();
+    const [l,r]=this.zone(i);
+    // Un obiect poate traversa două celule. Nu îl atribuim după centru.
+    // Încercăm și perechea care se termină aici, chiar dacă tija anterioară
+    // a fost deja citită ca o singură notă. Nicio decizie nu este blocată.
+    const hits=this.residuals.filter(o=>intersects(o,l,r));
+    const candidates=[this.base[i],this.candidate(1,i),this.candidate(2,i)];
+    this.crossFit(candidates,i);
+    const canPair=i>0 && this.stems[i-1].up===this.stems[i].up;
+    if(canPair) candidates.push(this.candidate(3,i-1));
+    let winner=null;
+    for(const tile of candidates){
+      const prev=this.paths[tile.first];
+      tile.prefixCost=prev.cost+tile.cost;
+      tile.prefixRaw=prev.raw+tile.raw;
+      if(!winner||tile.prefixCost<winner.prefixCost||
+        (tile.prefixCost===winner.prefixCost&&tile.prefixRaw<winner.prefixRaw)) winner=tile;
+    }
+    // Programare dinamică: D[j] este costul minim pe primele j tije.
+    // Sunt posibile numai tranzițiile j-1 → j și j-2 → j.
+    const path={cost:winner.prefixCost,raw:winner.prefixRaw,
+                items:[...this.paths[winner.first].items,winner]};
+    this.paths.push(path);
+    this.program=[...path.items,...this.base.slice(i+1)];
+    this.cursor++;
+    this.phase=3;
+    return {type:'resolve',candidates,winner,i,hits,canPair,done:this.cursor===this.stems.length};
+  }
+  stepValidate(){
+    this.phase=4;
+    // Singurul loc în care motorul consultă duratele.
+    const beats=[[1],[2],[.5],[.5,.5]];
+    const durations=this.program.flatMap(t=>beats[t.k]);
+    const sum=durations.reduce((a,b)=>a+b,0);
+    return {type:'validate',durations,sum,valid:sum===4,map:this.map()};
+  }
+  step(){
+    if(this.phase===0) return this.stepStems();
+    if(this.phase===1) return this.stepQuarters();
+    if(this.phase===2||this.phase===3) return this.stepResolve();
+  }
+  // Harta folosește măștile desenelor câștigătoare, niciodată etichete din țintă.
+  map(program=this.program,from=0,to=this.W){
+    const w=to-from,h=this.H;
+    const mask=new Uint8Array(w*h),bg=this.bg.data;
+    const img=new ImageData(w,h),out=img.data;
+    if(this.phase===1){
+      const c=this.ctx;c.fillStyle='#fff';c.fillRect(0,0,this.W,h);c.strokeStyle='#000';
+      for(const n of this.stems) Engraver.stem(c,n);
+      const d=c.getImageData(from,0,w,h).data;
+      for(let i=0;i<mask.length;i++) mask[i]=Number(d[4*i]<150&&!this.bgMask[Math.floor(i/w)*this.W+from+i%w]);
+    }
+    for(const t of program){
+      const a=Math.max(t.l,from),b=Math.min(t.r,to);
+      if(a>=b) continue;
+      for(let y=0;y<h;y++) mask.set(t.mask.subarray(y*t.w+a-t.l,y*t.w+b-t.l),y*w+a-from);
+    }
+    const dist=this.R?edt2d(mask,w,h):null;
+    const plus=new Uint8Array(w*h),minus=new Uint8Array(w*h);
+    let red=0,blue=0,exact=0,gray=0;
+    for(let y=0,q=0;y<h;y++) for(let x=from;x<to;x++,q++){
+      const p=y*this.W+x, a=this.targetInk[p],b=mask[q], o=4*q;
+      out[o+3]=255;
+      if(a===b){
+        exact+=a;
+        out[o]=out[o+1]=out[o+2]=a?0:bg[4*p];
+      }else if(dist&&(b?this.distToTarget[p]:dist[q])<=this.R){
+        gray++;out[o]=125;out[o+1]=145;out[o+2]=144;
+      }else if(b){
+        red++;plus[q]=1;out[o]=228;out[o+1]=57;out[o+2]=71;
+      }else{
+        blue++;minus[q]=1;out[o]=31;out[o+1]=96;out[o+2]=243;
+      }
+    }
+    const components=[];
+    if(this.phase>=2 && w===this.W){
+      for(const [color,m] of [['#df374c',plus],['#2165ee',minus]])
+        for(const c of extractComponents(m,w,h,24)) components.push({...c,color});
+    }
+    return {img,red,blue,exact,gray,raw:red+blue+gray,components};
+  }
+}
+
+</script>
+<script>
+"use strict";
+(() => {
+  const $=s=>document.querySelector(s);
+  const source=$("#source"),ctx=source.getContext("2d",{willReadFrequently:true});
+  const result=$("#result").getContext("2d");
+  const journal=$("#log"),tol=$("#tol");
+  const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
+  const format=n=>n.toLocaleString("ro-RO",{maximumFractionDigits:2});
+  const px=n=>format(n)+" px";
+  const name=t=>Engraver.DB[t.k].name;
+  const labels=["pătrime","doime","optime cu steag","optimi legate"];
+  const modes={exact:"tipar exact",clean:"tipar curat",hand:"scris de mână simulat",messy:"scris grăbit simulat",draw:"desen propriu",homus:"simbol izolat"};
+  const modButon=(id,simbol,text)=>{
+    $(id+" use").setAttribute("href","#"+simbol);
+    $(id+" span").textContent=text;
+  };
+  let mode="hand",num=0,lines,sim,timer=null,resetCopiere;
+  function log(kind,text,info=false){
+    const row=document.createElement("div");
+    row.className="log-line";
+    row.innerHTML='<span class="time">'+new Date().toLocaleTimeString("ro-RO",{hour12:false})+
+      '</span><span class="kind'+(info?" info":"")+'">'+kind+'</span><div class="entry">'+text+'</div>';
+    if(info) journal.append(row); else journal.prepend(row);
+    journal.scrollTop=0;
+    return row;
+  }
+  function reportTest(rep){
+    const {i,candidates,winner,hits}=rep;
+    const method=sim.R?"Chamfer":"în pixeli";
+    const note=rep.canPair?"Compar cele trei note simple și perechea cu tija "+i+".":i?"Testez cele trei note simple. Pereche exclusă, tijele au orientări opuse.":"Testez cele trei note simple. Nu există o tijă anterioară.";
+    const desc=winner.first<i?"Perechea înlocuiește alegerea provizorie pentru tija "+i+".":"Tijele anterioare rămân neschimbate.";
+    const row=log("Pasul 3",`<b>Tija ${i+1} din ${sim.stems.length}.</b> ${note}
+      Zone de eroare intersectate în ipoteza inițială: ${hits.length}.
+      <div class="candidates"></div>
+      Aleg <code>${name(winner)}</code>. ${i?desc:""} Scorul minim ${method} pentru primele ${i+1} tije este <b>${format(winner.prefixCost)}</b>.
+      <details><summary>Calcul și variante de contur</summary>
+      Scorul cumulat adună costul local la cea mai bună soluție pentru tijele anterioare comenzii. La egalitate câștigă diferența brută mai mică.
+      ${sim.R?"Costul local însumează distanțele peste pragul ales, ponderate cu 2,2 pentru lipsuri și 0,85 pentru surplus.":"Costul local este numărul pixelilor în plus și în minus."}
+      Pentru fiecare comandă aleg conturul după același cost ca la compararea comenzilor. Fiecare probă apare mai jos, cu surplusul și lipsurile în pixeli. La o comandă simplă se numără doar pixelii din zona tijei curente. Pentru pereche se includ ambele zone.
+      <pre>${candidates.map(t=>name(t)+"\n"+t.variants.map((v,j)=>(t.index===j?"✓ ":"")+v.geometry+" → "+v.red+" + "+v.blue+" = "+v.raw+" px · cost "+format(v.cost)).join("\n")).join("\n\n")}</pre></details>`);
+    const box=row.querySelector(".candidates");
+    for(const t of candidates){
+      const card=document.createElement("div");
+      card.className="candidate"+(t===winner?" chosen":"");
+      card.innerHTML=`<strong>${name(t)}${t===winner?" ✓":""}</strong>
+        <canvas aria-label="Probă ${labels[t.k]}"></canvas>
+        <div class="scores"><span><i class="dot red"></i> ${format(t.red)}</span><span>+ <i class="dot blue"></i> ${format(t.blue)}</span><b>= ${px(t.raw)}</b></div>
+        <div class="scores">Cost local <b>${format(t.cost)}</b></div>
+        <div class="scores">Cumulat <b>${format(t.prefixCost)}</b></div>`;
+      box.append(card);
+      const canvas=card.querySelector("canvas");
+      const [l,r]=sim.zone(Math.max(0,i-1),i);
+      const program=[...sim.paths[t.first].items,t];
+      const {img}=sim.map(program,l,r);
+      canvas.width=r-l;canvas.height=img.height-38;
+      canvas.getContext("2d").putImageData(img,0,-19);
+    }
+  }
+  function show(rep,elapsed){
+    const {phase,stems,program}=sim;
+    const map=rep.map||sim.map(), {red,blue,gray,raw,exact,components}=map;
+    result.putImageData(map.img,0,0);
+    result.save();result.setLineDash([5,4]);result.lineWidth=1.6;
+    for(const o of components){
+      result.strokeStyle=o.color;
+      result.strokeRect(o.minX-3,o.minY-3,o.maxX-o.minX+6,o.maxY-o.minY+6);
+    }
+    result.restore();
+    for(const [id,v] of Object.entries({match:exact,extra:red,missing:blue,gray,total:red+blue})) $("#"+id).textContent=px(v);
+    $("#grayKey").hidden=!sim.R;
+    $(".error").classList.toggle("clear",!red&&!blue&&phase>0);
+    $("#errorLabel").textContent=sim.R?"Peste prag":"Eroare totală";
+    const final=phase===4,isolated=mode==="homus";
+    const verified=final&&(isolated?answer(program)===sample.y:rep.valid&&red+blue===0);
+    const status=["În așteptare",stems.length===1?"O tijă detectată":stems.length+" tije detectate","Ipoteză inițială","Tija "+sim.cursor+" / "+stems.length,
+      isolated?(verified?"Identificat":"Neidentificat"):verified?"Validat":!rep.valid?"Ritm invalid":"De verificat"][phase];
+    $("#status").textContent=status;
+    $("#status").className="tag"+(verified?" success":final?" warning":"");
+    document.querySelectorAll(".step").forEach((el,i)=>{
+      const current=i+1===Math.max(phase,1)&&!final;
+      const done=i+1<phase||final;
+      el.classList.toggle("current",current);
+      el.classList.toggle("done",done);
+      if(current) el.setAttribute("aria-current","step");
+      else el.removeAttribute("aria-current");
+      el.firstElementChild.innerHTML=done?icon("check"):String(i+1);
+    });
+    const markers=$(".markers");markers.replaceChildren();
+    if(phase&&!final) stems.forEach((s,i)=>{
+      const span=document.createElement("span");
+      span.className="marker"+(rep.winner&&i>=rep.winner.first&&i<rep.winner.end?" chosen":"");
+      span.textContent=i+1;
+      span.style.left=100*s.x/sim.W+"%";markers.append(span);
+    });
+    const zones=(components.length===1?"1 zonă":components.length+" zone")+" ≥ 24 px";
+    const prog=$(".prog");
+    prog.hidden=phase<2;
+    prog.innerHTML=(phase===2?"Ipoteză":final?"Reconstrucție":"Soluție curentă")+
+      program.map(t=>'<code class="'+(phase===3&&t.first>=sim.cursor?"future":"")+'">'+(t.first+1)+(t.end>t.first+1?"–"+t.end:"")+" · "+labels[t.k]+'</code>').join("")+
+      "<small>"+zones+" · "+elapsed+" ms</small>";
+    modButon("#next",final?"restart":"step",final?"Reia simularea":"Pasul următor");
+    if(phase===0){
+      log("Sistem",(isolated?"HOMUS "+sample.id:"Măsura "+String(num).padStart(2,"0"))+" · "+modes[mode]+". "+(sim.R?"Comparație Chamfer cu toleranță de "+px(sim.R)+".":"Comparație exactă, pixel cu pixel."));
+      log("Intrare","Imagine de "+sim.W+" × "+sim.H+" px și cinci linii de portativ la Y = ["+lines.join(", ")+"].",true);
+    }
+    if(phase===1) log("Pasul 1",stems.length?
+      "Am ignorat portativul. Am căutat segmente verticale lungi și am probat poziții la ambele capete pentru a determina orientarea și înălțimea."+
+      '<div class="coords">'+stems.map((t,i)=>"#"+(i+1)+" ("+t.x+", "+t.y+") "+(t.up?"↑":"↓")).join(" · ")+"</div>":
+      "Nu am găsit tije suficient de lungi. Încearcă un desen cu tije de aproximativ trei spații de portativ.");
+    if(phase===2) log("Pasul 2",`Am desenat câte o <code>patrime</code> la fiecare tijă. Am ajustat geometria pătrimilor prin redesenare. Fiecare comandă va putea reajusta separat capul și tija.
+      Diferență brută de <b>${px(raw)}</b>, din care ${px(gray)} în toleranță. Rămân ${px(red)} în plus și ${px(blue)} lipsă.
+      <details><summary>Probe geometrice pentru fiecare tijă</summary><pre>${sim.base.map((t,i)=>"#"+(i+1)+" · "+t.variants.map((v,j)=>(t.index===j?"✓ ":"")+v.geometry+" → "+v.raw+" px / cost "+format(v.cost)).join("  |  ")).join("\n\n")}</pre></details>`);
+    if(phase===3) reportTest(rep);
+    if(final){
+      const text=!stems.length?"Fără tije detectate":raw===0?"Potrivire exactă · 0 px":
+        red+blue===0?"În toleranță · "+px(gray)+" absorbiți":px(red+blue)+" în afara toleranței · "+zones;
+      const math=(rep.durations.map(format).join(" + ")||"0")+" = "+format(rep.sum)+" / 4 "+(rep.valid?"(VALID ✓)":"(INVALID)");
+      const banner=$(".validation");
+      banner.className="validation show";
+      banner.innerHTML='<div class="'+(red+blue||!stems.length?"warning":"")+'">Vizual · '+text+'</div><div class="'+(rep.valid?"":"warning")+'">Validare matematică · '+math+"</div>";
+      if(isolated){
+        const outcome="Predicție · "+predictionText(answer(program))+" / Referință · "+labels[sample.y];
+        banner.lastElementChild.textContent=outcome;
+        banner.lastElementChild.className=verified?"":"warning";
+        log("Pasul 4",text+". "+outcome+". Un simbol izolat nu se validează ca măsură 4/4.");
+        return;
+      }
+      log("Pasul 4",text+". Diferență brută de "+px(raw)+". Am adunat duratele abia după alegerea desenelor. <b>"+math+"</b>");
+    }
+  }
+  function pause(){
+    clearTimeout(timer);timer=null;
+    $("#next").disabled=false;
+    modButon("#auto","play","Rulează automat");
+  }
+  function restart(){
+    pause();
+    sim=new InverseSimulator(ctx.getImageData(0,0,source.width,source.height),[...lines]);
+    sim.R=Number(tol.value);
+    $("#tolText").textContent=px(sim.R);
+    $("#number").textContent=mode==="homus"?"HOMUS · "+sample.id:"Măsura "+String(num).padStart(2,"0")+" · 4/4";
+    journal.replaceChildren();
+    $(".validation").className="validation";
+    document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+    show({},0);
+  }
+  function generate(){
+    if(mode==="draw"||mode==="homus") mode="hand";
+    num++;
+    lines=mode==="exact"?generateExact(source):HandwrittenTarget.generate(source,mode,num===1);
+    restart();
+  }
+  function step(){
+    if(sim.phase===4) return restart();
+    const t0=performance.now(),rep=sim.step();
+    show(rep,Math.round(performance.now()-t0));
+    if(sim.phase===4) pause();
+  }
+  function run(){
+    step();
+    if(sim.phase!==4) timer=setTimeout(run,sim.phase===3?2050:1500);
+  }
+  $("#auto").onclick=()=>{
+    if(timer!==null) return pause();
+    if(sim.phase===4) restart();
+    $("#next").disabled=true;
+    modButon("#auto","pause","Pauză");
+    run();
+  };
+  $("#saveImage").onclick=()=>{
+    // Export exclusiv al pixelilor sursă, fără rezultat sau metadate de referință.
+    const a=document.createElement("a");
+    a.href=source.toDataURL("image/png");a.download="tinta.png";a.click();
+  };
+  $("#generate").onclick=generate;
+  $("#next").onclick=step;
+  $("#guide").onclick=()=>{pause();$("#manual").showModal()};
+  $("#dismiss").onclick=()=>$("#manual").close();
+  tol.oninput=restart;
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.mode==="draw") return openSheet(mode==="draw");
+    if(mode===b.dataset.mode) return;
+    if(b.dataset.mode==="exact") tol.value=0;
+    else if(mode==="exact") tol.value=3.5;
+    mode=b.dataset.mode;generate();
+  });
+
+  // Editare locală pe un portativ gol. Istoricul de desen nu intră în simulator.
+  const sheet=$("#sheet"),paper=$("#paper"),pen=paper.getContext("2d",{willReadFrequently:true});
+  const staff=[108,134,160,186,212];
+  let undo=[],pointer=null,filled=false,lastPoint;
+  function tools(){
+    $("#undo").disabled=!undo.length;$("#clear").disabled=!filled;$("#useInk").disabled=!filled;
+  }
+  function openSheet(edit){
+    pause();undo=[];pointer=null;filled=edit;
+    if(edit) pen.drawImage(source,0,0);else drawStaffBackground(pen,staff);
+    tools();sheet.showModal();
+  }
+  function saveInk(){
+    undo.push({image:pen.getImageData(0,0,paper.width,paper.height),filled});
+    if(undo.length>35)undo.shift();
+  }
+  $("#cancel").onclick=()=>sheet.close();
+  $("#undo").onclick=()=>{
+    const old=undo.pop();if(!old)return;
+    pen.putImageData(old.image,0,0);filled=old.filled;tools();
+  };
+  $("#clear").onclick=()=>{saveInk();drawStaffBackground(pen,staff);filled=false;tools()};
+  const point=e=>{
+    const rect=paper.getBoundingClientRect();
+    return [(e.clientX-rect.left)*paper.width/rect.width,(e.clientY-rect.top)*paper.height/rect.height];
+  };
+  paper.onpointerdown=e=>{
+    if(pointer!==null||e.button!==0)return;
+    const [x,y]=point(e);
+    if(x<160||x>930)return;
+    saveInk();pointer=e.pointerId;paper.setPointerCapture(pointer);
+    pen.save();pen.beginPath();pen.rect(157,0,776,320);pen.clip();
+    pen.beginPath();pen.lineCap="round";pen.lineJoin="round";pen.strokeStyle="#000";pen.lineWidth=Number($("#brush").value);
+    lastPoint=[x,y];pen.moveTo(x,y);pen.lineTo(x+.01,y);pen.stroke();
+    filled=true;tools();
+  };
+  paper.onpointermove=e=>{
+    if(pointer!==e.pointerId)return;
+    const samples=e.getCoalescedEvents?.();
+    pen.beginPath();pen.moveTo(...lastPoint);
+    for(const evt of samples?.length?samples:[e]){
+      lastPoint=point(evt);pen.lineTo(...lastPoint);
+    }
+    pen.stroke();
+  };
+  paper.onlostpointercapture=()=>{if(pointer!==null){pen.restore();pointer=null}};
+  $("#useInk").onclick=()=>{
+    sheet.close();ctx.drawImage(paper,0,0);
+    if(mode!=="draw") tol.value=3.5;
+    lines=[...staff];mode="draw";num++;restart();
+  };
+  // Evaluarea este exterioară motorului. Eticheta de referință nu părăsește
+  // interfața. Nici fișierele, nici coordonatele traseelor nu ajung la motor.
+  const lab=$("#lab"),report=$("#labReport"),info=$("#labInfo"),progress=$("#labProgress");
+  const category=["Quarter-Note","Half-Note","Eighth-Note"];
+  let sample=null,results=[],job=0,running=false;
+  const waitFrame=()=>new Promise(resolve=>setTimeout(resolve,10));
+  function paintSample(c,strokes){
+    drawStaffBackground(c,staff);
+    const paths=strokes.map(line=>line.trim().split(";").filter(Boolean).map(s=>s.split(",").map(Number)));
+    const pts=paths.flat();
+    if(pts.length<2||pts.some(p=>p.length!==2||!p.every(Number.isFinite)))throw Error("Coordonate incorecte");
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+    const scale=96/(Math.max(...ys)-Math.min(...ys));
+    if(!Number.isFinite(scale))throw Error("Înălțime incorectă");
+    c.save();c.lineWidth=4;c.lineCap="round";c.lineJoin="round";c.strokeStyle="black";
+    for(const path of paths){
+      c.beginPath();
+      for(const [x,y] of path)c.lineTo(480+(x-cx)*scale,160+(y-cy)*scale);
+      c.stroke();
+    }
+    c.restore();
+  }
+  function answer(program){
+    return program.length===1&&program[0].end===1 ? program[0].k : -1;
+  }
+  const predictionText=k=>labels[k]||"nedeterminat";
+  function busy(value){
+    running=value;
+    $("#pickBatch").disabled=$("#pickFiles").disabled=running;
+    $("#stopLab").hidden=!running;
+    $("#exportLab").disabled=running||!results.length;
+    progress.hidden=!running;
+  }
+  function stop(){
+    if(!running)return;
+    ++job;busy(false);info.textContent="Test întrerupt. "+summary();
+  }
+  function summary(){
+    const correct=results.filter(a=>a.y===a.pred).length;
+    $(".summary").textContent=category.map((_,k)=>{
+      const sel=results.filter(a=>a.y===k);
+      return sel.length?labels[k]+" "+sel.filter(a=>a.pred===k).length+"/"+sel.length:"";
+    }).filter(Boolean).join("  ·  ");
+    return correct+" din "+results.length+" corecte"+(results.length?" ("+format(100*correct/results.length)+"%).":".");
+  }
+  function addSample(item,c){
+    const row=document.createElement("div");
+    row.className="sample"+(item.y===item.pred?"":" miss");
+    const thumb=document.createElement("canvas");
+    thumb.width=112;thumb.height=116;
+    thumb.getContext("2d").drawImage(c.canvas,424,102,112,116,0,0,112,116);
+    const id=document.createElement("span"),expected=document.createElement("span"),pred=document.createElement("b");
+    id.textContent=item.id;
+    expected.textContent=labels[item.y]+" →";
+    pred.textContent=predictionText(item.pred);
+    const replay=document.createElement("button");replay.textContent="Reia";
+    replay.onclick=()=>{
+      stop();lab.close();sample=item;
+      paintSample(ctx,item.strokes);lines=[...staff];mode="homus";tol.value=3.5;restart();
+    };
+    row.append(thumb,id,expected,pred,replay);
+    $("#labList").append(row);
+    report.hidden=false;
+  }
+  async function evaluateFiles(input,batch){
+    const files=[...input.files];input.value="";
+    if(!files.length)return;
+    const run=++job;
+    busy(true);report.hidden=true;results=[];$("#labList").replaceChildren();
+    info.textContent="Citesc fișierele locale…";
+    progress.removeAttribute("value");
+    try{
+      const eligible=[];
+      for(const file of files){
+        const m=/^(\d+)-(\d+)\.txt$/i.exec(file.name);
+        if(!m||file.size>100000||batch&&(+m[1]<21||+m[1]>100))continue;
+        eligible.push({file,writer:+m[1],nr:+m[2]});
+      }
+      eligible.sort((a,b)=>a.writer-b.writer||a.nr-b.nr);
+      const selection=[],freq=new Map();
+      for(let pos=0;pos<eligible.length;pos+=48){
+        const part=eligible.slice(pos,pos+48);
+        const texts=await Promise.all(part.map(x=>x.file.text()));
+        if(job!==run)return;
+        for(let i=0;i<part.length;i++){
+          const {writer,nr}=part[i], [label,...strokes]=texts[i].trim().split(/\r?\n/);
+          const y=category.indexOf(label.trim());if(y<0)continue;
+          const key=writer+"_"+y,rank=(freq.get(key)||0)+1;
+          freq.set(key,rank);
+          if(!batch||rank===1||rank===5) selection.push({id:writer+"-"+nr,y,strokes});
+        }
+      }
+      if(!selection.length){
+        info.textContent="Nu am găsit fișiere HOMUS compatibile. Folosește fișiere .txt originale, de exemplu 21-93.txt.";
+        return;
+      }
+      const c=blankContext(960,320);
+      progress.max=selection.length;progress.value=0;
+      for(const item of selection){
+        await waitFrame();if(job!==run)return;
+        paintSample(c,item.strokes);
+        const model=new InverseSimulator(c.getImageData(0,0,960,320),[...staff]);
+        model.R=3.5;
+        while(model.phase!==4)model.step();
+        item.pred=answer(model.program);
+        results.push(item);progress.value=results.length;
+        addSample(item,c);
+        info.textContent=results.length+" / "+selection.length+" evaluate. "+summary();
+      }
+      info.textContent=(batch&&results.length!==480?"Lot parțial. ":"Test încheiat. ")+summary();
+    }catch{
+      if(job===run)info.textContent="Test oprit. Verifică dacă fișierele conțin trasee HOMUS valide.";
+    }finally{
+      if(job===run)busy(false);
+    }
+  }
+  $("#openLab").onclick=()=>{pause();lab.showModal()};
+  $("#closeLab").onclick=()=>lab.close();
+  lab.addEventListener("close",stop);
+  $("#pickBatch").onclick=()=>$("#batchFolder").click();
+  $("#pickFiles").onclick=()=>$("#batchFiles").click();
+  $("#batchFolder").onchange=e=>evaluateFiles(e.target,true);
+  $("#batchFiles").onchange=e=>evaluateFiles(e.target,false);
+  $("#stopLab").onclick=stop;
+  $("#errorsOnly").onchange=e=>report.classList.toggle("errors",e.target.checked);
+  $("#exportLab").onclick=()=>{
+    const csv=["fisier,referinta,predictie,corect",...results.map(r=>[r.id+".txt",category[r.y],category[r.pred]||"unknown",Number(r.y===r.pred)].join(","))].join("\r\n");
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    a.download="OMR-HOMUS.csv";a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+
+  $("#theme").onclick=()=>{
+    const dark=document.documentElement.classList.toggle("dark");
+    $("#theme").setAttribute("aria-pressed",String(dark));
+    $("#theme use").setAttribute("href",dark?"#sun":"#moon");
+  };
+  $("#copyLog").onclick=async()=>{
+    let ok=false;
+    try {
+      await navigator.clipboard.writeText(journal.innerText);
+      ok=true;
+    } catch {
+      const selectie=window.getSelection();
+      selectie.selectAllChildren(journal);
+      try{ok=document.execCommand("copy");}catch{}
+      if(ok) selectie.removeAllRanges();
+    }
+    modButon("#copyLog",ok?"check":"copy",ok?"Copiat!":"Selectat pentru copiere");
+    clearTimeout(resetCopiere);
+    resetCopiere=setTimeout(()=>modButon("#copyLog","copy","Copiază jurnalul"),1800);
+  };
+  generate();
+})();
+</script>
+</body>
+</html>

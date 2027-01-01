@@ -3,1467 +3,496 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OMR prin simulator invers</title>
+<title>ChatGPT vs Claude: cine citește mai bine note scrise de mână</title>
+<meta name="description" content="Aceeași măsură de 4/4, două simulatoare inverse. Vezi pas cu pas ce vede, ce desenează și ce calculează fiecare.">
 <style>
   :root {
-    color-scheme: light;
-    --bg: #e9ecef; --panel: #fff; --ink: #14181d; --muted: #59636e; --line: #cdd3da;
-    --red: #d81e2c; --blue: #1763e0; --near: #8b979f; --ok: #0b7a43; --warn: #96510a;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ink: #16211d; --dim: #5a6862; --page: #eef1ef; --card: #fff; --line: #cfd8d3;
+    --gpt: #0b7a5f; --gpt-soft: #e2f2ec; --cla: #b64a22; --cla-soft: #fbeae2; --ok: #14713d; --bad: #b3202c; --warn: #8a5a00;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--sans); }
+  button, select { font: 600 15px/1.2 var(--sans); color: var(--ink); background: #fff; border: 1px solid #93a19a; border-radius: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+  button:hover:enabled { background: #f3f6f4; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.main { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button.main:hover:enabled { background: #2c3a34; }
+  :focus-visible { outline: 3px solid #2b6fd6; outline-offset: 2px; }
   [hidden] { display: none !important; }
-  body {
-    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px;
-  }
-  h1, h2 { margin: 0; line-height: 1.25; }
-  h1 { font-size: 20px; }
-  h2 { font-size: 16px; }
-  code { font-family: var(--mono); font-size: .92em; }
 
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-  .controls, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .tools { gap: 8px 18px; }
-  .tools label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
-  .tools output { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 48px; }
-  button, select {
-    font: inherit; font-weight: 600; min-height: 42px; padding: 0 16px; cursor: pointer;
-    color: var(--ink); background: var(--panel); border: 1px solid #98a2ad; border-radius: 6px;
-  }
-  select { padding: 0 10px; }
-  button.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
-  button:hover:not(:disabled), select:hover { border-color: var(--ink); }
-  button.primary, button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-  button.primary:hover:not(:disabled) { background: #333c46; }
-  button:disabled { opacity: .45; cursor: default; }
-  :is(button, select, input, #log):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  input[type=range] { width: 120px; accent-color: var(--ink); }
+  nav { position: sticky; top: 0; z-index: 5; display: flex; background: var(--ink); }
+  nav a { flex: 1; padding: 13px 8px; text-align: center; color: #c9d3ce; text-decoration: none; font-weight: 600; border-bottom: 4px solid transparent; }
+  nav a[aria-current] { color: #fff; border-color: #fff; }
+  nav a[href="#chatgpt"][aria-current] { border-color: #2fc39c; }
+  nav a[href="#claude"][aria-current] { border-color: #f08a5d; }
+  .app { display: block; width: 100%; height: calc(100dvh - 54px); border: 0; background: #fff; }
 
-  .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
-  .half { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-  .half canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
-  #target.pen { touch-action: none; cursor: crosshair; border-color: var(--ink); }
-  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; min-height: 26px; }
-  .score { font-variant-numeric: tabular-nums; font-size: 14px; }
-  .r { color: var(--red); font-weight: 600; }
-  .b { color: var(--blue); font-weight: 600; }
-  .note { margin: 0; color: var(--muted); font-size: 13.5px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13.5px; }
-  .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; }
-  #program { font-family: var(--mono); font-size: 13px; min-height: 3em; overflow-wrap: anywhere; }
+  main { max-width: 1240px; margin: 0 auto; padding: 0 20px 60px; }
+  header { padding: 44px 0 26px; text-align: center; }
+  h1 { margin: 0; font-size: clamp(38px, 9vw, 92px); line-height: 1; letter-spacing: -.045em; font-weight: 800; }
+  h1 .g { color: var(--gpt); } h1 .c { color: var(--cla); }
+  h1 i { font: italic 400 .5em/1 Georgia, serif; letter-spacing: 0; color: var(--dim); padding: 0 .18em; vertical-align: .14em; }
+  header p { max-width: 62ch; margin: 18px auto 0; color: var(--dim); font-size: 18px; }
+  h2 { margin: 52px 0 6px; font-size: 28px; line-height: 1.2; letter-spacing: -.02em; }
+  h3 { margin: 30px 0 10px; font-size: 19px; }
+  h3 small { font-weight: 400; font-size: 15px; color: var(--dim); margin-left: 8px; }
+  .lead { margin: 0 0 18px; color: var(--dim); max-width: 70ch; }
 
-  #exam { padding: 12px 14px; }
-  #exam .head { margin-bottom: 6px; }
-  #exam table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  #exam th, #exam td { text-align: left; padding: 4px 22px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  #exam th { color: var(--muted); font-weight: 500; font-size: 13.5px; }
-  .fails { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .fails button { padding: 6px 8px; height: auto; font-size: 13px; }
-  .fails canvas { display: block; width: 210px; height: auto; margin-bottom: 4px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .two > * { min-width: 0; }
+  .door { display: flex; flex-direction: column; padding: 24px; border-radius: 14px; color: #fff; text-decoration: none; }
+  .door.g { background: var(--gpt); } .door.c { background: var(--cla); }
+  .door b { font-size: 27px; letter-spacing: -.02em; }
+  .door p { margin: 8px 0 20px; }
+  .door span { margin-top: auto; align-self: flex-start; font-weight: 700; background: #fff; color: var(--ink); border-radius: 8px; padding: 11px 16px; }
+  .door:hover span { text-decoration: underline; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .bar label { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 15px; }
+  .go { position: sticky; bottom: 0; z-index: 4; justify-content: center; margin: 18px -20px 0; padding: 10px 20px; background: #eef1eff2; border-top: 1px solid var(--line); }
+  .pane { background: var(--card); border: 1px solid var(--line); border-top: 4px solid; border-radius: 10px; padding: 12px 14px; }
+  .pane.g { border-top-color: var(--gpt); } .pane.c { border-top-color: var(--cla); }
+  .pane h4 { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: space-between; gap: 10px; }
+  .pane.g h4 b { color: var(--gpt); } .pane.c h4 b { color: var(--cla); }
+  .pane h4 span { font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .pane p { margin: 8px 0 0; }
+  canvas { display: block; max-width: 100%; }
+  .sheet { width: 100%; height: auto; background: #fff; border-radius: 6px; }
+  #target { border: 1px solid var(--line); border-radius: 10px; }
+  #target.pen { cursor: crosshair; touch-action: none; border: 2px solid var(--ink); }
+  .stage { position: relative; }
+  .stage i { position: absolute; bottom: 0; transform: translateX(-50%); font: 700 12px/1 var(--sans); padding: 3px 5px; border-radius: 4px; background: #e6ebe8; color: var(--ink); }
+  .stage i.on { background: var(--ink); color: #fff; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; color: var(--dim); font-size: 14px; }
+  .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
+
+  .tries { display: flex; gap: 10px; overflow-x: auto; min-height: 176px; padding: 4px 2px 6px; }
+  .try { flex: 0 0 142px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 14px; line-height: 1.35; }
+  .try canvas { width: 100%; height: 92px; object-fit: contain; margin-bottom: 6px; }
+  .try.win { border: 2px solid var(--ok); padding: 7px; }
+  .try.na { color: var(--dim); }
+  .try strong { display: block; font-variant-numeric: tabular-nums; font-size: 17px; }
+  .try.win strong { color: var(--ok); }
+  .idle { color: var(--dim); align-self: center; margin: 0 !important; }
+
+  .beats { position: relative; display: flex; height: 50px; border-radius: 6px; background: repeating-linear-gradient(90deg, #e9eeeb 0 calc(25% - 1px), #aab7b0 calc(25% - 1px) 25%); overflow: hidden; background-size: var(--four, 100%) 100%; background-repeat: no-repeat; }
+  .beats div { flex: 0 0 auto; display: grid; place-items: center; border-right: 2px solid #fff; color: #fff; font-weight: 700; font-size: 14px; overflow: hidden; transition: width .35s; }
+  .g .beats div { background: var(--gpt); } .c .beats div { background: var(--cla); }
+  .g .beats div.maybe { background: #9cc9bb; color: #0d3b2f; } .c .beats div.maybe { background: #e6b7a2; color: #4f200f; }
+  .beats u { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); }
+  .sum { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .sum.ok { color: var(--ok); } .sum.bad { color: var(--bad); }
+  .trail { color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .truth { font-weight: 700; } .truth.ok { color: var(--ok); } .truth.bad { color: var(--bad); }
+
+  .match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-align: center; }
+  .match b { display: block; font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .match .g b { color: var(--gpt); } .match .c b { color: var(--cla); }
   .scroll { overflow-x: auto; }
-
-  .logbox { flex: 1; min-height: 400px; display: flex; flex-direction: column; overflow: hidden; }
-  .logbox h2 { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-  #log { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 14px 14px; }
-  .entry { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .entry:last-child { border-bottom: 0; }
-  .entry h3 { margin: 0 0 4px; font-size: 15px; }
-  .entry p { margin: 4px 0; max-width: 100ch; }
-  .entry ul { margin: 4px 0; padding-left: 20px; }
-  .cands { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
-  .cand { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .cand.win { border: 2px solid var(--ok); padding: 7px 9px; }
-  .cand canvas { display: block; height: 150px; width: auto; max-width: 100%; margin: 0 auto 6px; }
-  .cand b { font-family: var(--mono); }
-  .cand .pick { color: var(--ok); font-weight: 700; }
-  .cand.na { color: var(--muted); max-width: 210px; }
-  .verdict { font-size: 18px; font-weight: 700; }
-  .ok { color: var(--ok); } .bad { color: var(--red); } .warn { color: var(--warn); }
-
-  @media (max-width: 820px) {
-    .halves { grid-template-columns: 1fr; }
-    .controls { width: 100%; }
-    .controls button { flex: 1 1 auto; }
-    .logbox { min-height: 480px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+  th, td { padding: 11px 14px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; font-weight: 400; }
+  td.top { font-weight: 800; }
+  .error { padding: 14px 16px; border: 1px solid var(--bad); border-radius: 10px; background: #fff; }
+  @media (max-width: 760px) {
+    main { padding: 0 14px 40px; } .two { grid-template-columns: 1fr; gap: 10px; } header { padding-top: 30px; }
+    .doors { grid-template-columns: 1fr 1fr; } .door { padding: 16px; } .door b { font-size: 21px; } .door p { font-size: 14px; }
+    .go { margin: 14px -14px 0; padding: 8px 14px; } .go button { flex: 1; padding: 0 8px; }
+    .match { padding: 14px 8px; gap: 8px; } .match b { font-size: 40px; } h2 { margin-top: 40px; font-size: 24px; }
   }
-.grammar { padding: 12px 14px; }
-.grammar .controls { margin-top: 10px; }
-.grammar textarea { width: 100%; box-sizing: border-box; resize: vertical; margin-top: 8px; padding: 10px 12px;
-  font: 14px/1.55 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: #f7f9fa; border: 1px solid #c4ccd2; border-radius: 6px; }
-.dim { color: var(--muted); }
-#grammarState.bad { color: #b3202c; }
+  @media (prefers-reduced-motion: reduce) { .beats div { transition: none; } }
 </style>
 </head>
 <body>
+<nav aria-label="Versiuni">
+  <a href="#duel">Comparație</a><a href="#chatgpt">ChatGPT</a><a href="#claude">Claude</a>
+</nav>
+<iframe class="app" id="app-chatgpt" title="Versiunea ChatGPT" hidden></iframe>
+<iframe class="app" id="app-claude" title="Versiunea Claude" hidden></iframe>
 
-<header>
-  <h1>OMR prin simulator invers: o măsură în 4/4</h1>
-  <div class="controls">
-    <button id="btnNew">Generează măsură nouă</button>
-    <button id="btnStep" class="primary">Pasul următor</button>
-    <button id="btnAuto">Rulează automat</button>
+<main id="duel-view">
+  <header>
+    <h1><span class="g">ChatGPT</span><i>vs</i><span class="c">Claude</span></h1>
+    <p>Două programe citesc aceeași măsură de 4/4 scrisă de mână. Niciunul nu știe răspunsul: desenează variante și le compară cu ce vede.</p>
+  </header>
+  <div class="two doors">
+    <a class="door g" href="#chatgpt"><b>ChatGPT</b><p>Îndoaie desenul până seamănă, apoi măsoară cât de departe e cerneala lui de a omului.</p><span>Deschide</span></a>
+    <a class="door c" href="#claude"><b>Claude</b><p>Scade pătrimea și întreabă: ce să desenez ca să-mi rămână aceeași „chestie” ca omului?</p><span>Deschide</span></a>
   </div>
-</header>
 
-<div class="tools">
-  <label>Ținta
-    <select id="style">
-      <option value="hand">Scris de mână</option>
-      <option value="messy">Scris grăbit</option>
-      <option value="print">Tipar curat</option>
-      <option value="draw">Desenez eu</option>
-    </select>
-  </label>
-  <label>Toleranță contur
-    <input id="tol" type="range" min="1.5" max="4" step="0.1" value="3.3">
-    <output id="tolOut" for="tol"></output>
-  </label>
-  <button id="btnExam" class="small">Test pe 30 de măsuri</button>
-</div>
+  <section>
+  <h2>Aceeași măsură, amândoi deodată</h2>
+  <p class="lead">Apasă „Pasul următor” și urmărește pe rând ce vede, ce desenează și ce calculează fiecare.</p>
+  <div class="bar">
+    <label>Cine scrie măsura
+      <select id="author"><option value="any">La întâmplare</option><option value="gpt">Generatorul ChatGPT</option><option value="cla">Generatorul Claude</option><option value="me">Desenez eu</option></select></label>
+    <label id="styleBox">Scris
+      <select id="style"><option value="print">Curat</option><option value="hand" selected>De mână</option><option value="messy">Grăbit</option></select></label>
+    <button id="fresh">Măsură nouă</button>
+    <button id="thick" aria-pressed="false" hidden>Creion gros</button>
+    <button id="undo" hidden>Anulează linia</button>
+    <button id="wipe" hidden>Șterge tot</button>
+  </div>
+  <canvas class="sheet" id="target" width="960" height="320" aria-label="Măsura de citit"></canvas>
+  <p class="lead" id="about" style="margin:8px 0 0" role="status">Se încarcă cele două programe…</p>
 
-<main class="halves">
-  <section class="panel half">
-    <div class="head"><h2>Ținta</h2></div>
-    <canvas id="target" width="960" height="320" role="img" aria-label="Măsura de recunoscut"></canvas>
-    <div class="controls" id="penbar" hidden>
-      <button class="small" id="penThin" aria-pressed="true">Creion subțire</button>
-      <button class="small" id="penThick" aria-pressed="false">Creion gros</button>
-      <button class="small" id="penUndo">Anulează linia</button>
-      <button class="small" id="penClear">Șterge tot</button>
-    </div>
-    <p class="note" id="handoff"></p>
+  <h3>Viziunea <small>ce vede și ce nu poate explica încă</small></h3>
+  <div class="two" id="vision"></div>
+  <div class="key">
+    <span><i style="background:#14181d"></i>explicat</span><span><i style="background:#189654"></i>„chestie” explicată (Claude)</span>
+    <span><i style="background:#8b979d"></i>diferență mică, iertată</span><span><i style="background:#e21e2c"></i>desenat în plus</span><span><i style="background:#1763e0"></i>neexplicat</span>
+  </div>
+  <h3>Simulatorul <small>ce încearcă să deseneze</small></h3>
+  <div class="two" id="tries"></div>
+  <h3>Matematica <small>alege costul cel mai mic și adună duratele</small></h3>
+  <div class="two" id="math"></div>
+
+  <div class="bar go">
+    <button id="step" class="main" disabled>Pasul următor</button>
+    <button id="auto" disabled>Rulează automat</button>
+  </div>
+
   </section>
-  <section class="panel half">
-    <div class="head"><h2>Simulatorul</h2><span class="score" id="score"></span></div>
-    <canvas id="sim" width="960" height="320" role="img" aria-label="Reconstrucția simulatorului și harta de diferențe"></canvas>
-    <div class="legend">
-      <span><i style="background:var(--ink)"></i>pătrimea (tijă + cap)</span>
-      <span><i style="background:#189654"></i>chestie explicată</span>
-      <span><i style="background:var(--near)"></i>variație de scris, sub toleranță</span>
-      <span><i style="background:var(--red)"></i>desenat în plus</span>
-      <span><i style="background:var(--blue)"></i>neexplicat din țintă</span>
-    </div>
-    <div id="program"></div>
-  </section>
+
+  <h2>Meciul</h2>
+  <p class="lead">20 de măsuri noi, 10 scrise de generatorul fiecăruia. Un punct pentru fiecare măsură cu toate simbolurile citite corect.</p>
+  <div class="match">
+    <div class="g">ChatGPT<b id="scoreG">0</b></div>
+    <div><button id="play" disabled>Începe meciul</button><p id="played" class="trail" role="status" style="margin:8px 0 0">0 din 20</p></div>
+    <div class="c">Claude<b id="scoreC">0</b></div>
+  </div>
+
+  <h2>Pe scris adevărat</h2>
+  <p class="lead">1921 de simboluri desenate de 80 de oameni, din colecția HOMUS (autorii 21–100).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
+    <tbody id="homus"></tbody>
+  </table></div>
+  <p class="lead" style="margin-top:10px">Testul a fost rulat de Claude, deci nu de un arbitru neutru. Fiecare program a primit aceiași pixeli și a rulat cu setările lui.</p>
 </main>
-
-<section class="panel grammar">
-  <div class="head"><h2>Gramatica</h2><span class="note" id="grammarState" role="status"></span></div>
-  <p class="note">Comenzile pe care simulatorul le poate încerca: <code>nume = durate : primitivă + primitivă</code>.
-    <code>bara(1)</code> e o bară scurtă la nota 1, <code>bara(2-3)</code> una între notele 2 și 3.
-    Ce „chestii” lasă fiecare comandă află singur, desenând-o. Primitive: <code id="prims"></code>.</p>
-  <textarea id="grammar" spellcheck="false" aria-label="Gramatica simbolurilor"></textarea>
-  <div class="controls">
-    <button class="small" id="btnApply">Aplică gramatica</button>
-    <button class="small" id="btnBasic">4 simboluri</button>
-    <button class="small" id="btnWide">12 simboluri</button>
-  </div>
-</section>
-
-<section class="panel" id="exam" hidden>
-  <div class="head"><h2>Test în masă</h2><span class="score" id="examState"></span></div>
-  <div class="scroll" id="examBody"></div>
-</section>
-
-<section class="panel logbox">
-  <h2>Jurnal</h2>
-  <div id="log" tabindex="0" role="log" aria-label="Jurnalul simulatorului"></div>
-</section>
 
 <script>
 'use strict';
-
-/* ════════════════════════════════════════════════════════════════════
-   A. HÂRTIA: portativ, cheie, bară finală. Fundal cunoscut de ambele părți.
-   ════════════════════════════════════════════════════════════════════ */
-const CLEF = new Path2D(
-  'M-51 58C-136-23-40-166 70-117C205-57 131 131-18 109C-130 93-204-41-121-168C-64-256 105-339 25-466' +
-  'C-65-408-22-254 5-118L55 154C82 291-92 291-99 206C-104 144-23 144-25 197C-26 220-48 238-72 224' +
-  'C-32 267 59 243 41 157L-10-115C-35-244-106-441 24-540C39-551 91-458 65-354C36-232-112-164-127-64' +
-  'C-155 115 79 153 85 1C89-109-86-93-42 50Z');
-
-function drawPaper(ctx, ys) {
-  const { width: W, height: H } = ctx.canvas, sp = (ys[4] - ys[0]) / 4;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#000';
-  for (const y of ys) ctx.fillRect(20, y - 1, W - 40, 2);
-  ctx.fillRect(W - 24, ys[0] - 1, 4, ys[4] - ys[0] + 2);
-  ctx.save();
-  ctx.translate(68, ys[3]);
-  ctx.scale(sp / 96, sp / 96);
-  ctx.fill(CLEF);
-  ctx.restore();
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   B. COPISTUL: desenează ținta cu geometria LUI, diferită de a simulatorului
-      (capete strâmbe, tije curbe, patru feluri de steag, bare arcuite sau dezlipite). Din gramatică
-      ia doar ce părți are fiecare simbol, nu și cum le desenează simulatorul.
-      Întoarce doar cele 5 coordonate Y. Răspunsurile corecte ies numai prin
-      `onAnswers`, folosit exclusiv de examinator (secțiunea E).
-   ════════════════════════════════════════════════════════════════════ */
-const Copyist = (() => {
-  const YS = Object.freeze([108, 134, 160, 186, 212]);
-  const SP = 26, TAU = Math.PI * 2;
-  const STYLES = {
-    print: { j: 0,   tilt: 0 },
-    hand:  { j: 1,   tilt: 3.5 },
-    messy: { j: 1.8, tilt: 15 },
-  };
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const int = (a, b) => Math.floor(rnd(a, b + 1));
-  const pick = a => a[int(0, a.length - 1)];
-
-  function compose(symbols) {
-    for (let tries = 0; tries < 5000; tries++) {
-      const out = [];
-      let beat = 0, stems = 0;
-      while (beat < 4) {
-        const fits = symbols.filter(c => beat + c.total <= 4 && stems + c.durations.length <= 8 &&
-          (c.durations.length === 1 || beat % Math.min(1, c.total) === 0 || beat % .5 === 0 && c.total % 1));
-        if (!fits.length) break;
-        const c = pick(fits);
-        out.push(c); beat += c.total; stems += c.durations.length;
-      }
-      if (beat === 4 && new Set(out).size >= Math.min(2, symbols.length)) return out;
-    }
-    throw Error('Din simbolurile acestea nu pot compune o măsură de 4/4 cu cel mult 8 bețe.');
-  }
-
-  function head(ctx, cx, cy, open, j) {
-    const rx = SP * .55 * (1 + rnd(-.1, .1) * j), ry = SP * .39 * (1 + rnd(-.09, .09) * j);
-    const rot = -.35 + rnd(-.16, .16) * j, p1 = rnd(0, TAU), p2 = rnd(0, TAU);
-    const gap = open ? rnd(0, .3) * Math.max(0, j - 1) : 0, a0 = rnd(0, TAU);
-    ctx.save();
-    ctx.translate(cx + rnd(-1.4, 1.4) * j, cy + rnd(-1.4, 1.4) * j);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const a = a0 + i / 40 * (TAU - gap);
-      const k = 1 + j * (.035 * Math.sin(2 * a + p1) + .025 * Math.sin(3 * a + p2));
-      ctx.lineTo((rx - (open ? 1.6 : 0)) * k * Math.cos(a), (ry - (open ? 1.2 : 0)) * k * Math.sin(a));
-    }
-    if (open) { ctx.lineWidth = j ? rnd(3.2, 4.4) : 3.6; ctx.stroke(); }
-    else ctx.fill();
-    ctx.restore();
-  }
-
-  function line(ctx, w, x0, y0, xm, ym, x1, y1, cap = 'round') {
-    ctx.lineWidth = w; ctx.lineCap = cap;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(xm, ym, x1, y1);
-    ctx.stroke();
-  }
-
-  function flag(ctx, n, j, kind, level, count) {
-    const d = n.up ? 1 : -1, gap = j > 1 ? rnd(0, 4) : 0, size = count > 1 ? .92 : 1, root = count > 1 ? .4 : .75;
-    const lean = level * .95 * SP / Math.abs(n.tipY - n.cy), x = n.tipX + (n.sx - n.tipX) * lean + gap, y = n.tipY + d * level * .95 * SP;
-    if (kind === 0) {                                   // curbat, clasic
-      const s = SP * size * (1 + rnd(-.14, .14) * j);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.bezierCurveTo(x + .3 * s, y + .7 * d * s, x + 1.35 * s, y + .9 * d * s, x + .75 * s, y + 2 * d * s);
-      ctx.bezierCurveTo(x + .95 * s, y + 1.25 * d * s, x + .45 * s, y + (root + .2) * d * s, x, y + root * d * s);
-      ctx.fill();
-    } else if (kind === 1) {                            // o liniuță oblică
-      const ex = x + SP * rnd(.75, 1.15), ey = y + d * SP * size * rnd(.85, 1.4);
-      line(ctx, rnd(5, 8), x, y + 2 * d, (x + ex) / 2, (y + ey) / 2, ex, ey);
-    } else if (kind === 3) {                            // spirală
-      ctx.lineWidth = rnd(3.5, 5); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y + 2 * d);
-      for (let t = 0; t <= 1.001; t += .05) {
-        const a = -2.2 + t * 5.6, q = SP * (.42 - .26 * t);
-        ctx.lineTo(x + SP * .72 + q * Math.cos(a), y + d * (SP * .42 + q * Math.sin(a)));
-      }
-      ctx.stroke();
-    } else {                                            // cârlig scurt
-      const sy = y + d * rnd(3, 9);
-      line(ctx, rnd(5, 7.5), x, sy, x + SP * .95, sy + d * SP * .45, x + SP * .55, sy + d * SP * size * rnd(1.1, 1.5));
-    }
-  }
-
-  // Bara dintre notele from..to; una singură = bară scurtă, spre interior. `lift` = cât
-  // plutește peste vârfuri, când omul nu o lipește de tije.
-  function beam(ctx, notes, { from, to, level }, j, lift) {
-    const a = notes[from], d = a.up ? 1 : -1, o = level * .78 * SP - lift, w = j ? rnd(7, 11.5) : 9;
-    const b = from < to ? notes[to] : notes[from + 1] || notes[from - 1], f = from < to ? 1 : rnd(.35, .35 + .1 * j);
-    const x0 = a.tipX, x1 = a.tipX + (b.tipX - a.tipX) * f, air = lift ? Math.sign(x1 - x0) * SP * rnd(.15, .4) : 0;
-    const y0 = a.tipY + d * (o + w * .45 + rnd(-2, 3) * j), y1 = a.tipY + (b.tipY - a.tipY) * f + d * (o + w * .45 + rnd(-2, 3) * j);
-    line(ctx, w, x0 + air + rnd(-2.5, 2.5) * j, y0, (x0 + x1) / 2, (y0 + y1) / 2 + rnd(-3.5, 3.5) * j * f,
-      x1 - (from < to ? air : 0) + rnd(-2.5, 2.5) * j * f, y1, 'butt');
-  }
-
-  function draw(canvas, style, symbols, onAnswers) {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const { j, tilt } = STYLES[style], cmds = compose(symbols);
-    drawPaper(ctx, YS);
-    ctx.fillStyle = ctx.strokeStyle = '#000';
-
-    const width = cmds.flatMap(c => c.durations.map(d => Math.max(.75, Math.sqrt(d))));
-    const unit = (canvas.width - 190) / width.reduce((a, b) => a + b, 0);
-    const answers = [];
-    let x = 138, slot = 0;
-    for (const c of cmds) {
-      const count = name => c.parts.filter(p => p.name === name).length;
-      const flags = count('steag'), bars = c.parts.filter(p => p.name === 'bara'), steps = [];
-      const beams = Math.max(0, ...bars.map(p => p.level + 1));
-      for (const _ of c.durations) steps.push(steps.length ? Math.max(-1, Math.min(9, steps[steps.length - 1] + int(-4, 4))) : int(-1, 9));
-      if (steps.length > 2) for (let i = 1; i < steps.length; i++) steps[i] = Math.max(-1, Math.min(9, steps[0] + int(-2, 2)));
-      const mean = steps.reduce((a, b) => a + b) / steps.length;
-      const up = mean === 4 ? Math.random() < .5 : mean < 4, s = up ? -1 : 1;
-      const notes = steps.map(step => {
-        const w = width[slot++] * unit, cx = x + w * .4 + rnd(-5, 5) * j, cy = YS[4] - step * SP / 2;
-        x += w;
-        const len = SP * (3.3 + .7 * Math.max(0, flags + beams - 1) + rnd(-.35, .5) * j), t = rnd(-tilt, tilt) * Math.PI / 180;
-        const sx = cx - s * SP * .48;
-        return { cx, cy, up, step, sx, tipX: sx + Math.sin(t) * len, tipY: cy + s * len };
-      });
-      if (beams) {                                      // toate tijele ajung la aceeași dreaptă
-        const a = notes[0], b = notes[notes.length - 1], k = (b.cy - a.cy) * .3 / (b.tipX - a.tipX);
-        const tips = notes.map(n => n.tipY - k * (n.tipX - a.tipX)), base = up ? Math.min(...tips) : Math.max(...tips);
-        for (const n of notes) n.tipY = base + k * (n.tipX - a.tipX);
-      }
-      notes.forEach((n, k) => {
-        head(ctx, n.cx, n.cy, count('inel') > 0, j);
-        line(ctx, j ? rnd(2.8, 4.4) : 3.4, n.sx, n.cy, (n.sx + n.tipX) / 2 + rnd(-1.6, 1.6) * j,
-          (n.cy + n.tipY) / 2, n.tipX, n.tipY);
-        const kind = j ? int(0, j > 1 ? 3 : 2) : 0;
-        for (let l = 0; l < flags; l++) flag(ctx, n, j, kind, l, flags);
-        if (c.parts.some(p => p.name === 'punct' && p.from <= k && p.to >= k)) {                           // pe o linie, punctul urcă în spațiu
-          ctx.beginPath();
-          ctx.arc(n.cx + SP * (1.12 + rnd(-.08, .15) * j), n.cy - (n.step % 2 ? 0 : SP / 2) + rnd(-1.5, 1.5) * j,
-            SP * (.17 + rnd(-.015, .03) * j), 0, TAU);
-          ctx.fill();
-        }
-      });
-      const lift = j && Math.random() < .2 * j ? SP * rnd(.3, .55) : 0;
-      for (const p of bars) beam(ctx, notes, p, j, lift);
-      answers.push({ name: c.name, steps });
-    }
-    if (onAnswers) onAnswers(answers);
-    return [...YS];
-  }
-
-  return Object.freeze({ draw, YS });
-})();
-
-/* ════════════════════════════════════════════════════════════════════
-   C. DESENE RIGIDE ȘI GRAMATICĂ
-      Fiecare primitivă are o singură formă, fixă. Nimic nu se îndoaie ca să
-      semene cu scrisul omului. Un simbol e un rând de gramatică:
-          nume = durate : primitivă + primitivă(k) + primitivă(k-m)
-      Numărul de durate = numărul de note, fiecare cu tija ei. (k) și (k-m) spun la
-      ce note se aplică primitiva; fără paranteză, la toate.
-      Ce „chestii” produce un simbol și unde apar NU scrie nicăieri: simulatorul
-      află desenându-l și scăzând pătrimea (secțiunea D).
-   ════════════════════════════════════════════════════════════════════ */
-const PRIMITIVES = Object.freeze({
-  cap:  { head: true, ring: 0 },
-  inel: { head: true, ring: .15 },
-  steag: {
-    draw(ctx, sp, notes, { level }) {
-      for (const n of notes) {
-        const d = n.tipY < n.y ? 1 : -1, y = n.tipY + d * level * .9 * sp;
-        ctx.beginPath(); ctx.moveTo(n.tipX, y); ctx.lineTo(n.tipX + .9 * sp, y + d * .8 * sp); ctx.stroke();
-      }
-    },
-  },
-  bara: {
-    group: true,
-    // Toate barele unui grup sunt paralele cu dreapta dintre vârful primei și al ultimei tije.
-    draw(ctx, sp, notes, { level, from, to }, all) {
-      const a = all[0], b = all[all.length - 1], d = a.tipY < a.y ? 1 : -1;
-      const y = x => a.tipY + (b.tipY - a.tipY) * (x - a.tipX) / (b.tipX - a.tipX) + d * (level * .75 + .1) * sp;
-      const x0 = all[from].tipX, next = all[from === to ? from + 1 : to] || all[from - 1];
-      const x1 = x0 + (next.tipX - x0) * (from === to ? .4 : 1);      // o singură notă = bară scurtă, spre interior
-      ctx.lineWidth = .34 * sp; ctx.lineCap = 'butt';
-      ctx.beginPath(); ctx.moveTo(x0, y(x0)); ctx.lineTo(x1, y(x1)); ctx.stroke();
-    },
-  },
-  punct: {
-    draw(ctx, sp, notes) {
-      for (const n of notes) {
-        ctx.beginPath();
-        ctx.arc(n.x + (n.side * .48 * n.head + n.hx + .55 * n.head + .6) * sp, n.y + (n.hy - .2) * sp, .18 * sp, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    },
-  },
-});
-
-const GRAMMARS = {
-  basic: `patrime = 1 : cap
-doime = 2 : inel
-optime_cu_steag = 1/2 : cap + steag
-optimi_legate_cu_bara = 1/2 1/2 : cap + bara`,
-};
-GRAMMARS.wide = GRAMMARS.basic + `
-patrime_cu_punct = 1.5 : cap + punct
-doime_cu_punct = 3 : inel + punct
-saisprezecime = 1/4 : cap + steag + steag
-saisprezecimi_legate = 1/4 1/4 : cap + bara + bara
-saisprezecime_optime = 1/4 1/2 : cap + bara + bara(1)
-optime_punct_saisprezecime = 3/4 1/4 : cap + bara + punct(1) + bara(2)
-optime_doua_saisprezecimi = 1/2 1/4 1/4 : cap + bara + bara(2-3)
-patru_optimi_legate = 1/2 1/2 1/2 1/2 : cap + bara`;
-
-function parseGrammar(text) {
-  const symbols = text.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
-    const m = /^([\p{L}\d_]+)\s*=\s*([\d./\s]+):(.+)$/u.exec(line);
-    if (!m) throw Error(`Nu înțeleg rândul „${line}”. Forma este: nume = durate : primitivă + primitivă`);
-    const durations = m[2].trim().split(/\s+/).map(d => { const [a, b = 1] = d.split('/').map(Number); return a / b; });
-    if (!durations.every(d => d > 0 && Number.isFinite(d))) throw Error(`Durată greșită la „${m[1]}”.`);
-    const n = durations.length, parts = [];
-    for (const w of m[3].split('+')) {
-      const q = /^\s*([\p{L}_]+)\s*(?:\((\d+)(?:-(\d+))?\))?\s*$/u.exec(w), name = q ? q[1] : w.trim(), prim = Object.hasOwn(PRIMITIVES, name) && PRIMITIVES[name];
-      if (!prim) throw Error(`„${name}” nu e o primitivă. Există: ${Object.keys(PRIMITIVES).join(', ')}.`);
-      const from = q[2] ? q[2] - 1 : 0, to = q[3] ? q[3] - 1 : q[2] ? from : n - 1;
-      if (from < 0 || to < from || to >= n) throw Error(`„${w.trim()}” cere note pe care „${m[1]}” nu le are.`);
-      const level = parts.filter(p => p.name === name && p.from <= to && p.to >= from).length;
-      parts.push({ name, prim, from, to, level });
-    }
-    const heads = parts.filter(p => p.prim.head);
-    if (heads.length !== 1 || heads[0].to - heads[0].from !== n - 1) throw Error(`„${m[1]}” trebuie să aibă exact un cap sau un inel, pentru toate notele.`);
-    if (n < 2 && parts.some(p => p.prim.group)) throw Error(`„${m[1]}” are bară, deci îi trebuie cel puțin două durate.`);
-    return { name: m[1], durations, parts, head: heads[0], extras: parts.filter(p => !p.prim.head), total: durations.reduce((a, b) => a + b) };
-  });
-  if (new Set(symbols.map(c => c.name)).size !== symbols.length) throw Error('Două simboluri au același nume.');
-  const base = symbols.find(c => c.durations.length === 1 && c.parts.length === 1 && c.head.name === 'cap');
-  if (!base) throw Error('Lipsește ipoteza de pornire: un simbol cu o durată și doar „cap”.');
-  return [base, ...symbols.filter(c => c !== base)];
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   D. SIMULATORUL: „ce să desenez eu ca să-mi apară și mie chestia aia?”
-      Intrare: ImageData, cele 5 coordonate Y, toleranța R și gramatica.
-
-      1. Găsește pătrimea (tijă + cap) sub fiecare notă. Aici lucrează pixelii.
-      2. O scade. Ce rămâne sunt „chestii”: pete fără nume, cu loc și legătură.
-      3. Pentru fiecare simbol din gramatică: îl desenează rigid, o singură dată,
-         scade propria pătrime și trece restul prin ACELAȘI extractor orb.
-         Compară cele două liste: câte chestii sunt, unde și de cine țin.
-      4. Alege explicația cea mai ieftină pe toată măsura (drum minim).
-      5. Dacă suma nu dă 4, caută o pată care poate fi două chestii lipite sau
-         două pete care pot fi una ruptă. Suma doar întreabă; desenul confirmă.
-
-      Costul, în pixeli: cerneala pe care n-o explică nimeni + cerneala desenată
-      degeaba + MISS pentru o chestie care îi apare doar simulatorului (sau o parte
-      din MISS dacă apare în alt loc) + HOLE dacă doar unul are capul gol + COST pentru fiecare chestie folosită.
-   ════════════════════════════════════════════════════════════════════ */
-const GRAY = .12;     // pixel nepotrivit, dar sub toleranță
-const MISS = 150;     // chestie pe care o are doar simulatorul
-const COST = 40;      // chestie folosită
-const LAYER = .5;     // parte din MISS: atinge tija în alt număr de locuri decât a mea
-const DOUBT = 25;     // citirea unei pete ca două chestii (sau invers), nesusținută de sumă
-const TRUST = 80;     // cu cât poate fi mai scumpă citirea cerută de sumă
-const BALD = 150;     // pătrime fără cap: capul desenat nu acoperă cerneală în afara tijei
-const HOLE = 250;     // gol în cap doar la unul dintre noi
-const MINLEN = 1.7;   // cea mai scurtă tijă, în spații de portativ
-const SPECK = 30;     // sub atâția pixeli, o pată e praf
-const PX = Object.freeze({ EMPTY: 0, MATCH: 1, NEAR: 2, RED: 3, BLUE: 4, PAPER: 5, THING: 6 });
-
-class Simulator {
-  constructor(imageData, staffYs, tolerance, symbols) {
-    this.symbols = symbols;
-    const W = this.W = imageData.width, H = this.H = imageData.height;
-    this.ys = [...staffYs];
-    this.sp = (this.ys[4] - this.ys[0]) / 4;
-    this.R = tolerance;
-
-    const tmp = document.createElement('canvas');   // canvasul temporar de probă
-    tmp.width = W; tmp.height = H;
-    this.ctx = tmp.getContext('2d', { willReadFrequently: true });
-    drawPaper(this.ctx, this.ys);
-    this.paper = Simulator.dark(this.ctx.getImageData(0, 0, W, H));
-    this.target = Simulator.dark(imageData).map((v, i) => v && !this.paper[i] ? 1 : 0);
-    this.ink = [];
-    this.target.forEach((v, i) => { if (v) this.ink.push(i); });
-    this.disc = this.discOf(this.R);
-    this.wide = this.discOf(this.R + .9);           // la scădere iert ceva mai mult
-    this.tight = this.discOf(1.5);                // pentru goluri în cap
-    this.near = new Uint8Array(W * H);
-    for (const i of this.ink) for (const o of this.disc) this.near[i + o] = 1;
-    this.stamp = new Uint32Array(W * H);
-    this.cover = new Uint32Array(W * H);
-    this.bit = new Uint32Array(W * H);
-    this.tick = 0;
-
-    this.stems = [];
-    this.program = [];
-    this.cursor = 0;
-    this.paths = [{ cost: 0, items: [] }];
-    this.cands = [];
-    this.phase = 'stems';
-    this.renders = 0;
-    this.big = Infinity;
-  }
-
-  static dark({ data }) {
-    const m = new Uint8Array(data.length / 4);
-    for (let i = 0; i < m.length; i++) m[i] = data[i * 4] < 140 ? 1 : 0;
-    return m;
-  }
-
-  discOf(R) {
-    const r = Math.floor(R), out = [];
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= R * R) out.push(y * this.W + x);
-    return out;
-  }
-
-  /* ── Desenul ──────────────────────────────────────────────────────── */
-  // Pixelii de cerneală ai notelor: tijă + cap, plus primitivele `extras`.
-  render(notes, ring, extras = []) {
-    const { ctx, W, H, sp } = this, big = extras.length ? 2.2 : 0;
-    const pad = 4 + sp * Math.max(big, ...notes.map(n => 1.15 * n.head + Math.max(Math.abs(n.hx), Math.abs(n.hy))));
-    const xs = notes.flatMap(n => [n.x, n.tipX]), ys = notes.flatMap(n => [n.y, n.tipY]);
-    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
-    const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
-    ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = ctx.strokeStyle = '#000';
-    for (const n of notes) {
-      ctx.lineCap = 'round'; ctx.lineWidth = sp * .15;
-      ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.tipX, n.tipY); ctx.stroke();
-      const a = .55 * n.head * sp, w = ring * sp;
-      ctx.beginPath();
-      ctx.ellipse(n.x + (n.side * .48 * n.head + n.hx) * sp, n.y + n.hy * sp, Math.max(1, a - w / 2), Math.max(1, a * n.round - w / 2), n.rot, 0, Math.PI * 2);
-      if (ring) { ctx.lineWidth = w; ctx.stroke(); } else ctx.fill();
-    }
-    for (const p of extras) {
-      ctx.lineCap = 'round'; ctx.lineWidth = sp * .2;
-      p.prim.draw(ctx, sp, notes.slice(p.from, p.to + 1), p, notes);
-    }
-    const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0), out = [];
-    for (let y = y0, a = 3; y < y1; y++)
-      for (let x = x0, i = y * W + x0; x < x1; x++, i++, a += 4) if (data[a] > 115 && !this.paper[i]) out.push(i);
-    this.renders++;
-    return out;
-  }
-
-  // Pătrimea față de cerneala care îi rămâne de explicat. Conturul capului trebuie să
-  // existe în țintă; ce e înăuntru se judecă separat, ca o chestie în minus (`hole`).
-  // `bald` = cât din contur nu stă pe cerneală din afara tijei (0 = cap adevărat).
-  measure(n, ink) {
-    const { stamp, disc, target, near, W } = this, half = .23 * this.sp;
-    const slope = (n.tipX - n.x) / (n.tipY - n.y), aside = i => { const x = i % W; return Math.abs(x - n.x - slope * ((i - x) / W - n.y)) > half; };
-    let red = 0, gray = 0, blue = 0, head = 0, found = 0;
-    for (const i of this.render([n], .15)) {
-      if (aside(i)) { head++; if (near[i]) found++; }
-      if (!target[i]) { if (near[i]) gray++; else red++; }
-    }
-    const own = this.render([n], 0), zone = this.tick += 2, hit = zone + 1;
-    for (const i of own) stamp[i] = hit;
-    for (const i of own) {
-      if (stamp[i - 1] === hit && stamp[i + 1] === hit && stamp[i - W] === hit && stamp[i + W] === hit) continue;
-      for (const o of disc) if (stamp[i + o] !== hit) stamp[i + o] = zone;
-    }
-    let real = 0;
-    for (const i of ink) {
-      if (stamp[i] !== hit) { if (stamp[i] === zone) gray++; else { blue++; continue; } }
-      if (aside(i)) real++;
-    }
-    return { red, blue, gray, bald: Math.max(0, 1 - Math.min(found, real) / Math.max(head, .1 * this.sp * this.sp) / .6) };
-  }
-
-  // Ce parte din cap e goală. Scad capul plin din `ink`: același calcul pentru om și pentru mine.
-  hole(n, has) {
-    const { W } = this, half = .23 * this.sp, slope = (n.tipX - n.x) / (n.tipY - n.y);
-    let all = 0, empty = 0;
-    for (const i of this.render([n], 0)) {
-      const x = i % W;
-      if (Math.abs(x - n.x - slope * ((i - x) / W - n.y)) <= half) continue;
-      all++;
-      if (!this.tight.some(o => has(i + o))) empty++;
-    }
-    return all ? empty / all : 0;
-  }
-
-  // Golul fiecărui cap: al omului și al meu, dacă desenez eu cu `ring`.
-  theirHole(n) { return n.gap ??= this.hole(n, i => this.target[i]); }
-  myHole(n, ring) {
-    if (!ring) return 0;
-    if (n.mine === undefined) { const own = new Set(this.render([n], ring)); n.mine = Math.max(.25, this.hole(n, i => own.has(i))); }
-    return n.mine;
-  }
-
-  /* ── Extractorul orb: aceeași funcție pentru om și pentru simulator ── */
-  // Scade pătrimile `notes` (bețele i..j) și tijele vecine, apoi descrie ce rămâne.
-  extract(ink, notes, i, j) {
-    const { W, H, sp, cover, bit, paper } = this, mark = ++this.tick, last = this.stems.length - 1;
-    const lo = Math.max(0, i - 1), hi = Math.min(last, j + 1), lines = [];
-    for (let k = lo; k <= hi; k++) lines.push(k >= i && k <= j ? notes[k - i] : this.stems[k].line);
-    for (const p of this.render(notes, 0)) for (const o of this.wide) cover[p + o] = mark;
-    const half = .23 * sp;
-    for (const n of lines) {
-      const a = Math.max(0, Math.floor(Math.min(n.y, n.tipY) - half)), b = Math.min(H - 1, Math.ceil(Math.max(n.y, n.tipY) + half));
-      for (let y = a; y <= b; y++) {
-        const x = xOf(n, y);
-        for (let X = Math.ceil(x - half); X <= x + half; X++) cover[y * W + X] = mark;
-      }
-    }
-    const rest = ink.filter(p => cover[p] !== mark), out = [];
-    for (const p of rest) bit[p] = mark;
-    // Liniile portativului nu taie o pată în două.
-    for (const p of rest) for (const d of [W, -W]) {
-      let k = p + d, n = 0;
-      while (paper[k] && n < 4) { k += d; n++; }
-      if (n && bit[k] === mark) for (let q = p + d; q !== k; q += d) bit[q] = mark;
-    }
-    for (const s of rest) {
-      if (bit[s] !== mark) continue;
-      const q = [s], px = [];
-      bit[s] = 0;
-      for (let h = 0; h < q.length; h++) {
-        const p = q[h];
-        if (!paper[p]) px.push(p);
-        for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) if (bit[p + o] === mark) { bit[p + o] = 0; q.push(p + o); }
-      }
-      if (px.length >= SPECK) this.describe(px, lines, lo, i, j, out);
-    }
-    return out.sort((a, b) => b.px.length - a.px.length).slice(0, 7);
-  }
-
-  // O pată devine o chestie: cu loc (u de-a lungul tijei, 0 = capăt cu cap, 1 = vârf),
-  // parte (v), depărtare de tijă și dacă face punte între două tije. Fără niciun nume.
-  describe(px, lines, lo, i, j, out) {
-    const { W, sp } = this;
-    let x0 = 1e9, x1 = -1, my = 0;
-    for (const p of px) { const x = p % W; if (x < x0) x0 = x; if (x > x1) x1 = x; my += (p - x) / W / px.length; }
-    const gaps = [];
-    for (let g = 0; g + 1 < lines.length; g++) {
-      const a = xOf(lines[g], my), b = xOf(lines[g + 1], my);
-      if ((Math.min(x1, b) - Math.max(x0, a)) / (b - a) > .6) gaps.push([g + lo, a, b]);
-    }
-    for (const [g, a, b] of gaps) {
-      if (g < i || g >= j) { if (gaps.length === 1) return; continue; }      // punte spre un băț străin
-      const part = gaps.length === 1 ? px : px.filter(p => p % W >= a && p % W <= b);
-      out.push(this.place(part, [lines[g - lo], lines[g - lo + 1]], { gap: g - i, at: g - i }));
-    }
-    if (gaps.length) return;
-    let at = -1, best = 1e9;
-    lines.forEach((n, k) => {
-      for (let q = 0; q < px.length; q += 2) {
-        const [u, v] = this.frame(n, px[q]), d = Math.hypot(v, 3 * Math.max(0, u - 1, -u));
-        if (d < best) { best = d; at = k + lo; }
-      }
-    });
-    if (at >= i && at <= j) out.push(this.place(px, [lines[at - lo]], { gap: null, at: at - i }));
-  }
-
-  frame(n, p) {
-    const x = p % this.W, y = (p - x) / this.W, u = (y - n.y) / (n.tipY - n.y);
-    return [u, (x - n.x - u * (n.tipX - n.x)) / this.sp];
-  }
-
-  place(px, lines, thing) {
-    let u = 0, v = 0, touch = 1e9, tu = 0, x0 = 1e9, x1 = -1;
-    const pos = px.map(p => {
-      const f = lines.map(n => this.frame(n, p)).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0], x = p % this.W;
-      u += f[0] / px.length; v += f[1] / px.length;
-      const d = Math.abs(f[1]) + 3 * Math.max(0, f[0] - 1, -f[0]);
-      if (d < touch) { touch = d; tu = f[0]; }
-      if (x < x0) x0 = x; if (x > x1) x1 = x;
-      return f;
-    });
-    // Câte straturi are pata: la tijă (locuri de atingere) sau pe înălțime (punte).
-    let layers = [];
-    if (thing.gap === null) {
-      const us = pos.filter(f => Math.abs(f[1]) < touch + .12).map(f => f[0]).sort((a, b) => a - b);
-      let g = [];
-      for (const q of us) { if (g.length && q - g[g.length - 1] > .1) { layers.push(g); g = []; } g.push(q); }
-      layers.push(g);
-      layers = layers.map(g => g.reduce((a, b) => a + b) / g.length);
-    } else {
-      const cols = new Map();
-      for (const p of px) { const x = p % this.W; if (!cols.has(x)) cols.set(x, []); cols.get(x).push((p - x) / this.W); }
-      const multi = [...cols.values()].filter(c => { c.sort((a, b) => a - b); return c.some((y, k) => k && y - c[k - 1] > 5); }).length;
-      const thick = px.length / (x1 - x0 + 1) / this.sp;
-      layers = multi > .2 * cols.size || thick > .6 ? [u + .11, u - .11] : [u];
-      tu = u;
-    }
-    return { ...thing, px, u, v, tu, touch, layers, x0, x1, size: px.length / this.sp / this.sp };
-  }
-
-  /* ── Compararea listelor ──────────────────────────────────────────── */
-  // Cât de diferite sunt două chestii, 0..1. Contează cam unde e legată de tijă, cam unde
-  // stă și în câte locuri atinge. Forma nu apare nicăieri.
-  apart(a, b) {
-    if (a.gap !== b.gap || a.at !== b.at) return 9;
-    const twice = a.layers.length !== b.layers.length ? LAYER : 0;             // atinge tija în alt număr de locuri
-    if (a.gap !== null) return Math.min(1, twice + .9 * Math.max(0, Math.abs(a.u - b.u) - .15));
-    return Math.min(1, twice + .9 * Math.max(0, Math.abs(a.tu - b.tu) - .15) + .35 * Math.abs(a.u - b.u) + .15 * Math.abs(a.touch - b.touch) + .1 * Math.min(2, Math.abs(a.v - b.v)));
-  }
-
-  // Cea mai ieftină împerechere a chestiilor mele cu ale omului.
-  match(theirs, mine) {
-    const go = (k, used) => {
-      if (k === mine.length) return { cost: 0, pairs: [] };
-      const skip = go(k + 1, used);
-      let best = { cost: skip.cost + MISS, pairs: skip.pairs };
-      theirs.forEach((t, q) => {
-        if (used >> q & 1) return;
-        const d = this.apart(t, mine[k]);
-        if (d > 1) return;
-        const r = go(k + 1, used | 1 << q), cost = r.cost + MISS * d - t.px.length / (t.share || 1);
-        if (cost < best.cost) best = { cost, pairs: [[t, mine[k]], ...r.pairs] };
-      });
-      return best;
-    };
-    return go(0, 0);
-  }
-
-  // Aceeași cerneală, citită altfel: o pată = două chestii lipite, două pete = una ruptă.
-  readings(things, notes) {
-    const out = [{ things, doubt: null }];
-    // Numai când suma întreabă: o pată mult mai groasă decât ce scrie omul ăsta de obicei.
-    things = things.map(t => t.gap === null && t.layers.length === 1 && t.tu > .5 && t.size > this.big ? { ...t, layers: [t.tu, t.tu - .25] } : t);
-    things.forEach((t, k) => {
-      const mean = t.layers.reduce((a, b) => a + b, 0) / t.layers.length;
-      // Cu trei atingeri încerc și trei chestii, și două (unesc atingerile cele mai apropiate).
-      for (let at = t.layers; at.length > 1;) {
-        const share = at.length, parts = at.map(u => ({ ...t, tu: u, u: t.gap === null ? t.u + u - mean : u, share, layers: [u] }));
-        out.push({ things: [...things.filter((_, q) => q !== k), ...parts], doubt: { kind: 'lipite', count: share, thing: t, price: DOUBT } });
-        let m = 1;
-        for (let q = 2; q < at.length; q++) if (Math.abs(at[q] - at[q - 1]) < Math.abs(at[m] - at[m - 1])) m = q;
-        at = [...at.slice(0, m - 1), (at[m] + at[m - 1]) / 2, ...at.slice(m + 1)];
-      }
-      things.slice(k + 1).forEach(z => {
-        if (t.gap !== null || z.gap !== null || Math.abs(t.u - z.u) > .2) return;
-        const g = Math.min(t.at, z.at), A = notes[g], B = notes[g + 1];
-        if (!B || Math.abs(t.at - z.at) > 1) return;
-        const y = A.tipY, w = xOf(B, y) - xOf(A, y), len = t.x1 - t.x0 + z.x1 - z.x0;
-        if (len < .75 * w || len > 1.15 * w || Math.min(t.x1, z.x1) - Math.max(t.x0, z.x0) > .1 * w) return;
-        const one = this.place([...t.px, ...z.px], [A, B], { gap: g, at: g });
-        out.push({ things: [...things.filter(q => q !== t && q !== z), one], doubt: { kind: 'rupte', count: 1, thing: one, price: 3 * DOUBT } });
-      });
-    });
-    return out;
-  }
-
-  /* ── Pasul 1: doar bețele ─────────────────────────────────────────── */
-  stepStems() {
-    const { W, H, sp } = this, minLen = MINLEN * sp;
-    const wide = new Uint8Array(W * H);              // cerneală ±2 px, pentru tije curbate
-    let left = W, right = 0;
-    for (const i of this.ink) {
-      for (let o = -2; o <= 2; o++) wide[i + o] = 1;
-      left = Math.min(left, i % W); right = Math.max(right, i % W);
-    }
-    const runs = [];
-    for (let deg = -30; deg <= 30; deg += 2) {
-      const t = Math.tan(deg * Math.PI / 180), lean = Math.ceil(Math.abs(t) * H / 2) + 2;
-      for (let c = left - lean; c <= right + lean; c++) {
-        let y0 = -1, y1 = -1, ink = 0, core = 0;
-        for (let y = 0; y <= H; y++) {
-          const x = Math.round(c + t * (y - H / 2)), i = y * W + x, inside = y < H && x >= 0 && x < W;
-          if (inside && wide[i] && !this.paper[i]) { if (y0 < 0) y0 = y; y1 = y; ink++; core += this.target[i]; continue; }
-          if (inside && this.paper[i] && y0 >= 0) continue;
-          if (y0 >= 0 && (y - y1 > 4 || y === H)) {
-            if (y1 - y0 >= minLen && ink >= .75 * (y1 - y0)) runs.push({ c, t, y0, y1, score: ink + .5 * core - .3 * Math.abs(deg) });
-            y0 = -1; ink = core = 0;
-          }
-        }
-      }
-    }
-    runs.sort((a, b) => b.score - a.score);
-    const at = (r, y) => r.c + r.t * (y - H / 2), mid = r => at(r, (r.y0 + r.y1) / 2), kept = [];
-    for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > 1.8 * sp)) kept.push(r);
-    kept.sort((a, b) => mid(a) - mid(b));
-    this.stems = kept.map(r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } }));
-    this.share();
-    for (const s of this.stems) {
-      const before = this.renders;
-      s.ways = [true, false].flatMap(up => this.locate(s, up));
-      s.tried = this.renders - before;
-      s.note = s.ways.slice().sort((a, b) => a.fit - b.fit)[0];
-    }
-    this.phase = 'quarters';
-    return { type: 'stems', stems: this.stems };
-  }
-
-  // Fiecare pixel din țintă ține de un băț: pe coloane, dar o pată întreagă care ține de
-  // un singur băț nu se taie la mijlocul distanței.
-  share() {
-    const { stems, W } = this, n = stems.length;
-    for (const s of stems) s.ink = [];
-    if (!n) return;
-    const mid = s => (s.line.x + s.line.tipX) / 2, cuts = stems.slice(1).map((s, k) => (mid(s) + mid(stems[k])) / 2);
-    const owner = new Int16Array(this.target.length).fill(-1);
-    for (const i of this.ink) { let k = 0; while (k < n - 1 && i % W > cuts[k]) k++; owner[i] = k; }
-    for (let k = 0; k < n; k++) {
-      const bare = { ...stems[k].line, head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 };
-      stems[k].blobs = this.extract(this.ink, [bare], k, k).filter(t => t.gap === null);
-      for (const t of stems[k].blobs) if (t.px.some(p => owner[p] !== k) && t.touch < 1) for (const p of t.px) owner[p] = k;
-    }
-    for (const i of this.ink) stems[owner[i]].ink.push(i);
-  }
-
-  // Pătrimea de sub notă: tija stă fix pe linia găsită, se mișcă doar capul.
-  // Cu roșu scump, capul nu are voie să se întindă după restul cernelii.
-  locate(stem, up) {
-    const { line, ink } = stem, { sp } = this, s = up ? 1 : -1, out = [];
-    const base = up ? { ...line } : { x: line.tipX, y: line.tipY, tipX: line.x, tipY: line.y };
-    for (const red of [1, 3]) {
-      const val = n => { const m = this.measure(n, ink); return red * m.red + m.blue + GRAY * m.gray + BALD * m.bald; };
-      const seeds = [], free = [];
-      for (const off of [-1, -.5, 0, .5]) for (const head of [.9, 1.5]) for (const round of [.6, .95]) {
-        const n = { ...base, up, side: up ? -1 : 1, hx: 0, hy: s * off, head, round, rot: -.35 };
-        seeds.push({ n, v: val(n) });
-      }
-      // Și câte o elipsă peste fiecare pată liberă: doar locul de unde începe căutarea.
-      const end = stem.blobs.filter(t => up === t.u < .5);
-      for (const { px } of end.length > 1 ? [...stem.blobs, { px: end.flatMap(t => t.px) }] : stem.blobs) {
-        let mx = 0, my = 0, a = 0, b = 0, c = 0;
-        for (const p of px) { const x = p % this.W; mx += x / px.length; my += (p - x) / this.W / px.length; }
-        for (const p of px) { const x = p % this.W, dx = x - mx, dy = (p - x) / this.W - my; a += dx * dx / px.length; b += dx * dy / px.length; c += dy * dy / px.length; }
-        const d = Math.hypot((a - c) / 2, b), big = 1.7 * Math.sqrt((a + c) / 2 + d) / sp, small = 1.7 * Math.sqrt(Math.max(0, (a + c) / 2 - d)) / sp;
-        let rot = Math.atan2(2 * b, a - c) / 2, rx = big, ry = small;
-        if (Math.abs(rot) > Math.PI / 4) { rot -= Math.sign(rot) * Math.PI / 2; [rx, ry] = [ry, rx]; }
-        const head = Math.min(2.6, Math.max(.6, rx / .55)), side = up ? -1 : 1, hx = (mx - base.x) / sp - side * .48 * head, hy = (my - base.y) / sp;
-        if (Math.abs(hy) > 2 || Math.abs(hx) > 1.4) continue;
-        const n = { ...base, up, side, hx, hy, head, round: Math.min(1.6, Math.max(.12, ry / .55 / head)), rot };
-        free.push({ n, v: val(n) });
-      }
-      const first = l => l.sort((a, b) => a.v - b.v).slice(0, 1), found = [];
-      for (const { n, v: v0 } of [...first(seeds), ...first(free)]) {
-        let v = v0;
-        for (const scale of [1, .5])
-          for (const [k, lo, hi, step] of [['hy', -2, 2, .25], ['hx', -1.4, 1.4, .2], ['head', .6, 2.6, .2], ['round', .1, 1.6, .12], ['rot', -1.2, .8, .25]])
-            for (const dir of [1, -1]) {
-              let moved = false;
-              for (;;) {
-                const old = n[k], next = Math.max(lo, Math.min(hi, old + dir * step * scale));
-                if (next === old) break;
-                n[k] = next;
-                const w = .55 * n.head * n.round < .1 ? Infinity : val(n);
-                if (w >= v) { n[k] = old; break; }
-                v = w; moved = true;
-              }
-              if (moved) break;
-            }
-        if (!found.some(f => Math.hypot(f.hx - n.hx, f.hy - n.hy) + Math.abs(f.head - n.head) < .25)) found.push(n);
-      }
-      for (const n of found) {
-        const m = this.measure(n, ink);
-        out.push(Object.assign(n, { strict: red, fit: 3 * m.red + .3 * m.blue + GRAY * m.gray + BALD * m.bald }));
-      }
-    }
-    return out;
-  }
-
-  /* ── Pasul 2: scad pătrimea de peste tot ──────────────────────────── */
-  stepQuarters() {
-    const before = this.ink.length, cmd = this.symbols[0];
-    this.base = this.stems.map((s, i) => {
-      const things = this.extract(this.ink, [s.note], i, i);
-      return this.priced(cmd, i, [s.note], { things, doubt: null }, { cost: 0, pairs: [] }, 0);
-    });
-    this.bridges = [];
-    for (let k = 0; k + 1 < this.stems.length; k++)
-      for (const t of this.extract(this.ink, [this.stems[k].note, this.stems[k + 1].note], k, k + 1)) if (t.gap !== null) this.bridges.push({ ...t, k });
-    this.program = this.base;
-    this.phase = 'resolve';
-    return { type: 'quarters', before, total: this.totals(), zones: this.base, bridges: this.bridges };
-  }
-
-  // Costul unei citiri: chestiile împerecheate dispar, restul cernelii trebuie explicat de pătrime.
-  priced(cmd, i, notes, reading, m, mineCount) {
-    const at = notes.map((_, k) => i + k), gone = new Set();
-    for (const [t] of m.pairs) for (const p of t.px) gone.add(p);
-    const d = { red: 0, blue: 0, gray: 0, bald: 0, hole: 0 };
-    notes.forEach((n, k) => {
-      const ink = this.stems[i + k].ink, m = this.measure(n, gone.size ? ink.filter(p => !gone.has(p)) : ink);
-      for (const q in d) if (q !== 'hole') d[q] += m[q];
-      const mine = this.myHole(n, cmd.head.prim.ring), full = this.myHole(n, .15);
-      d.hole += Math.min(1, Math.abs(this.theirHole(n) - mine) / full);
-    });
-    const off = m.pairs.reduce((s, [t, b]) => s + MISS * this.apart(t, b), 0), missing = mineCount - m.pairs.length;
-    // O jumătate de pată explicată nu o plătește și pe cealaltă.
-    const half = reading.things.reduce((s, t) => s + (t.share && gone.has(t.px[0]) && !m.pairs.some(q => q[0] === t) ? t.px.length / t.share : 0), 0);
-    const hollow = notes.filter(n => this.theirHole(n) > .5 * this.myHole(n, .15)).length;      // capete goale la om
-    const loose = reading.things.filter(t => !m.pairs.some(q => q[0] === t)).length;
-    return { cmd, at, notes, half, loose, hollow, ...d, err: d.red + d.blue, gone, pairs: m.pairs, missing, off, things: reading.things, doubt: reading.doubt,
-      cost: d.red + d.blue + GRAY * d.gray + BALD * d.bald + HOLE * d.hole + off + MISS * missing + COST * mineCount + half };
-  }
-
-  /* ── Pasul 3: ce să desenez ca să-mi apară și mie? ────────────────── */
-  stepResolve() {
-    const clean = [], checked = [];
-    while (this.cursor < this.stems.length) {
-      const i = this.cursor++, here = this.base[i], old = this.program;
-      const spans = this.bridges.filter(b => b.k === i || b.k === i - 1);
-      if (!here.err && !here.things.length && !spans.length && here.hole < .2) {
-        this.cands[i] = [here]; this.extend(i, here); clean.push(i); this.settle(); continue;
-      }
-      const inside = old.some(p => p.at.includes(i) && p.at[0] < i), before = this.totals().err;
-      const candidates = this.symbols.map(cmd => this.candidate(cmd, i));
-      const tested = this.cands[i] = candidates.filter(c => !c.skip);
-      for (const c of tested) {
-        c.whole = [...this.paths[i].items, c, ...this.base.slice(i + c.at.length)].reduce((s, p) => s + p.cost, 0);
-        this.extend(i, c);
-      }
-      this.settle();
-      if (inside && old.map(p => p.at).join('|') === this.program.map(p => p.at).join('|')) { checked.push(i); continue; }
-      const ranked = tested.slice().sort((a, b) => a.whole - b.whole);
-      return { type: 'resolve', stem: i, clean, checked, here, spans, candidates, best: ranked[0], before, after: this.totals().err,
-        lead: ranked.length > 1 ? ranked[1].whole - ranked[0].whole : null };
-    }
-    const asked = this.recheck();
-    if (!asked) return this.validate(clean, checked);
-    this.phase = 'validate';
-    return { ...asked, clean, checked };
-  }
-
-  // Desenez simbolul rigid peste fiecare poziție posibilă a pătrimii, scad pătrimea mea
-  // și compar ce îmi rămâne mie cu ce i-a rămas omului.
-  candidate(cmd, i) {
-    const n = cmd.durations.length, j = i + n - 1, ring = cmd.head.prim.ring;
-    const at = cmd.durations.map((_, k) => i + k);
-    if (j >= this.stems.length) return { cmd, at, skip: 'nu mai sunt destule bețe în dreapta' };
-    const sets = n === 1 ? this.stems[i].ways.map(w => [w])
-      : [true, false].flatMap(up => [1, 3].map(strict => at.map(k => this.stems[k].ways.filter(w => w.up === up && w.strict === strict).sort((a, b) => a.fit - b.fit)[0])));
-    let best = null, doubted = null;
-    for (const notes of sets) {
-      const mine = cmd.extras.length ? this.extract(this.render(notes, ring, cmd.extras), notes, i, j) : [];
-      const theirs = this.thingsAt(notes, i, j);
-      for (const r of cmd.extras.length ? this.readings(theirs, notes) : [{ things: theirs, doubt: null }]) {
-        const c = this.priced(cmd, i, notes, r, this.match(r.things, mine), mine.length);
-        c.mine = mine;
-        if (r.doubt) c.cost += r.doubt.price;
-        if (r.doubt && (!doubted || c.cost < doubted.cost)) doubted = c;
-        if (!best || c.cost < best.cost) best = c;
-      }
-    }
-    return { ...best, doubted };
-  }
-
-  thingsAt(notes, i, j) {
-    const key = notes.map(n => n.id ??= ++this.tick).join();
-    return (this.cache ??= new Map()).get(key) ?? (this.cache.set(key, this.extract(this.ink, notes, i, j)), this.cache.get(key));
-  }
-
-  // Drum minim: încearcă să ajungă mai ieftin la nodul de după simbolul c.
-  extend(i, c) {
-    const from = this.paths[i], to = i + c.at.length, cost = from.cost + c.cost;
-    if (!this.paths[to] || cost < this.paths[to].cost) this.paths[to] = { cost, items: [...from.items, c] };
-  }
-
-  // Programul curent = cel mai ieftin drum, completat cu ipoteza banală.
-  settle() {
-    let best = null;
-    this.paths.forEach((p, k) => {
-      const rest = this.base.slice(k), cost = p.cost + rest.reduce((s, b) => s + b.cost, 0);
-      if (!best || cost < best.cost || (cost === best.cost && k > best.k)) best = { cost, k, items: [...p.items, ...rest] };
-    });
-    this.use(best.items);
-  }
-
-  use(items) {
-    this.program = items;
-    for (const p of items) p.at.forEach((k, j) => { this.stems[k].note = p.notes[j]; });
-  }
-
-  /* ── Pasul 4: suma întreabă, desenul confirmă ─────────────────────── */
-  static sum(program) { return Math.round(program.flatMap(p => p.cmd.durations).reduce((a, b) => a + b, 0) * 1e6) / 1e6; }
-
-  // Cea mai ieftină citire cu suma exact 4. O accept doar dacă explică desenul aproape la
-  // fel de bine ca prima (cel mult TRUST în plus; o chestie lăsată neexplicată costă și ea
-  // TRUST). Altfel rămâne prima, cu suma greșită la vedere.
-  recheck() {
-    const sum = Simulator.sum(this.program), old = this.program, n = this.stems.length;
-    if (sum === 4 || !n) return null;
-    const single = old.flatMap(p => p.pairs.filter(([t]) => t.gap === null && t.layers.length === 1 && t.tu > .5).map(([t]) => t.size / (t.share || 1))).sort((a, b) => a - b);
-    if (single.length) this.big = 1.5 * single[single.length - 1 >> 1];
-    const suspects = [], seen = new Set(), price = c => c.cost + TRUST * c.loose, cost = old.reduce((s, p) => s + price(p), 0), key = x => x.toFixed(4);
-    const nodes = Array.from({ length: n + 1 }, () => new Map());
-    nodes[0].set(key(0), { cost: 0, sum: 0, items: [] });
-    for (let i = 0; i < n; i++) {
-      const again = this.symbols.map(cmd => this.candidate(cmd, i)).filter(c => !c.skip);
-      const options = [...old.filter(p => p.at[0] === i), ...again, ...again.map(c => c.doubted).filter(Boolean)];
-      for (const { doubt } of options) if (doubt && !seen.has(doubt.thing.px[0])) { seen.add(doubt.thing.px[0]); suspects.push({ ...doubt, at: i + doubt.thing.at }); }
-      for (const s of nodes[i].values()) for (const c of options) {
-        const to = nodes[i + c.at.length], t = { cost: s.cost + price(c), sum: s.sum + c.cmd.total, items: [...s.items, c] };
-        if (t.sum < 4.001 && !(to.get(key(t.sum))?.cost <= t.cost)) to.set(key(t.sum), t);
-      }
-    }
-    const hit = nodes[n].get(key(4)), ok = hit && hit.cost - cost < TRUST;
-    const same = c => old.some(p => p.cmd === c.cmd && p.at[0] === c.at[0]);
-    const changed = ok ? hit.items.filter(c => !same(c)).map(c => ({ ...c, was: old.filter(p => p.at.some(k => c.at.includes(k))) })) : [];
-    if (ok) this.use(hit.items);
-    const more = hit ? hit.items.reduce((s, c) => s + c.cost, 0) - old.reduce((s, c) => s + c.cost, 0) : 0;
-    return { type: 'recheck', sum, suspects, changed, more, extra: hit ? hit.cost - cost : null };
-  }
-
-  /* ── Pasul 5: validare, fără nicio decizie ────────────────────────── */
-  validate(clean = [], checked = []) {
-    this.phase = 'done';
-    return { type: 'validate', clean, checked, durations: this.program.flatMap(p => p.cmd.durations), sum: Simulator.sum(this.program),
-      total: this.totals(), missing: this.program.reduce((s, p) => s + p.missing, 0), leftovers: this.leftovers() };
-  }
-
-  step() {
-    switch (this.phase) {
-      case 'stems':    return this.stepStems();
-      case 'quarters': return this.stepQuarters();
-      case 'resolve':  return this.stepResolve();
-      case 'validate': return this.validate();
-      default:         return null;
-    }
-  }
-
-  /* ── Ce se vede ───────────────────────────────────────────────────── */
-  map(program = this.program) {
-    const { target, paper, near } = this, out = new Uint8Array(this.W * this.H);
-    for (let i = 0; i < out.length; i++) out[i] = paper[i] ? PX.PAPER : target[i] ? PX.BLUE : PX.EMPTY;
-    for (const p of program) {
-      const ink = this.render(p.notes, p.cmd.head.prim.ring);
-      for (const i of ink) for (const o of this.disc) if (out[i + o] === PX.BLUE) out[i + o] = PX.NEAR;
-      for (const i of ink) out[i] = target[i] ? PX.MATCH : near[i] ? PX.NEAR : PX.RED;
-      for (const i of p.gone) out[i] = PX.THING;
-    }
-    return out;
-  }
-
-  // Harta propriului desen: pătrimea mea și chestiile care mi-au apărut mie.
-  ownMap(c) {
-    const out = new Uint8Array(this.W * this.H);
-    for (let i = 0; i < out.length; i++) if (this.paper[i]) out[i] = PX.PAPER;
-    for (const i of this.render(c.notes, c.cmd.head.prim.ring, c.cmd.extras)) out[i] = PX.NEAR;
-    for (const t of c.mine || []) for (const i of t.px) out[i] = PX.THING;
-    return out;
-  }
-
-  reading() { return this.program.map(p => ({ name: p.cmd.name, steps: p.notes.map(n => this.stepOf(n)) })); }
-
-  totals() {
-    if (!this.program.length) return { red: 0, blue: this.ink.length, err: this.ink.length };
-    const red = this.program.reduce((s, p) => s + p.red, 0), blue = this.program.reduce((s, p) => s + p.blue, 0);
-    return { red, blue, err: red + blue };
-  }
-
-  // Pete compacte rămase roșii sau albastre, prea mari ca să fie tremur de contur.
-  leftovers() {
-    const { W } = this, m = this.map(), seen = new Uint8Array(m.length), out = [];
-    for (let s = 0; s < m.length; s++) {
-      if (seen[s] || (m[s] !== PX.RED && m[s] !== PX.BLUE)) continue;
-      const color = m[s], q = [s];
-      let x0 = W, x1 = 0, y0 = this.H, y1 = 0;
-      seen[s] = 1;
-      for (let h = 0; h < q.length; h++) {
-        const x = q[h] % W, y = (q[h] - x) / W;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
-          const n = q[h] + o;
-          if (m[n] === color && !seen[n]) { seen[n] = 1; q.push(n); }
-        }
-      }
-      if (q.length > this.sp * this.sp / 14) out.push({ color, area: q.length, x0, x1, y0, y1 });
-    }
-    return out;
-  }
-
-  // Treapta pe portativ a unei note (0 = linia de jos).
-  stepOf(n) { return Math.round((this.ys[4] - n.y - n.hy * this.sp) / (this.sp / 2)); }
-}
-
-// x-ul unei tije la înălțimea y.
-function xOf(n, y) { return n.x + (n.tipX - n.x) * (y - n.y) / (n.tipY - n.y); }
-
-/* ════════════════════════════════════════════════════════════════════
-   E. EXAMINATORUL: singurul loc unde răspunsurile copistului există lângă
-      răspunsurile simulatorului, și abia după ce simulatorul a terminat.
-   ════════════════════════════════════════════════════════════════════ */
-function examine(style, tolerance, symbols) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 960; canvas.height = 320;
-  let answers;
-  const ys = Copyist.draw(canvas, style, symbols, a => { answers = a; });
-  const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-  const sim = new Simulator(pixels, ys, tolerance, symbols);
-  let last;
-  for (let r; (r = sim.step());) last = r;
-  const got = sim.reading();
-  const names = l => l.map(a => a.name).join(' '), full = l => l.map(a => a.name + a.steps).join(' ');
-  return {
-    style, pixels, ys, answers, got,
-    symbolsOk: names(got) === names(answers),
-    allOk: full(got) === full(answers),
-    accepted: last.sum === 4 && !last.leftovers.length && !last.missing,
-  };
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   F. INTERFAȚA: afișează ce raportează simulatorul, nu decide nimic.
-   ════════════════════════════════════════════════════════════════════ */
 (() => {
-  const $ = id => document.getElementById(id);
-  const targetCanvas = $('target'), simCtx = $('sim').getContext('2d'), log = $('log');
-  const COLORS = [[255, 255, 255], [20, 24, 29], [139, 151, 159], [216, 30, 44], [23, 99, 224], [205, 211, 217], [24, 150, 84]];
-  const STYLE_NAME = { print: 'Tipar curat', hand: 'Scris de mână', messy: 'Scris grăbit' };
-  let symbols = parseGrammar(GRAMMARS.basic), sim, source, timer = null, examRun = 0;
+  const $ = s => document.querySelector(s), W = 960, H = 320, YS = [108, 134, 160, 186, 212];
+  const LABEL = { patrime: 'pătrime', doime: 'doime', optime_cu_steag: 'optime cu steag', optimi_legate_cu_bara: 'optimi legate' };
+  const BEATS = { patrime: [1], doime: [2], optime_cu_steag: [.5], optimi_legate_cu_bara: [.5, .5] };
+  const num = x => (Math.round(x * 100) / 100).toLocaleString('ro-RO'), int = x => Math.round(x).toLocaleString('ro-RO');
+  const plural = (n, one, many) => n === 1 ? `1 ${one}` : `${n}${n % 100 > 19 || (n && n % 100 === 0) ? ' de' : ''} ${many}`;
+  const newCanvas = (w = W, h = H) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const pen2d = c => c.getContext('2d', { willReadFrequently: true });
 
-  const px = n => `${n} px`, num = x => String(x).replace('.', ',');
-  const rb = d => `<span class="r">${px(d.red)} roșii</span> + <span class="b">${px(d.blue)} albaștri</span>`;
-  const names = list => list.map(i => i + 1).join(', ');
-  const pitch = n => {
-    const k = sim.stepOf(n) + 30;                   // 0 = Mi4 în cheia sol
-    return ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'][k % 7] + Math.floor(k / 7);
+  /* Cele două programe rulează neschimbate, fiecare în cadrul lui ascuns. La finalul
+     paginii adaug doar o linie care îmi dă acces la clasele lor. */
+  const SIDES = {
+    g: { name: 'ChatGPT', file: 'chatgpt.html', open: 'window.api={Simulator:InverseSimulator,generate:HandwrittenTarget.generate,paper:drawStaffBackground}',
+      // Generatorul lui nu spune ce a desenat; notez lista doar pentru arbitru.
+      patch: t => t.replace('const startX = 165;', 'window.lastAnswer=cmds.slice();const startX = 165;') },
+    c: { name: 'Claude', file: 'claude.html', open: 'window.api={Simulator,generate:Copyist.draw,paper:drawPaper,symbols:parseGrammar(GRAMMARS.basic),PX}', patch: t => t },
   };
-
-  function paintMap(ctx, map, [x0, x1] = [0, sim.W], [y0, y1] = [0, sim.H]) {
-    const img = ctx.createImageData(x1 - x0, y1 - y0);
-    for (let y = y0, o = 0; y < y1; y++)
-      for (let x = x0; x < x1; x++, o += 4) {
-        const c = COLORS[map[y * sim.W + x]];
-        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
-      }
-    ctx.putImageData(img, 0, 0);
+  async function load(side) {
+    const r = await fetch(side.file);
+    if (!r.ok) throw Error(`${side.file}: ${r.status}`);
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.srcdoc = side.patch(await r.text()) + `<script>${side.open}<\/script>`;
+    await new Promise(ok => { frame.onload = ok; document.body.append(frame); });
+    side.win = frame.contentWindow;
+    side.api = side.win.api;
+    if (!side.api) throw Error(`${side.file}: motorul nu a pornit`);
+    const p = pen2d(newCanvas());
+    side.api.paper(p, YS);
+    side.sheet = p.getImageData(0, 0, W, H);
   }
 
-  function paintSim({ win, leftovers = [] } = {}) {
-    const ctx = simCtx, d = sim.totals();
-    paintMap(ctx, sim.map());
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.font = '600 24px system-ui, sans-serif';
-    sim.stems.forEach(({ note: s }, i) => {
-      if (!sim.program.length) {                      // după pasul 1: tijele găsite
-        ctx.strokeStyle = '#0b7a43'; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.tipX, s.tipY); ctx.stroke();
-        const u = sim.sp;
-        ctx.beginPath(); ctx.arc(s.x + ((s.up ? -.48 : .48) * s.head + s.hx) * u, s.y + s.hy * u, 7, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.stroke();
-      }
-      ctx.fillStyle = '#59636e';
-      ctx.fillText(i + 1, (s.x + s.tipX) / 2, sim.H - 8);
-    });
-    ctx.lineWidth = 2;
-    if (win) {
-      ctx.strokeStyle = '#0b7a43'; ctx.setLineDash([8, 6]);
-      ctx.strokeRect(win.x0 + 2, 3, win.x1 - win.x0 - 4, sim.H - 6);
-    }
-    for (const l of leftovers) {
-      ctx.strokeStyle = l.color === PX.RED ? '#d81e2c' : '#1763e0'; ctx.setLineDash([5, 4]);
-      ctx.strokeRect(l.x0 - 5, l.y0 - 5, l.x1 - l.x0 + 10, l.y1 - l.y0 + 10);
-    }
-    ctx.restore();
-    $('score').innerHTML = `${rb(d)} = <b>${px(d.err)}</b>`;
-    $('program').textContent = sim.program.length
-      ? sim.program.map(p => `${p.cmd.name}(${p.notes.map(pitch).join(', ')})`).join('  ')
-      : 'Nicio comandă desenată încă.';
+  // Aceeași cerneală, mutată pe portativul pe care îl cunoaște fiecare program.
+  function onSheet(pixels, from, to) {
+    const out = new ImageData(new Uint8ClampedArray(to.data), W, H), a = from.data, b = pixels.data, o = out.data;
+    for (let i = 0; i < a.length; i += 4) if (a[i] > 200 && b[i] < a[i]) for (let k = 0; k < 3; k++) o[i + k] = Math.min(o[i + k], b[i + k]);
+    return out;
   }
 
-  function addEntry(title, html) {
-    const el = document.createElement('div');
-    el.className = 'entry';
-    el.innerHTML = `<h3>${title}</h3>${html}`;
-    log.append(el);
-    return el;
-  }
-
-  const cleanNote = ({ clean, checked }) => (!clean.length ? '' :
-    `<p>${clean.length === 1 ? 'Bățul' : 'Bețele'} ${names(clean)}: nu a rămas nimic după scădere, <code>${symbols[0].name}</code> rămâne.</p>`)
-    + (!checked.length ? '' : `<p>${checked.length === 1 ? 'Bățul' : 'Bețele'} ${names(checked)}: deja într-un grup.
-      Am încercat și alte împărțiri care încep aici. Niciuna nu e mai bună.</p>`);
-
-  // Cuvintele de aici sunt doar pentru cititor. Simulatorul compară numerele din spate.
-  const decimal = x => x.toFixed(1).replace('.', ',');
-  function tell(t, first) {
-    if (t.gap !== null) {
-      const off = (t.u - 1) * 3.5;
-      return `una lungă, între bețele ${first + t.gap + 1} și ${first + t.gap + 2}${off > .15 ? `, nelipită (la ${decimal(off)} spații peste vârfuri)` : ''}`;
-    }
-    const where = t.tu > .8 ? 'la vârful tijei' : t.tu > .3 ? 'pe tijă, mai jos de vârf' : 'lângă cap';
-    return `una ${where}, în ${t.v < 0 ? 'stânga' : 'dreapta'} bățului ${first + t.at + 1}${t.touch > .55 ? ', nelipită' : ''}`;
-  }
-  const list = (things, first) => things.length ? `${things.length === 1 ? 'o chestie' : `${things.length} chestii`}: ${things.map(t => tell(t, first)).join('; ')}` : 'nimic';
-
-  const rest = c => [c.things.length || !c.hollow ? list(c.things, c.at[0]) : '', c.hollow ? 'un gol în cap' : ''].filter(Boolean).join(' și ');
-
-  function verdict(c, spans) {
-    const first = c.at[0], out = [];
-    for (const [t, b] of c.pairs) {
-      const d = sim.apart(t, b);
-      out.push(d < .35 ? `✓ ${tell(b, first)}` : `✗ îmi apare ${tell(b, first)}, la om e ${tell(t, first)}`);
-    }
-    const unused = (c.mine || []).filter(b => !c.pairs.some(p => p[1] === b));
-    for (const b of unused) out.push(`✗ mie îmi apare în plus ${tell(b, first)}`);
-    for (const t of c.things.filter(t => !c.pairs.some(p => p[0] === t))) out.push(`✗ rămâne neexplicată ${tell(t, first)}`);
-    for (const t of spans) if (!(c.at.includes(t.k) && c.at.includes(t.k + 1))) out.push(`✗ rămâne neexplicată ${tell(t, t.k)}`);
-    const ring = c.cmd.head.prim.ring > 0;
-    if (ring ? c.hollow < c.at.length : c.hollow) out.push(ring ? '✗ capul meu e gol, la om e plin' : '✗ capul meu e plin, la om e gol');
-    else if (ring) out.push('✓ cap gol');
-    if (!out.length) out.push('✓ nimic în plus, la niciunul');
-    if (c.doubt) out.push(c.doubt.kind === 'lipite' ? `am citit o pată ca ${c.doubt.count} chestii lipite` : 'am citit două pete ca una ruptă');
-    return out.join('<br>');
-  }
-
-  function picture(map, notes) {
-    const xs = notes.flatMap(m => [m.x, m.tipX]), cv = document.createElement('canvas');
-    const cols = [Math.max(0, Math.round(Math.min(...xs)) - 64), Math.min(sim.W, Math.round(Math.max(...xs)) + 64)];
-    const rows = [Math.max(0, sim.ys[0] - 80), Math.min(sim.H, sim.ys[4] + 80)];
-    cv.width = cols[1] - cols[0]; cv.height = rows[1] - rows[0];
-    paintMap(cv.getContext('2d'), map, cols, rows);
-    return cv;
-  }
-
-  const report = {
-    stems(r) {
-      addEntry('Pasul 1: doar bețele', r.stems.length ? `
-        <p>Am ignorat portativul și am căutat segmente lungi, înclinate cu cel mult 30°. Am găsit <b>${r.stems.length}</b>.
-        Poziția capului vine din redesenarea bazei (tijă + cap) la ambele capete ale tijei. Tija rămâne fixă.
-        Tipul notei nu e decis aici.</p>
-        <ul>${r.stems.map(({ note: s, len, tried }, i) => `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(len)},
-          cap la y = ${Math.round(s.y + s.hy * sim.sp)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${tried} desene de probă</li>`).join('')}</ul>`
-        : '<p>Nu am găsit niciun băț. Tijele trebuie să fie înclinate cu cel mult 30° și mai lungi de două spații de portativ.</p>');
-      paintSim();
-    },
-
-    quarters(r) {
-      const left = r.zones.flatMap((z, i) => z.things.length || z.hollow ? [`<li>Bățul ${i + 1}: ${rest(z)}</li>`] : []);
-      addEntry('Pasul 2: scad o pătrime de peste tot', `
-        <p>Pun <code>${symbols[0].name}</code> pe toate cele ${r.zones.length} bețe și o scad din desenul omului. Ce rămâne:</p>
-        <ul>${left.join('')}${r.bridges.map(t => `<li>${tell(t, t.k).replace(/^una/, 'O chestie')}</li>`).join('')}
-        ${left.length || r.bridges.length ? '' : '<li>nimic</li>'}</ul>`);
-      paintSim();
-    },
-
-    resolve(r) {
-      const n = r.stem + 1, picked = sim.program.includes(r.best), c0 = r.best;
-      const el = addEntry(`Pasul 3: bățul ${n}, de unde vin chestiile?`, `
-        ${cleanNote(r)}
-        <p>După ce scad pătrimea, omului îi rămâne <b>${[...(r.here.things.length || r.here.hollow || !r.spans.length ? [rest(r.here)] : []), ...r.spans.map(t => tell(t, t.k))].join('; ')}</b>. Ce să desenez eu ca să-mi rămână și mie la fel?</p>
-        <div class="cands"></div>
-        <p>→ ${picked ? 'Aleg' : 'Cea mai bună care începe aici este'} <b><code>${c0.cmd.name}</code></b>${picked ? '' : ', dar citirea găsită mai devreme rămâne mai bună'}.
-        ${r.lead === null ? '' : `A doua variantă costă cu ${Math.round(r.lead)} mai mult.`}</p>
-        <p class="dim">Cost = cerneală neexplicată + cerneală desenată degeaba + ${MISS} pentru o chestie care îmi apare doar mie (mai puțin dacă doar locul diferă) + ${COST} pentru fiecare chestie + ${HOLE} dacă doar unul dintre noi are capul gol. Forma chestiei nu contează.</p>`);
-      const box = el.querySelector('.cands');
-      for (const c of r.candidates) {
-        const card = document.createElement('div');
-        card.className = 'cand' + (c === r.best ? ' win' : c.skip ? ' na' : '');
-        if (c.skip) card.innerHTML = `<b>${c.cmd.name}</b><br>Nu se poate desena: ${c.skip}.`;
-        else {
-          card.innerHTML = `<b>${c.cmd.name}</b>${c === r.best ? ' <span class="pick">✓ ales</span>' : ''}<br>
-            dacă o desenez eu, îmi rămâne ${c.mine.length ? (c.mine.length === 1 ? 'o chestie' : `${c.mine.length} chestii`) : 'nimic'}<br>${verdict(c, r.spans)}<br>
-            ${rb(c)}<br>cost: ${c.red + c.blue} cerneală + ${Math.round(c.cost) - c.red - c.blue} chestii, loc și cap = <b>${Math.round(c.cost)}</b>`;
-          card.prepend(picture(sim.ownMap(c), c.notes));
-        }
-        box.append(card);
-      }
-      const xs = c0.at.map(k => sim.stems[k].line.x);
-      paintSim({ win: { x0: Math.max(0, Math.min(...xs) - 50), x1: Math.min(sim.W, Math.max(...xs) + 50) } });
-    },
-
-    recheck(r) {
-      addEntry(`Pasul 4: suma dă ${r.sum}, nu 4. Mă mai uit o dată`, `
-        ${cleanNote(r)}
-        <p>${r.suspects.length ? `Pete care pot fi citite și altfel: ${[...new Set(r.suspects.map(d => `${d.kind === 'lipite' ? 'două chestii lipite' : 'o chestie ruptă'} la bățul ${d.at + 1}`))].join(', ')}.`
-          : 'Nicio pată nu arată ca două chestii lipite sau ca una ruptă.'}</p>
-        <p>${r.changed.length ? `${r.changed.map(c => `La bățul ${c.at[0] + 1} citesc <code>${c.cmd.name}</code> în loc de <code>${c.was.map(p => p.cmd.name).join(' + ')}</code>`).join('. ')}.
-          Desenul confirmă: explicația ${r.more < 1 ? 'nu e mai scumpă' : `e cu doar ${Math.round(r.more)} mai scumpă`} (limita e ${TRUST}).`
-          : `${r.extra === null ? 'Nicio combinație nu dă 4' : `Ca să iasă 4 aș plăti cu ${Math.round(r.extra)} mai mult pe desen, peste limita de ${TRUST}`}. Nu schimb nimic doar ca să iasă suma.`}</p>`);
-      paintSim();
-    },
-
-    validate(r) {
-      const sumOk = r.sum === 4, inkOk = !r.leftovers.length && !r.missing;
-      const [cls, text] = !sumOk ? ['bad', 'INVALID ✗'] : inkOk ? ['ok', 'VALID ✓']
-        : ['warn', 'SUMA E CORECTĂ, DAR DESENUL NU E EXPLICAT ⚠'];
-      addEntry('Pasul 4: validare matematică', `
-        ${cleanNote(r)}
-        <p>${inkOk ? 'Nu a rămas niciun obiect neexplicat.'
-          : !r.leftovers.length ? 'O chestie din citirea mea nu există în desenul omului.'
-          : `${r.leftovers.length === 1 ? 'A rămas o pată neexplicată' : `Au rămas ${r.leftovers.length} pete neexplicate`}
-             (${r.leftovers.map(l => px(l.area)).join(', ')}), încadrate pe hartă.`}
-        Eroare finală: ${rb(r.total)}, după ${sim.renders} de desene de probă.
-        Adun duratele comenzilor alese, fără să schimb nimic.</p>
-        <p class="verdict ${cls}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4 (${text})</p>`);
-      paintSim({ leftovers: r.leftovers });
-    },
+  /* ── Traducători: același fel de raport din două motoare diferite ───── */
+  const crop = (img, x0, x1, y0, y1) => {
+    const c = newCanvas(x1 - x0, y1 - y0);
+    c.getContext('2d').putImageData(img, -x0, -y0);
+    return c;
   };
+  const bestTwo = l => l.slice().sort((a, b) => a - b);
+
+  class Gpt {
+    constructor(img) { this.sim = new SIDES.g.api.Simulator(img, [...YS]); this.names = Object.keys(BEATS); }
+    get done() { return this.sim.phase === 4; }
+    step() {
+      const s = this.sim, r = s.step(), map = r.map || s.map(), n = s.stems.length;
+      const v = { map: map.img, err: map.red + map.blue, marks: s.stems.map(t => t.x), on: [], tries: [] };
+      v.program = s.program.map(t => ({ name: this.names[t.k], sure: s.phase === 4 || s.phase === 3 && t.first < s.cursor }));
+      if (r.type === 'stems') { v.see = `A găsit ${plural(n, 'tijă', 'tije')}.`; v.calc = 'Încă nu are ce aduna.'; }
+      if (r.type === 'quarters') { v.see = `După pătrimi rămân ${int(v.err)} px neexplicați.`; v.draw = 'Pune câte o pătrime pe fiecare tijă și o ajustează.'; v.calc = 'Toate sunt pătrimi doar de probă.'; }
+      if (r.type === 'resolve') {
+        const c = bestTwo(r.candidates.map(t => t.prefixCost));
+        v.on = s.stems.map((_, i) => i).filter(i => i >= r.winner.first && i < r.winner.end);
+        v.see = `Tija ${r.i + 1}: ${r.hits.length ? plural(r.hits.length, 'zonă greșită', 'zone greșite') + ' după pătrime' : 'nicio zonă greșită, o verifică oricum'}.`;
+        v.tries = r.candidates.map(t => {
+          const from = Math.max(0, r.i - 1), [a, b] = s.zone(from, r.i), { img } = s.map([...s.paths[t.first].items, t], a, b);
+          const x0 = Math.max(a, Math.round(s.stems[from].x) - 50), x1 = Math.min(b, Math.round(s.stems[r.i].x) + 50);
+          return { name: this.names[t.k], cost: t.prefixCost, win: t === r.winner, pic: crop(img, x0 - a, x1 - a, 15, 305) };
+        });
+        v.calc = `Costul e distanța dintre contururi, adunată până aici. Cel mai mic: ${int(c[0])}${c.length > 1 ? `, al doilea: ${int(c[1])}` : ''}.`;
+      }
+      if (r.type === 'validate') {
+        v.see = `La final rămân ${int(v.err)} px neexplicați.`; v.draw = 'A terminat de desenat.';
+        v.calc = r.valid ? 'Suma e bună. O verifică doar la final.' : 'Suma e greșită. O verifică doar la final, deci nu mai schimbă nimic.';
+      }
+      return v;
+    }
+  }
+
+  class Claude {
+    constructor(img) { this.sim = new SIDES.c.api.Simulator(img, [...YS], 3.3, SIDES.c.api.symbols); }
+    get done() { return this.sim.phase === 'done'; }
+    paint(map) {
+      const img = new ImageData(W, H), P = SIDES.c.api.PX;
+      const K = { [P.EMPTY]: [255, 255, 255], [P.MATCH]: [20, 24, 29], [P.NEAR]: [139, 151, 157], [P.RED]: [226, 30, 44], [P.BLUE]: [23, 99, 224], [P.PAPER]: [190, 198, 194], [P.THING]: [24, 150, 84] };
+      for (let i = 0; i < map.length; i++) img.data.set([...K[map[i]], 255], i * 4);
+      return img;
+    }
+    thing(t, first) {
+      if (t.gap !== null) return `o chestie lungă între tijele ${first + t.gap + 1} și ${first + t.gap + 2}`;
+      return `o chestie ${t.tu > .8 ? 'la vârful tijei' : t.tu > .3 ? 'pe tijă' : 'lângă cap'}`;
+    }
+    step() {
+      const s = this.sim, r = s.step(), n = s.stems.length, err = s.totals().err;
+      const v = { map: this.paint(s.map()), err, marks: s.stems.map(t => (t.line.x + t.line.tipX) / 2), on: [], tries: [] };
+      v.program = s.program.map(p => ({ name: p.cmd.name, sure: ['validate', 'done'].includes(s.phase) || p.at[0] < s.cursor }));
+      if (r.type === 'stems') { v.see = `A găsit ${plural(n, 'tijă', 'tije')}.`; v.calc = 'Încă nu are ce aduna.'; }
+      if (r.type === 'quarters') { v.see = `După ce scade pătrimile rămân ${int(err)} px neexplicați.`; v.draw = 'Pune câte o pătrime pe fiecare tijă și o scade.'; v.calc = 'Toate sunt pătrimi doar de probă.'; }
+      if (r.type === 'resolve') {
+        const left = [...r.here.things.map(t => this.thing(t, r.stem)), ...r.spans.map(t => this.thing(t, t.k)), ...(r.here.hollow ? ['un gol în cap'] : [])];
+        const c = bestTwo(r.candidates.filter(t => !t.skip).map(t => t.cost)), b = r.best;
+        v.on = b.at;
+        v.see = `Tija ${r.stem + 1}: rămâne ${left.join(' și ') || 'puțină cerneală'}.`;
+        v.tries = r.candidates.map(t => {
+          if (t.skip) return { name: t.cmd.name, skip: t.skip };
+          const xs = t.notes.flatMap(m => [m.x, m.tipX]), a = Math.max(0, Math.round(Math.min(...xs)) - 50), z = Math.min(W, Math.round(Math.max(...xs)) + 50);
+          return { name: t.cmd.name, cost: t.cost, win: t === b, pic: crop(this.paint(s.ownMap(t)), a, z, 15, 305) };
+        });
+        v.calc = `Costul e cerneala neexplicată plus diferențele dintre chestii. Cel mai mic aici: ${int(c[0])}${c.length > 1 ? `, al doilea: ${int(c[1])}` : ''}.`;
+      }
+      if (r.type === 'recheck') {
+        v.see = 'Se uită din nou la petele care pot fi citite altfel.';
+        v.draw = r.changed.length ? `Schimbă: ${r.changed.map(c => `${LABEL[c.cmd.name]} la tija ${c.at[0] + 1}`).join(', ')}.` : 'Niciun desen nu confirmă altă citire, deci nu schimbă nimic.';
+        v.calc = `Suma dă ${num(r.sum)}, nu 4. Întreabă desenul dacă a citit ceva greșit.`;
+      }
+      if (r.type === 'validate') {
+        v.see = `La final rămân ${int(err)} px neexplicați.`; v.draw = 'A terminat de desenat.';
+        v.calc = r.sum === 4 ? 'Suma e bună.' : 'Suma e greșită și desenul nu confirmă altă citire.';
+      }
+      return v;
+    }
+  }
+
+  /* ── Panourile ──────────────────────────────────────────────────────── */
+  const pane = {};
+  for (const k of ['g', 'c']) {
+    const make = (box, html) => { const d = document.createElement('div'); d.className = `pane ${k}`; d.innerHTML = `<h4><b>${SIDES[k].name}</b><span></span></h4>${html}`; $(box).append(d); return d; };
+    pane[k] = {
+      see: make('#vision', '<div class="stage"><canvas class="sheet" width="960" height="320"></canvas></div><p></p>'),
+      draw: make('#tries', '<div class="tries"></div>'),
+      math: make('#math', '<div class="beats"></div><p class="sum"></p><p class="say"></p><p class="trail"></p><p class="truth"></p>'),
+    };
+  }
+  const part = (root, s) => root.querySelector(s);
+
+  let game = null, timer = null, ready = false, busy = false;
+
+  function blank(k) {
+    const { see, draw, math } = pane[k];
+    part(see, 'canvas').getContext('2d').putImageData(SIDES[k].sheet, 0, 0);
+    see.querySelectorAll('.stage i').forEach(i => i.remove());
+    part(see, 'span').textContent = ''; part(see, 'p').textContent = 'Așteaptă primul pas.';
+    part(draw, 'span').textContent = ''; part(draw, '.tries').innerHTML = '<p class="idle">Încă nu a desenat nimic.</p>';
+    part(math, 'span').textContent = ''; part(math, '.beats').replaceChildren();
+    for (const c of ['.sum', '.say', '.trail', '.truth']) part(math, c).textContent = '';
+    part(math, '.sum').className = 'sum'; part(math, '.truth').className = 'truth';
+  }
+
+  function show(k, v, run) {
+    const { see, draw, math } = pane[k];
+    part(see, 'canvas').getContext('2d').putImageData(v.map, 0, 0);
+    part(see, 'span').textContent = `${int(v.err)} px neexplicați`;
+    part(see, 'p').textContent = v.see;
+    const stage = part(see, '.stage');
+    stage.querySelectorAll('i').forEach(i => i.remove());
+    v.marks.forEach((x, i) => { const m = document.createElement('i'); m.textContent = i + 1; m.style.left = `${100 * x / W}%`; if (v.on.includes(i)) m.className = 'on'; stage.append(m); });
+
+    const box = part(draw, '.tries');
+    box.replaceChildren();
+    part(draw, 'span').textContent = v.tries.length ? plural(v.tries.length, 'variantă', 'variante') : '';
+    if (!v.tries.length) { const p = document.createElement('p'); p.className = 'idle'; p.textContent = v.draw || 'Caută doar tijele și capetele.'; box.append(p); }
+    for (const t of v.tries) {
+      const d = document.createElement('div');
+      d.className = `try${t.win ? ' win' : t.skip ? ' na' : ''}`;
+      if (t.pic) d.append(t.pic);
+      d.insertAdjacentHTML('beforeend', t.skip ? `${LABEL[t.name]}<br>nu se poate: ${t.skip}` : `${LABEL[t.name]}<strong>${int(t.cost)}${t.win ? ' ✓' : ''}</strong>`);
+      box.append(d);
+    }
+    const win = part(box, '.win');
+    box.scrollLeft = win ? win.offsetLeft - box.offsetLeft - (box.clientWidth - win.offsetWidth) / 2 : 0;
+
+    const beats = part(math, '.beats'), sum = v.program.reduce((s, p) => s + BEATS[p.name].reduce((a, b) => a + b), 0), full = Math.max(4, sum);
+    beats.style.setProperty('--four', `${400 / full}%`);
+    beats.replaceChildren(...v.program.flatMap(p => BEATS[p.name].map(b => {
+      const d = document.createElement('div');
+      d.style.width = `${100 * b / full}%`; d.textContent = b === .5 ? '½' : b; if (!p.sure) d.className = 'maybe';
+      return d;
+    })));
+    if (sum > 4) { const u = document.createElement('u'); u.style.left = `calc(${400 / full}% - 2px)`; beats.append(u); }
+    const line = part(math, '.sum'), end = run.engine.done;
+    line.textContent = v.program.length ? `${v.program.flatMap(p => BEATS[p.name]).map(b => b === .5 ? '½' : b).join(' + ')} = ${num(sum)} / 4` : '';
+    line.className = `sum${end ? sum === 4 ? ' ok' : ' bad' : ''}`;
+    part(math, '.say').textContent = v.calc;
+    if (v.program.length && run.sums.at(-1) !== sum) run.sums.push(sum);
+    part(math, '.trail').textContent = run.sums.length > 1 ? `Cum s-a mișcat suma: ${run.sums.map(num).join(' → ')}` : '';
+    part(math, 'span').textContent = `${int(run.ms)} ms de calcul`;
+    if (end) {
+      const mine = v.program.map(p => p.name), t = part(math, '.truth');
+      if (!game.answer) t.textContent = `Citește: ${mine.map(n => LABEL[n]).join(', ') || 'nimic'}`;
+      else {
+        const ok = mine.join() === game.answer.join();
+        t.textContent = ok ? 'A citit corect toate simbolurile ✓' : `A greșit ✗ A citit: ${mine.map(n => LABEL[n]).join(', ') || 'nimic'}. Corect era: ${game.answer.map(n => LABEL[n]).join(', ')}.`;
+        t.className = `truth ${ok ? 'ok' : 'bad'}`;
+      }
+    }
+  }
+
+  /* ── Măsura ─────────────────────────────────────────────────────────── */
+  function write(author, style) {
+    const c = newCanvas();
+    let answer;
+    if (author === 'g') { SIDES.g.api.generate(c, style === 'print' ? 'clean' : style, false); answer = SIDES.g.win.lastAnswer && [...SIDES.g.win.lastAnswer]; }
+    else SIDES.c.api.generate(c, style, SIDES.c.api.symbols, a => { answer = a.map(x => x.name); });
+    return { pixels: pen2d(c).getImageData(0, 0, W, H), from: SIDES[author].sheet, answer };
+  }
+  const engines = m => ({ g: new Gpt(onSheet(m.pixels, m.from, SIDES.g.sheet)), c: new Claude(onSheet(m.pixels, m.from, SIDES.c.sheet)) });
+
+  let last = null;
+  function start(m, text) {
+    stop(); last = [m, text];
+    const e = engines(m);
+    game = { answer: m.answer, runs: { g: { engine: e.g, sums: [], ms: 0 }, c: { engine: e.c, sums: [], ms: 0 } } };
+    $('#about').textContent = text;
+    blank('g'); blank('c');
+    buttons();
+  }
+  const over = () => !game || game.runs.g.engine.done && game.runs.c.engine.done;
+
+  function fresh() {
+    const who = $('#author').value;
+    if (who === 'me') return redraw();
+    const a = who === 'any' ? Math.random() < .5 ? 'g' : 'c' : who === 'gpt' ? 'g' : 'c', m = write(a, $('#style').value);
+    pen2d($('#target')).putImageData(m.pixels, 0, 0);
+    start(m, `Scrisă de generatorul ${SIDES[a].name}. Răspunsul corect îl știe doar arbitrul, care îl arată la final.`);
+  }
 
   function step() {
-    const r = sim.step();
-    if (!r) return;
-    report[r.type](r);
-    log.scrollTop = log.lastElementChild.offsetTop - log.offsetTop;
-    if (sim.phase === 'done') {
-      stopAuto();
-      $('btnStep').disabled = $('btnAuto').disabled = true;
+    if (over()) return start(...last);
+    for (const k of ['g', 'c']) {
+      const run = game.runs[k];
+      if (run.engine.done) continue;
+      const t = performance.now(), v = run.engine.step();
+      run.ms += performance.now() - t;
+      show(k, v, run);
     }
+    if (over()) stop();
+    buttons();
+  }
+  function stop() { clearTimeout(timer); timer = null; }
+  function buttons() {
+    $('#step').disabled = !ready || busy || timer !== null;
+    $('#step').textContent = over() && ready ? 'Ia-o de la capăt' : 'Pasul următor';
+    $('#auto').disabled = !ready || busy;
+    $('#auto').textContent = timer !== null ? 'Pauză' : 'Rulează automat';
+    $('#play').disabled = !ready || busy;
+    $('#fresh').disabled = !ready || busy;
+  }
+  function auto() {
+    if (timer !== null) { stop(); return buttons(); }
+    if (over()) start(...last);
+    const tick = () => { timer = setTimeout(tick, 2200); step(); };
+    tick();
   }
 
-  function stopAuto() {
-    clearInterval(timer);
-    timer = null;
-    $('btnAuto').textContent = 'Rulează automat';
+  /* ── Desenez eu ─────────────────────────────────────────────────────── */
+  let strokes = [], stroke = null;
+  function redraw() {
+    const c = pen2d($('#target'));
+    c.putImageData(SIDES.c.sheet, 0, 0);
+    c.strokeStyle = '#000'; c.lineCap = c.lineJoin = 'round';
+    for (const s of strokes) { c.lineWidth = s.w; c.beginPath(); for (const p of s.pts) c.lineTo(...p); if (s.pts.length === 1) c.lineTo(s.pts[0][0] + .1, s.pts[0][1]); c.stroke(); }
+    if (!stroke) start({ pixels: c.getImageData(0, 0, W, H), from: SIDES.c.sheet, answer: null }, 'Desenează pe portativ pătrimi, doimi, optimi cu steag sau optimi legate. Creionul gros e bun pentru capete pline.');
   }
+  const at = e => { const r = $('#target').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  $('#target').onpointerdown = e => {
+    if (!ready || busy || $('#author').value !== 'me') return;
+    e.target.setPointerCapture(e.pointerId);
+    stroke = { w: $('#thick').getAttribute('aria-pressed') === 'true' ? 10 : 4, pts: [at(e)] };
+    strokes.push(stroke); redraw();
+  };
+  $('#target').onpointermove = e => { if (stroke) { stroke.pts.push(at(e)); redraw(); } };
+  $('#target').onpointerup = $('#target').onpointercancel = () => { if (stroke) { stroke = null; redraw(); } };
+  $('#undo').onclick = () => { strokes.pop(); redraw(); };
+  $('#wipe').onclick = () => { strokes = []; redraw(); };
+  $('#thick').onclick = e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); e.target.classList.toggle('main', on); };
+  $('#author').onchange = () => {
+    const me = $('#author').value === 'me';
+    for (const id of ['#thick', '#undo', '#wipe']) $(id).hidden = !me;
+    $('#styleBox').hidden = $('#fresh').hidden = me;
+    $('#target').classList.toggle('pen', me);
+    if (ready) fresh();
+  };
+  $('#style').onchange = () => ready && fresh();
 
-  function toggleAuto() {
-    if (timer) return stopAuto();
-    $('btnAuto').textContent = 'Pauză';
-    timer = setInterval(step, 1100);
-    step();
-  }
-
-  // ── Granița: simulatorul primește pixeli, 5 numere, toleranța și gramatica. ──
-  function restart(message) {
-    stopAuto();
-    sim = new Simulator(source.pixels, source.ys, Number($('tol').value), symbols);
-    $('tolOut').textContent = `${sim.R.toFixed(1).replace('.', ',')} px`;
-    log.innerHTML = `<div class="entry"><p>${message}</p></div>`;
-    $('btnStep').disabled = $('btnAuto').disabled = false;
-    paintSim();
-  }
-
-  const grab = () => targetCanvas.getContext('2d', { willReadFrequently: true })
-    .getImageData(0, 0, targetCanvas.width, targetCanvas.height);
-
-  function newMeasure() {
-    const style = $('style').value, drawing = style === 'draw';
-    $('penbar').hidden = !drawing;
-    targetCanvas.classList.toggle('pen', drawing);
-    if (drawing) { Pen.clear(); return; }
-    let ys;
-    try { ys = Copyist.draw(targetCanvas, style, symbols); } catch (e) { stopAuto(); say(e.message, true); return; }
-    source = { pixels: grab(), ys };
-    $('handoff').textContent = `Simulatorul primește doar ImageData ${source.pixels.width}×${source.pixels.height}, liniile portativului (y = ${ys.join(', ')}) și gramatica.`;
-    restart('Măsură nouă. Simulatorul știe doar portativul, deci toată cerneala notelor e albastră. Apasă „Pasul următor” sau „Rulează automat”.');
-  }
-
-  function say(text, bad = false) {
-    $('grammarState').textContent = text;
-    $('grammarState').classList.toggle('bad', bad);
-  }
-
-  function applyGrammar(text = $('grammar').value) {
-    $('grammar').value = text;
-    $('grammar').rows = text.split('\n').length;
-    try { symbols = parseGrammar(text); } catch (e) { say(e.message, true); return; }
-    examRun = 0;
-    say(`${symbols.length} simboluri active`);
-    if ($('style').value === 'draw') restart('Gramatică schimbată. Simulatorul o ia de la capăt pe desenul tău.');
-    else newMeasure();
-  }
-
-  /* Creionul: ținta desenată de utilizator, deci fără niciun răspuns în cod. */
-  const Pen = (() => {
-    let strokes = [], live = null, width = 4;
-    const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
-
-    function redraw() {
-      drawPaper(ctx, Copyist.YS);
-      ctx.strokeStyle = '#000'; ctx.lineCap = ctx.lineJoin = 'round';
-      for (const s of strokes) {
-        ctx.lineWidth = s.width;
-        ctx.beginPath();
-        ctx.moveTo(...s.pts[0]);
-        for (const p of s.pts) ctx.lineTo(...p);
-        ctx.stroke();
-      }
-    }
-    function commit() {
-      redraw();
-      source = { pixels: grab(), ys: [...Copyist.YS] };
-      $('handoff').textContent = 'Desenează orice simbol din gramatică, cu tije cât de cât verticale. Creionul gros e bun pentru capete pline și bare.';
-      restart(strokes.length ? 'Desenul tău e ținta. Apasă „Pasul următor” sau „Rulează automat”.'
-        : 'Desenează o măsură în stânga, cu mouse-ul sau cu degetul.');
-    }
-    const pos = e => {
-      const r = targetCanvas.getBoundingClientRect();
-      return [(e.clientX - r.left) * targetCanvas.width / r.width, (e.clientY - r.top) * targetCanvas.height / r.height];
-    };
-    targetCanvas.addEventListener('pointerdown', e => {
-      if ($('style').value !== 'draw' || live) return;
-      stopAuto();
-      targetCanvas.setPointerCapture(e.pointerId);
-      live = { id: e.pointerId, width, pts: [pos(e)] };
-      strokes.push(live);
-      redraw();
-    });
-    targetCanvas.addEventListener('pointermove', e => {
-      if (!live || e.pointerId !== live.id) return;
-      live.pts.push(pos(e));
-      redraw();
-    });
-    const end = e => { if (live && e.pointerId === live.id) { live = null; commit(); } };
-    targetCanvas.addEventListener('pointerup', end);
-    targetCanvas.addEventListener('pointercancel', end);
-
-    function setWidth(w) {
-      width = w;
-      $('penThin').setAttribute('aria-pressed', w === 4);
-      $('penThick').setAttribute('aria-pressed', w !== 4);
-    }
-    $('penThin').onclick = () => setWidth(4);
-    $('penThick').onclick = () => setWidth(9);
-    $('penUndo').onclick = () => { strokes.pop(); commit(); };
-    const clear = () => { strokes = []; live = null; commit(); };
-    $('penClear').onclick = clear;
-    return { clear };
-  })();
-
-  async function runExam() {
-    if (examRun) { examRun = 0; return; }             // al doilea click oprește
-    const id = examRun = Date.now(), PER = 10, tol = Number($('tol').value), results = [];
-    stopAuto();
-    $('exam').hidden = false;
-    $('btnExam').textContent = 'Oprește testul';
-    const render = () => {
-      $('examState').textContent = `${results.length} / ${PER * 3} măsuri`;
-      $('examBody').innerHTML = `<table><tr><th>Stil</th><th>Simboluri corecte</th><th>Simboluri și înălțimi corecte</th><th>Greșite, dar acceptate la validare</th></tr>
-        ${Object.keys(STYLE_NAME).map(s => {
-          const l = results.filter(r => r.style === s), n = f => l.filter(f).length;
-          return `<tr><td>${STYLE_NAME[s]}</td><td>${n(r => r.symbolsOk)} / ${l.length}</td>
-            <td>${n(r => r.allOk)} / ${l.length}</td><td>${n(r => !r.symbolsOk && r.accepted)}</td></tr>`;
-        }).join('')}</table>`;
-      const bad = results.filter(r => !r.allOk);
-      if (!bad.length) return;
-      const box = document.createElement('div');
-      box.className = 'fails';
-      for (const r of bad) {
-        const b = document.createElement('button'), cv = document.createElement('canvas');
-        cv.width = r.pixels.width; cv.height = r.pixels.height;
-        cv.getContext('2d').putImageData(r.pixels, 0, 0);
-        b.append(cv, 'Deschide măsura greșită');
-        b.onclick = () => {
-          $('style').value = r.style;
-          $('penbar').hidden = true;
-          targetCanvas.classList.remove('pen');
-          targetCanvas.getContext('2d').putImageData(r.pixels, 0, 0);
-          source = { pixels: r.pixels, ys: r.ys };
-          restart('Măsură din test, pe care simulatorul a citit-o greșit.');
-          scrollTo({ top: 0, behavior: 'smooth' });
-        };
-        box.append(b);
-      }
-      $('examBody').append(box);
-    };
-    for (let i = 0; i < PER; i++)
-      for (const style of Object.keys(STYLE_NAME)) {
-        if (examRun !== id) break;
-        results.push(examine(style, tol, symbols));
-        render();
+  /* ── Meciul ─────────────────────────────────────────────────────────── */
+  async function play() {
+    stop(); busy = true; buttons();
+    const score = { g: 0, c: 0 }, style = $('#style').value;
+    for (let i = 0; i < 20; i++) {
+      const m = write(i % 2 ? 'g' : 'c', style), e = engines(m);
+      for (const k of ['g', 'c']) {
         await new Promise(r => setTimeout(r));
+        let v;
+        while (!e[k].done) v = e[k].sim.step();
+        const names = k === 'g' ? e.g.sim.program.map(t => e.g.names[t.k]) : e.c.sim.program.map(p => p.cmd.name);
+        score[k] += names.join() === m.answer.join();
       }
-    examRun = 0;
-    $('btnExam').textContent = 'Test pe 30 de măsuri';
+      $('#scoreG').textContent = score.g; $('#scoreC').textContent = score.c;
+      $('#played').textContent = `${i + 1} din 20, scris ${$('#style').selectedOptions[0].textContent.toLowerCase()}`;
+    }
+    busy = false; buttons();
   }
 
-  $('btnNew').onclick = newMeasure;
-  $('style').onchange = newMeasure;
-  $('btnStep').onclick = step;
-  $('btnAuto').onclick = toggleAuto;
-  $('btnExam').onclick = runExam;
-  $('tol').oninput = () => restart('Toleranță schimbată. Simulatorul o ia de la capăt pe aceeași țintă.');
-  $('prims').textContent = Object.keys(PRIMITIVES).join(', ');
-  $('btnApply').onclick = () => applyGrammar();
-  $('btnBasic').onclick = () => applyGrammar(GRAMMARS.basic);
-  $('btnWide').onclick = () => applyGrammar(GRAMMARS.wide);
-  applyGrammar(GRAMMARS.basic);
+  /* ── Navigare ───────────────────────────────────────────────────────── */
+  function route() {
+    const here = ['#chatgpt', '#claude'].includes(location.hash) ? location.hash.slice(1) : 'duel';
+    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === `#${here}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    $('#duel-view').hidden = here !== 'duel';
+    for (const k of ['chatgpt', 'claude']) { const f = $(`#app-${k}`); f.hidden = here !== k; if (here === k && !f.src) f.src = `${k}.html`; }
+    if (here !== 'duel') { stop(); buttons(); }
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+
+  const HOMUS = [['Total', 1583, 1831, 1921], ['Pătrimi', 427, 600, 641], ['Doimi', 585, 606, 640], ['Optimi cu steag', 571, 625, 640]];
+  $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
+
+  $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
+  route();
+  Promise.all([load(SIDES.g), load(SIDES.c)]).then(() => { ready = true; fresh(); }).catch(e => {
+    $('#about').className = 'error';
+    $('#about').textContent = location.protocol === 'file:' ? 'Comparația merge doar pe web. Cele două versiuni se deschid și de aici, din butoanele de sus.' : `Nu am putut încărca programele (${e.message}). Reîncarcă pagina.`;
+  });
 })();
 </script>
 </body>
