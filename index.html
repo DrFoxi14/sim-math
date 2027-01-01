@@ -506,7 +506,7 @@
   addEventListener('hashchange', route);
 
   const HOMUS = [['Simboluri separate', 2324, 2350, 2400], ['Pătrimi', 775, 790, 801], ['Doimi', 763, 776, 799], ['Optimi cu steag', 786, 784, 800],
-    ['Măsuri întregi, fără pauze', 246, 240, 250], ['Măsuri întregi, cu o pauză', 237, 235, 250], ['Lipsește un simbol și nu zice că suma dă 4', 72, 93, 100]];
+    ['Măsuri întregi, fără pauze', 246, 240, 250], ['Măsuri întregi, cu o pauză', 237, 235, 250], ['Lipsește un simbol și nu zice că suma dă 4', 43, 93, 100]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
