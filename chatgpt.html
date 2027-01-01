@@ -635,11 +635,16 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <details><summary>Cum apare semnul ?</summary>
     <div>Un semn poate conține mai multe fragmente. După eliminarea portativului refacem trecerile peste linii. Păstrăm separat zonele suficient de mari, la distanță de tije. Dacă semnul nu are o tijă sigură, comparăm posibilitățile ritmice ale unei urme fără durată, ale unei note sau ale unui grup de două. Nu atribuim o înălțime fără dovezi.</div>
     <div>Înainte să citim duratele, calculăm diferența dintre cel mai bun drum vizual și cel mai bun drum care exclude alegerea curentă. Folosim costurile minime ale prefixelor și sufixelor. Cerem verificare când diferența e sub 0,044 s² + 4% din costul local ori când potrivirea e slabă. În modul tolerant, o suprapunere simetrică sub 40% sau un cost peste 2,5 s² pe tijă semnalează o potrivire slabă. La prag zero folosim 0,57 s² pixeli pe tijă. Pragurile sunt euristice. O potrivire exactă se păstrează.</div>
-    <div>Numărăm soluțiile în jumătăți de timp, cu programare dinamică. Dacă suma nu se potrivește, reluăm toate pozițiile. Pentru fiecare variantă verificăm câți pixeli roșii și albaștri elimină și câți adaugă. În modul tolerant acceptăm și o creștere a acoperirii reciproce cu peste 4 puncte procentuale sau, la pauze, o scădere cu peste 0,005 a erorii medii de lățime în benzi. Precizăm separat când crește diferența brută. Clasăm soluțiile admisibile după creșterea relativă a costului vizual. Pentru fiecare zonă modificată adunăm s² × ln((cost nou + s²/5) / (cost inițial + s²/5)), unde s este distanța dintre linii. Aceeași pierdere contează mai mult când primul desen era foarte precis. Pentru o zonă deja incertă, cerem și sprijin vizual pentru noua ipoteză. Dacă suma e prea mare, probăm și o singură notă în locul a două axe vecine din aceeași bandă de cerneală. O pauză fără tijă participă la reverificare. O tijă izolată nu poate valida un simbol. Un rezultat dedus rămâne etichetat separat. Dacă suma este deja corectă și singura rezervă vine din două scoruri apropiate, calculăm din nou minimul în 4/4 fără alegerea curentă. Putem retrage avertismentul numai pentru o singură poziție, cu sprijin vizual bun și fără conflict între notă și pauză. Nu schimbăm comanda. O măsură cu semne de întrebare nu poate fi exportată drept transcriere sigură. În exemplul cu o singură tijă poți vedea ipoteza în portocaliu. Aceasta folosește poziția probei de tipar și rămâne neconfirmată. Dicționarul include șase comenzi, cu pauze de pătrime și optime. Punctele și alterațiile nu sunt incluse. Pentru simbolurile izolate HOMUS scorul se calculează pe prima ipoteză vizuală, fără completări ritmice.</div>
+    <div>Numărăm soluțiile în jumătăți de timp, cu programare dinamică. Dacă suma nu se potrivește, reluăm toate pozițiile. Pentru fiecare variantă verificăm câți pixeli roșii și albaștri elimină și câți adaugă. În modul tolerant acceptăm și o creștere a acoperirii reciproce cu peste 4 puncte procentuale sau, la pauze, o scădere cu peste 0,005 a erorii medii de lățime în benzi. Precizăm separat când crește diferența brută. În prima verificare clasăm soluțiile admisibile după creșterea relativă a costului vizual. Pentru fiecare zonă modificată adunăm s² × ln((cost nou + s²/5) / (cost inițial + s²/5)), unde s este distanța dintre linii. Aceeași pierdere contează mai mult când primul desen era foarte precis. Pentru o zonă deja incertă, cerem și sprijin vizual pentru noua ipoteză. Dacă suma e prea mare, probăm și o singură notă în locul a două axe vecine din aceeași bandă de cerneală. O pauză fără tijă participă la reverificare. O tijă izolată nu poate valida un simbol. Un rezultat dedus rămâne etichetat separat. Dacă suma este deja corectă și singura rezervă vine din două scoruri apropiate, calculăm din nou minimul în 4/4 fără alegerea curentă. Verificăm separat fiecare poziție. Pentru o bază slabă, dacă alternativa de aceeași durată are sprijin vizual de cel puțin 60% și nu pierde la contur cu mai mult de 0,035, păstrăm rezerva. După o schimbare ritmică păstrăm „?” și pentru o notă cu acoperire sub două treimi și cost peste 1,5 s² pe poziție, sau pentru o pauză cu distanța de contur peste 0,36. Nu schimbăm comanda. O măsură cu semne de întrebare nu poate fi exportată drept transcriere sigură. În exemplul cu o singură tijă poți vedea ipoteza în portocaliu. Aceasta folosește poziția probei de tipar și rămâne neconfirmată. Dicționarul include șase comenzi, cu pauze de pătrime și optime. Punctele și alterațiile nu sunt incluse. Pentru simbolurile izolate HOMUS scorul se calculează pe prima ipoteză vizuală, fără completări ritmice.</div>
   </details>
   <details><summary>Când este testată o pauză?</summary>
     <div>Un segment vertical este doar o ipoteză. Pe fiecare axă, prima probă este pătrimea. Păstrăm familia notelor dacă aceeași orientare explică minimum 85% din tijă, iar contribuția capului la reducerea distanței acoperă cel puțin jumătate din contribuția sa în desenul de tipar. Mai cerem acoperirea a 80% din masca adăugată de cap și cel puțin două treimi sprijin pentru semnul întreg. În celelalte cazuri desenăm și pauzele. Pragurile sunt euristice.</div>
-    <div>Dacă baza rămâne neclară, comparăm desenele întregi ale notelor și pauzelor, inclusiv poziția și distribuția cernelii în 16 benzi orizontale. Verificăm și tija singură. Pentru o urmă fără axă comparăm pauzele și păstrăm semnul ? când potrivirea e slabă. Măsurăm variația unghiurilor pe contururile de la 10% și 90% din cerneala fiecărei benzi. Pentru comparația familiilor adunăm distanța distribuțiilor și 0,60 din distanța dintre variații. La comparația pauzelor urmărim și cât de stabil rămâne conturul din dreapta pe intervale de 7 până la 12 benzi. Aplicăm aceleași măsurători fiecărei redări. Familia se stabilește înainte de a citi duratele. O pauză rămâne de verificat dacă o notă are acoperire reciprocă de minimum 70% și cel mult 10% eroare brută în plus. Reunirea a două zone păstrează avertismentul pentru fragmentele neexplicate. La durate egale, matematica nu poate explica diferența dintre două semne.</div>
+    <div>Dacă baza rămâne neclară, comparăm desenele întregi ale notelor și pauzelor, inclusiv poziția și distribuția cernelii în 16 benzi orizontale. Verificăm și tija singură. Pentru o urmă fără axă comparăm pauzele și păstrăm semnul ? când potrivirea e slabă. Măsurăm variația unghiurilor pe contururile de la 10% și 90% din cerneala fiecărei benzi. Pentru comparația familiilor adunăm distanța distribuțiilor și 0,60 din distanța dintre variații. La comparația pauzelor urmărim și cât de stabil rămâne conturul din dreapta pe intervale de 7 până la 12 benzi. Aplicăm aceleași măsurători fiecărei redări. Stabilim prima familie și măsurăm alternativele de rezervă înainte de a citi duratele. Marcăm inițial o pauză ca incertă dacă o notă are acoperire reciprocă de minimum 70% și cel mult 10% eroare brută în plus. Reunirea a două zone păstrează avertismentul pentru fragmentele neexplicate. La durate egale, matematica nu poate explica diferența dintre două semne.</div>
+  </details>
+  <details><summary>Cum se poate schimba prima citire?</summary>
+    <div>Un contur se poate potrivi chiar dacă cerneala a fost deplasată. Comparăm ambele margini ale desenului în 16 benzi la trei distanțe. Măsurăm distribuția cernelii, variația unghiurilor, direcția mediană, dispersia pantelor, dispersia schimbărilor de pantă și coerența direcției. Scorul este media celor șase distanțe. Un scor mai mic indică o potrivire mai bună. Aceste măsurători provin din aceleași desene de tipar ca harta de pixeli.</div>
+    <div>Verificăm și întinderea celei mai mari regiuni închise pe tot simbolul. La limitele dintre zone căutăm un spațiu liber apropiat. Pentru un desen peste două axe, g este cel mai lung șir de coloane cu cerneală doar în probă. Adăugăm la cost pătratul lui max(0, g − 2R), unde R este toleranța în pixeli.</div>
+    <div>O bază incertă poate fi revizuită vizual înainte de sumă. O redare comună poate înlătura îndoiala privind semnele izolate dacă bazele au sprijin, cel puțin 75% din cerneala adăugată este acoperită, golul din proiecție nu depășește jumătate de spațiu, acoperirea globală este de minimum 65% și avantajul depășește 0,4 s². O a doua comparație poate confirma un semn dacă acesta câștigă local și are un avantaj clar la contur față de cealaltă familie. Pentru măsuri incomplete verificăm și asocierea fragmentelor sau diferența de densitate față de tipar, măsurată pe cel puțin trei alte semne. Dacă prima verificare eșuează, încercăm o singură înlocuire susținută de contur, întâi în aceeași familie, apoi între familii. Aceste ipoteze suplimentare rămân marcate cu „?”. Suma singură nu le confirmă.</div>
   </details>
   <details><summary>Scorul vizual</summary>
     <div>La toleranță zero comparăm pixelii diferiți. În modul pentru manuscrise, fiecare notă este comparată și în sistemul de coordonate al tijei observate, prin translație, rotație și scară uniformă. Toate ipotezele beneficiază de aceeași aliniere pentru aceeași orientare. Contururile desenate rămân fixe.</div>
@@ -1485,6 +1490,89 @@ function transport(A,B,s,sign){
   return {cost:Math.max(0,cost),matches}
 }
 
+// Ne uităm la banda dintre proiecții, înainte să eliminăm o axă
+// apropiată. Două segmente despărțite de hârtie pot fi axe distincte.
+function columnGaps(mask,w){
+  const used=new Uint8Array(w);
+  for(let i=0;i<mask.length;i++)if(mask[i])used[i%w]=1;
+  return (a,b)=>{
+    let gap=0,run=0;
+    for(let i=Math.ceil(Math.min(a,b));i<Math.max(a,b);i++){
+      run=used[i]?0:run+1;gap=Math.max(run,gap)
+    }
+    return gap
+  }
+}
+
+// Masa maximă a unei regiuni interioare, pe tot desenul, indiferent
+// de poziție. Calculăm aceeași mărime și pe tipar. Nu selectăm capul.
+function enclosedMass(mask,w,s){
+  const h=mask.length/w;
+  let l=w,r=0,a=h,b=0;
+  for(let j=0;j<mask.length;j++)if(mask[j]){
+    const x=j%w,y=Math.floor(j/w);
+    l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,y);b=y
+  }
+  if(l>=r||a>=b)return 0;
+  const seen=new Uint8Array(mask.length),stack=[];
+  let best=0;
+  for(let y=a;y<=b;y++)for(let x=l;x<=r;x++){
+    const p=y*w+x;
+    if(mask[p]||seen[p])continue;
+    let n=0,free=false;
+    seen[p]=1;stack.push(p);
+    while(stack.length){
+      const i=stack.pop(),u=i%w,v=Math.floor(i/w);
+      n++;if(u===l||u===r||v===a||v===b)free=true;
+      for(const j of [u>l?i-1:i,u<r?i+1:i,v>a?i-w:i,v<b?i+w:i])
+        if(!mask[j]&&!seen[j]){seen[j]=1;stack.push(j)}
+    }
+    if(!free)best=Math.max(best,n)
+  }
+  return Math.min(1,best/(.2*s*s))
+}
+
+// Cea mai lungă lacună din proiecția desenului, în pixeli.
+// Aceeași distanță pentru orice comandă desenată peste două axe.
+function missingRun(sim,mask,l,r,points){
+  const start=Math.round(points[0].x),end=Math.round(points.at(-1).x);
+  let length=0,longest=0;
+  for(let x=Math.max(l,start);x<Math.min(end,r);x++){
+    let predicted=false,seen=false;
+    for(let y=0;y<sim.H;y++){
+      if(sim.clean[y*sim.W+x]){seen=true;break}
+      if(mask[y*(r-l)+x-l])predicted=true
+    }
+    length=predicted&&!seen?length+1:0;
+    longest=Math.max(longest,length)
+  }
+  return longest
+}
+
+// Dacă mijlocul dintre două axe taie cerneala, mutăm frontiera
+// în cel mai apropiat culoar liber. Nu folosim înălțimi muzicale.
+function whitespaceCuts(sim){
+  const {W,H,sites,clean,sp}=sim;
+  const ink=new Uint8Array(W);
+  for(let i=0;i<clean.length;i++)if(clean[i])ink[i%W]=1;
+  return sites.slice(1).map((v,i)=>{
+    const a=sites[i].x,b=v.x,mid=Math.round((a+b)/2);
+    if(!ink[mid]&&!ink[mid-1])return mid;
+    let score=0,cut=mid;
+    for(let u=a+1;u<b;){
+      if(ink[u]){u++;continue}
+      const start=u;
+      while(u<b&&!ink[u])u++;
+      const x=Math.round((u+start)/2);
+      const value=u-start-.22*Math.abs(mid-x);
+      if(u-start>=.28*sp&&x>a+.15*(b-a)&&x<b-.15*(b-a)&&value>score){
+        score=value;cut=x
+      }
+    }
+    return cut
+  })
+}
+
 // Extragem benzi de cerneală independente de tije, inclusiv atunci când
 // detectorul nu găsește nicio tijă. Nu le acordăm valori muzicale.
 function freeIslands(mask,W,H,s,stems){
@@ -1500,7 +1588,7 @@ function freeIslands(mask,W,H,s,stems){
     }
   }
   return groups.filter(g=>g.area>=Math.ceil(.035*s*s)&&stems.every(t=>
-    Math.max(g.minX-t.x,t.x-g.maxX)>1.65*s)).map(g=>({...g,x:Math.round((g.minX+g.maxX)/2)}))
+    Math.max(g.minX-t.x,t.x-g.maxX)>(g.maxY-g.minY>2.6*s&&g.maxX-g.minX>.68*s?.70:g.maxY-g.minY<.85*s?2:1.65)*s)).map(g=>({...g,x:Math.round((g.minX+g.maxX)/2)}))
 }
 
 function compareSupport(a,b,r){
@@ -1523,7 +1611,7 @@ function compareFields(a,b,s,r){
   const excess=Math.max(0,a.voids.reduce((sum,z)=>sum+z.weight,0)-b.voids.length);
   const topology=voidDistance(a.voids,b.voids)+(b.voids.length?.5*excess:0);
   const mass=Math.abs(a.density-b.density);
-  return {ink,things,topology,mass,transfer:plus.cost,links:[...plus.matches,...minus.matches],
+  return {ink,things,topology,mass,bias:a.density-b.density,transfer:plus.cost,links:[...plus.matches,...minus.matches],
     support:compareSupport(a,b,r),energy:ink+things*.105+plus.cost*.14+topology*.48+mass*.33}
 }
 
@@ -1553,7 +1641,12 @@ function reviewVisual(sim){
     const unproved=t.points.length>1&&local.some(q=>!q.solid&&!q.exact&&
       (t.details?.addition?.coverage<.65||q.proof.every(b=>b.head.gain<.10)));
     // Gruparea nu certifică automat un fragment neexplicat.
-    const review=unproved||local.some(q=>t.points.length===units?q.unsure:q.unknown);
+    // O comandă comună are și o probă proprie. Nu transferăm mecanic
+    // incertitudinea unui semn izolat dacă ambele baze și cerneala
+    // suplimentară sunt susținute, cu marjă mare față de alternativa liberă.
+    const strongJoint=t.points.length>1&&t.details?.addition?.coverage>=.75&&
+      t.details.gap<=.5*s&&quality>=.65&&delta>.4*s*s&&local.every(q=>!q.unknown&&!q.justShaft);
+    const review=unproved||!strongJoint&&local.some(q=>t.points.length===units?q.unsure:q.unknown);
     const pending=t.raw>0&&(weak||close||review);
     return {t,x:t.points.reduce((z,p)=>z+p.x,0)/t.points.length,delta,alternative,weak,close,pending,
       reason:review?'Bază neclară':weak?'Suprapunere slabă':close?'Alternative apropiate':'Citire vizuală',quality}
@@ -1593,7 +1686,7 @@ function rhythmReview(sim,spans){
   const known=spans.filter(z=>!z.pending).reduce((a,z)=>a+value(z.events[0].t.k),0);
   const need=8-known,unknown=spans.filter(e=>e.pending);
   function sequences(z){
-    if(!z.patch&&z.end-z.first===1&&sim.tests[z.first]?.unsure){
+    if(!z.patch&&z.end-z.first===1&&(sim.tests[z.first]?.unsure||z.events[0]?.extraProbe)){
       const test=sim.tests[z.first];
       if(!test.solid&&!test.exact&&test.probes.length&&sim.poses[z.first]?.length)
         return [...noteKeys,...restKeys].map(k=>[k])
@@ -1744,6 +1837,63 @@ function compareRenderings(sim,before,after,first,end){
     bounds:fixed+created?{left,right,top,bottom}:null}
 }
 
+// Estimarea robustă a diferenței de densitate dintre scris și tipar.
+// Pentru a verifica o poziție folosim exclusiv alte poziții ale paginii.
+// Direcția erorii este măsurată înainte de orice calcul ritmic.
+function localDensities(items){
+  const estimates=new Map();
+  for(const t of items){
+    const others=items.filter(u=>u!==t&&u.points.length===1&&u.details?.support>.5)
+      .map(u=>u.details.bias).sort((a,b)=>a-b);
+    if(others.length<3)continue;
+    const m=.5*(others[others.length>>1]+others[(others.length-1)>>1]);
+    if(others.filter(x=>x*Math.sign(m)>.4).length>=.75*others.length)
+      estimates.set(t,m)
+  }
+  return estimates
+}
+
+// Probe de rezervă construite exclusiv din compararea redărilor.
+// Această funcție nu citește nicio durată. Nu acceptăm o schimbare
+// pentru simplul fapt că ar închide măsura.
+function contourAlternatives(sim,initial){
+  const out=[];
+  if(!sim.R)return out;
+  for(const t of initial){
+    if(!t.raw||t.end!==t.first+1)continue;
+    const q=sim.tests[t.first];
+    if(!q.views||q.justShaft||q.exact)continue;
+    const base=q.views.find(v=>v.k===t.k);
+    if(!base)continue;
+    const a=base.shape;
+    for(const b of q.views){
+      if(b.k===t.k||!b.raw)continue;
+      const shape=b.shape,angular=a.angular-shape.angular;
+      const spread=a.turn-shape.turn;
+      const direction=a.direction-shape.direction;
+      const cross=t.notes[0].rest!==b.notes[0].rest;
+      const score=(angular+spread)/2;
+      if(cross&&!q.unsure&&Math.abs(q.difference)>.12)continue;
+      const aligned=score>.025&&angular>.01&&spread>0;
+      const coherent=!cross&&direction>.15&&angular>-.05;
+      if(!aligned&&!coherent)continue;
+      out.push({from:t,to:b,angular,spread,direction,score,cross,kind:aligned?'contur':'direcție'})
+    }
+  }
+  return out
+}
+function additionalPaths(sim,initial,ticks){
+  const result=[];
+  // O singură înlocuire, deja susținută de geometrie, poate corecta
+  // deficitul. Nu enumerăm permutări ale familiilor după ritm.
+  for(const v of sim.contourTrials){
+    if(ticks-unitsOf(v.from)+unitsOf(v.to)!==8)continue;
+    const items=initial.map(t=>t===v.from?v.to:t);
+    result.push({items,cost:items.reduce((a,t)=>a+t.cost,0),contour:v})
+  }
+  return result
+}
+
 // Zonele sunt delimitate de capetele comune ale celor două segmentări.
 // Astfel o pereche se compară cu ambele note individuale împreună.
 function auditMeasure(sim){
@@ -1751,7 +1901,7 @@ function auditMeasure(sim){
   if(ticks===8||sim.tests.some(q=>q.justShaft)||sim.sites.length<2||sim.sites.length>9)return null;
   const paths=completePaths(sim);
   const extra=ticks>8&&!initial.some(t=>t.notes[0].rest)?regroup(sim,initial,ticks):{paths:[],trials:[]};
-  paths.push(...extra.paths);
+  paths.push(...extra.paths,...additionalPaths(sim,initial,ticks));
   if(!paths.length)return null;
   const used=new Set(initial);
   for(const p of paths)for(const t of p.items)used.add(t);
@@ -1808,7 +1958,32 @@ function auditMeasure(sim){
         t.cost>(uncertain?1.5:2.5)*area*t.points.length))||
         paired&&b.cost-a.cost>.4*area&&overlap<0;
       const conflict=sim.tests.slice(d.first,d.end).some(q=>q.unsure);
-      d.supported=!!d.evidence&&!d.fragile&&!conflict
+      d.supported=!!d.evidence&&!d.fragile&&!conflict;
+      if(!d.supported&&sim.R&&single&&d.gain>0&&!p.contour){
+        const improved=paired&&b.details.support>=.50&&b.cost<=2.5*area&&
+          (d.gain>.5*area||p.changes.length>1&&p.changes.every(c=>c.gain>0));
+        if((improved&&!conflict)||(isRest&&d.end-d.first>1)){
+          d.supported=true;d.provisional=true
+        }
+      }
+      if(!p.contour&&!d.supported&&sim.R&&paired&&!conflict&&single&&
+        a.points.length===1&&b.points.length===1&&!sim.tests[d.first].justShaft){
+        const flow=a.details.transfer-b.details.transfer;
+        const dense=sim.densities.get(a);
+        const delta=dense===undefined?0:Math.abs(a.details.bias-dense)-Math.abs(b.details.bias-dense);
+        const linked=flow>.15&&b.details.links.some(z=>z.w>.5&&z.d<.8)&&
+          b.cost-a.cost<.20*area&&b.details.support>.65;
+        const consistent=delta>.5&&d.gain>-.10*area&&b.details.support>.75;
+        if((linked||consistent)&&!p.breaksExact){
+          d.supported=true;d.provisional=true;
+          d.evidence=linked?'fragmente':'densitate';d.benefit=linked?flow:delta
+        }
+      }
+      if(p.contour){
+        d.supported=true;
+        d.evidence=p.contour.kind;d.benefit=p.contour.kind==='contur'?p.contour.score:p.contour.direction;
+        d.fragile=false
+      }
     }
     // Cost relativ al modificărilor. Regularizarea cu 1/5 dintr-un
     // spațiu pătrat previne împărțirea la zero. Într-o regiune deja
@@ -1817,8 +1992,14 @@ function auditMeasure(sim){
     p.regret=p.changes.reduce((v,d)=>v+area*Math.log(loss(d.after)/loss(d.before)),0);
     p.admissible=!p.breaksExact&&p.changes.length>0&&p.changes.every(d=>d.supported)
   }
-  paths.sort((a,b)=>a.breaksExact-b.breaksExact||b.admissible-a.admissible||a.regret-b.regret||a.cost-b.cost||a.raw-b.raw);
-  const best=paths[0],margin=paths[1]?.admissible===best.admissible?paths[1].regret-best.regret:Infinity;
+  // Prima verificare are prioritate. Comparăm contururile de
+  // rezervă numai dacă prima nu a găsit nicio corecție admisibilă.
+  for(const p of paths){
+    p.rank=p.contour?(p.contour.cross?2:1):0;
+    if(p.contour)p.regret=area*(p.contour.to.shape.angular+p.contour.to.shape.turn)/2
+  }
+  paths.sort((a,b)=>a.breaksExact-b.breaksExact||b.admissible-a.admissible||a.rank-b.rank||a.regret-b.regret||a.cost-b.cost||a.raw-b.raw);
+  const best=paths[0],margin=paths[1]?.admissible===best.admissible&&paths[1].rank===best.rank?paths[1].regret-best.regret:Infinity;
   const tied=margin<=1e-7;
   const fragile=best.changes.some(d=>d.fragile);
   const applied=best.admissible&&!tied;
@@ -1838,16 +2019,21 @@ function applyAudit(sim,audit){
       reading.push({...original,first:t.first,end:t.end,events:[{...original.events[0],t}]});
       continue
     }
-    const other=paths.find(p=>p.admissible&&!p.items.includes(src));
+    const other=paths.find(p=>p.admissible&&p.rank===best.rank&&!p.items.includes(src));
     const delta=other?other.regret-best.regret:Infinity;
     const quality=t.details?.support??1;
     const close=delta<.044*sim.sp*sim.sp+.04*t.cost;
     const weak=t.notes[0].rest?t.poor:sim.R?(quality<.4||t.cost>2.5*(t.end-t.first)*sim.sp*sim.sp):t.raw>.57*(t.end-t.first)*sim.sp*sim.sp;
-    const pending=t.raw>0&&(weak||close||t.details?.addition?.coverage<.65||
+    const provisional=!!best.contour||best.changes.some(d=>d.provisional&&d.after.includes(src));
+    // Pentru a certifica o schimbare cerem și o potrivire absolută.
+    // Un câștig față de o primă probă slabă nu este suficient.
+    const limited=sim.R&&(t.notes[0].rest?t.distance>.36:
+      quality<2/3&&t.cost>1.5*(t.end-t.first)*sim.sp*sim.sp);
+    const pending=t.raw>0&&(limited||provisional||weak||close||t.details?.addition?.coverage<.65||
       best.changes.some(d=>d.after.includes(src)&&d.gain<=0&&quality<.60));
-    const reason=weak||pending&&!close?'Suprapunere slabă':close?'Alternative apropiate':'Reverificat vizual';
+    const reason=provisional?'Probă suplimentară':weak||pending&&!close?'Suprapunere slabă':close?'Alternative apropiate':'Reverificat vizual';
     const x=t.points.reduce((n,p)=>n+p.x,0)/t.points.length;
-    const event={t,x,weak,close,quality,reason,pending,delta,verifiedAgain:true};
+    const event={t,x,weak,close,quality,reason,pending:!!pending,delta,extraProbe:!!best.contour,verifiedAgain:true};
     reading.push({x,events:[event],first:t.first,end:t.end,pending,reason})
   }
   sim.program=solution.slice();
@@ -1913,6 +2099,40 @@ function gaps(mask,w){
 // În ferestre suprapuse, deviația unghiurilor este mică pe un traseu
 // drept și mare când acesta schimbă des direcția. Nu alegem puncte
 // de control din țintă și nu deformăm desenul tipărit.
+// P(v) = ||v||₁² / (n ||v||₂²) estimează cât de răspândită este
+// schimbarea pe traseu, independent de amplitudinea sa.
+function angularProfile(signature){
+  const slope=[],activity=[],turns=[],coherence=[];
+  const ratio=a=>{
+    let abs=0,sq=0;
+    for(const v of a){abs+=Math.abs(v);sq+=v*v}
+    return abs*abs/(a.length*(sq+.0001*a.length))
+  };
+  // Ambele margini, întreaga înălțime, trei distanțe între benzi.
+  for(const side of [0,4])for(let lag=1;lag<=3;lag++){
+    const a=[],d=[];
+    let sum=0,length=0;
+    for(let i=lag;i<16;i++){
+      const v=Math.atan((signature[5*i+side]-signature[5*(i-lag)+side])*16/lag);
+      if(a.length)d.push(v-a.at(-1));
+      a.push(v);sum+=v;length+=Math.abs(v)
+    }
+    activity.push(ratio(a));turns.push(ratio(d));
+    coherence.push(Math.abs(sum)/(length+.04*a.length));
+    a.sort((x,y)=>x-y);
+    slope.push(.5*(a[a.length>>1]+a[(a.length-1)>>1]))
+  }
+  return {slope,activity,turns,coherence}
+}
+function angleDistance(a,b,ink,turn){
+  const direction=meanGap(a.slope,b.slope);
+  const energy=meanGap(a.activity,b.activity);
+  const changes=meanGap(a.turns,b.turns);
+  const coherence=meanGap(a.coherence,b.coherence);
+  return {direction,energy,changes,coherence,
+    angular:(ink+turn+direction+energy+changes+coherence)/6}
+}
+
 function contour(signature){
   const spread=[],floor=[];
   for(const side of [0,4])for(const lag of [1,2]){
@@ -1934,7 +2154,7 @@ function contour(signature){
       floor.push(best)
     }
   }
-  return {spread,floor}
+  return {spread,floor,...angularProfile(signature)}
 }
 function meanGap(a,b){
   let s=0;
@@ -1943,7 +2163,7 @@ function meanGap(a,b){
 }
 function silhouette(a,b){
   const ink=imprintDistance(a,b),turn=meanGap(a.spread,b.spread),drift=meanGap(a.floor,b.floor);
-  return {ink,turn,drift,band:meanGap(a.widths,b.widths),whole:ink+.60*turn,trace:ink+.30*drift}
+  return {...angleDistance(a,b,ink,turn),ink,turn,drift,band:meanGap(a.widths,b.widths),whole:ink+.60*turn,trace:ink+.30*drift}
 }
 
 function imprint(mask,w){
@@ -2026,6 +2246,9 @@ function restTrials(sim,i,end=i+1){
   const [l,r]=sim.zone(i,end-1),w=r-l,s=sim.sp;
   const source=new Uint8Array(w*sim.H);
   for(let y=0;y<sim.H;y++)source.set(sim.targetInk.subarray(y*sim.W+l,y*sim.W+r),y*w);
+  const clean=new Uint8Array(source.length);
+  for(let y=0;y<sim.H;y++)clean.set(sim.clean.subarray(y*sim.W+l,y*sim.W+r),y*w);
+  const closed=enclosedMass(clean,w,s);
   const target=imprint(source,w),x=l+target.cx,y=sim.ys[2];
   const probes=restKeys.map(k=>{
     const point={x,y,level:4,up:true,low:target.cy-target.h/2,high:target.cy+target.h/2};
@@ -2034,6 +2257,7 @@ function restTrials(sim,i,end=i+1){
     if(shift){point.x+=shift;scan=sim.plate(k,[point],l,r)}
     const {full,...tile}=scan;
     const template=imprint(full,w),shape=silhouette(target,template);
+    shape.closed=Math.abs(closed-enclosedMass(full,w,s));
     const distance=shape.trace,ratio=target.h/template.h;
     // La împărțirea unei urme în două, comparăm exact aceeași
     // suprafață cu ambele variante. Normalizăm la semiperimetrul
@@ -2044,13 +2268,63 @@ function restTrials(sim,i,end=i+1){
     const poor=tile.raw>0&&(distance/Math.sqrt(extent)>.36||Math.abs(Math.log(ratio))>1.10);
     return {...tile,first:i,end,k,points:[point],generated:[],observed:[],distance,shape,ratio,cost,poor,divisor}
   });
-  return {target,source,probes}
+  return {target,source,probes,closed}
 }
+// O lectură independentă a contururilor. Pentru fiecare comandă deja
+// desenată reținem orientarea cu distanța unghiulară minimă.
+function recordViews(test,noteTrials,probes){
+  const views=new Map();
+  for(const t of [...noteTrials,...probes]){
+    const old=views.get(t.k);
+    if(!old||t.shape.angular<old.shape.angular)views.set(t.k,t)
+  }
+  test.views=[...views.values()];
+}
+function reconsiderFamily(test,note,rest){
+  // Două teste independente trebuie să răstoarne prima comparație.
+  // Nu folosim durata nici măcar în cazul candidaților cu cost apropiat.
+  if(!note||!rest.raw||test.justShaft||test.rest||test.difference>=.08)return;
+  const view=t=>test.views.find(v=>v.k===t.k).shape.angular;
+  const gain=view(note)-view(rest);
+  // O bază cu sprijin vizual nu cedează dacă noul desen pierde
+  // simultan la direcția mediană și la variația unghiurilor.
+  if(test.credit>=1/3&&note.shape.turn<rest.shape.turn&&note.shape.direction<rest.shape.direction)return;
+  const clearer=rest.raw<.8*note.raw&&note.shape.turn-rest.shape.turn>.04&&test.credit<1/3;
+  if(clearer||gain>Math.max(.035,test.difference)&&rest.raw<note.raw){
+    test.revised={from:note.k,to:rest.k,gain,raw:note.raw-rest.raw};
+    test.rest=true;test.unsure=true;test.unknown=rest.poor
+  }
+}
+function alternateEvidence(test,note,rest){
+  if(!note||!rest.raw||test.justShaft||!test.rest||test.difference<-.15)return;
+  const best=test.views.find(v=>v.k===note.k);
+  const angle=rest.shape.angular-best.shape.angular;
+  const density=rest.shape.closed-note.shape.closed;
+  const support=note.details.support;
+  const reduction=(test.quarterCost-note.cost)/Math.max(1,test.quarterCost);
+  const agreement=angle>.06&&support>.45&&note.cost<.75*rest.cost;
+  if(!agreement&&test.difference<-.10)return;
+  // O îmbunătățire a unghiurilor poate ascunde un surplus masiv
+  // de cerneală. Cerem fie acord privind forma și numărul de pixeli,
+  // fie o potrivire independentă a direcției și o pierdere combinată
+  // mai mică (media geometrică a distanței și a erorii brute).
+  const comparable=note.raw<=1.20*rest.raw;
+  const sustained=angle>.045&&reduction>.12&&support>.40&&
+    note.shape.direction<.10&&note.raw*best.shape.angular<rest.raw*rest.shape.angular;
+  const common=test.credit>.4&&support>.5&&angle>.02;
+  const voidMatch=density>.6&&test.credit>1/3;
+  const recovery=reduction>.15&&support>.72&&angle>-.015;
+  if(sustained||agreement||comparable&&(common||voidMatch||recovery)){
+    test.revised={from:rest.k,to:note.k,gain:angle,closed:density,raw:rest.raw-note.raw};
+    test.rest=false;test.unsure=true;test.unknown=false
+  }
+}
+
 function compareFamilies(sim,i,base,noteTrials,l,r,w,s){
-  const {target,source,probes}=restTrials(sim,i);
+  const {target,source,probes,closed}=restTrials(sim,i);
   const other=sim.best(probes);
   const bestFit=noteTrials.length?sim.best(noteTrials):null;
-  for(const t of noteTrials)t.shape=silhouette(target,t.print);
+  for(const t of noteTrials)t.shape={...silhouette(target,t.print),closed:Math.abs(closed-t.closed)};
   const fit=Math.min(...noteTrials.map(t=>t.shape.whole));
 
   // Martor nul. Dacă tija singură explică practic tot desenul, nu am
@@ -2074,7 +2348,10 @@ function compareFamilies(sim,i,base,noteTrials,l,r,w,s){
     branch.unknown=true;branch.unsure=true;branch.justShaft=true;branch.rest=false
   }
   branch.shaftError=shaftError;
-  return {...base,probes,fit,...branch}
+  const test={...base,probes,fit,...branch};
+  recordViews(test,noteTrials,probes);
+  if(sim.R){if(test.rest)alternateEvidence(test,bestFit,other);else reconsiderFamily(test,bestFit,other)}
+  return test
 }
 function decideBranch(sim,note,fit,rest,base,probes){
   if(!rest.raw)return {rest:true,unsure:false};
@@ -2105,6 +2382,7 @@ function decideBranch(sim,note,fit,rest,base,probes){
 // se face între redări ale ferestrei întregi. Nicio durată aici.
 function jointTrials(sim,i){
   if(!sim.R||!i||sim.sites[i].x-sim.sites[i-1].x>3.6*sim.sp)return [];
+  if(sim.gap(sim.sites[i-1].x,sim.sites[i].x)>.55*sim.sp)return [];
   const tests=sim.tests.slice(i-1,i+1);
   if(tests.some(q=>q.exact||q.probes.some(t=>!t.raw))||tests.every(q=>q.solid))return [];
   const prev=sim.lattice[i-1].filter(t=>t.first===i-1);
@@ -2130,17 +2408,54 @@ function reviewMargin(sim,blocked){
   }
   return best.at(-1)[8]-sim.program.reduce((v,t)=>v+t.cost,0)
 }
+// Confruntăm a doua opinie cu fiecare desen rival. Un avantaj
+// ritmic nu oferă dovezi despre două semne de aceeași durată.
+function corroborate(sim,z){
+  const e=z.events[0],t=e.t,q=sim.tests[z.first],area=sim.sp**2;
+  if(e.verifiedAgain||e.delta<=1e-7||q.justShaft||q.unknown||t.end-t.first!==1||!q.views)return false;
+  const rivals=q.views.filter(v=>v.notes[0].rest!==t.notes[0].rest);
+  if(!rivals.length)return false;
+  const fit=q.views.find(v=>v.k===t.k);
+  if(!fit||fit.poor||fit.shape.angular>.24)return false;
+  const gap=Math.min(...rivals.map(r=>r.shape.angular))-fit.shape.angular;
+  const raw=Math.min(...rivals.map(r=>r.raw))-t.raw;
+  const within=sim.lattice[z.first].filter(r=>r!==t&&r.first===t.first);
+  const local=within.every(r=>r.cost>t.cost&&
+    (r.cost>t.cost+.10*area||r.shape&&r.shape.angular>fit.shape.angular+.045));
+  if(!local||gap<=.035||raw<0&&gap<.065)return false;
+  if(t.notes[0].rest)return t.distance<.36;
+  return e.quality>=.5&&q.credit>=1/3&&t.cost<2.5*area
+}
+
+// Comparăm din nou probele deja desenate. Un calcul ritmic nu
+// poate despărți două familii cu aceeași durată. Rezervăm cazul
+// dacă desenul alternativ are sprijin real și diferența de formă
+// nu justifică certificarea. Nicio comandă nu se schimbă aici.
+function contestedDuration(sim,t){
+  const q=sim.tests[t.first];
+  if(!q||q.solid||q.exact||!t.shape||q.credit>=1/3)return false;
+  const others=t.notes[0].rest?q.singles:q.probes;
+  return others.some(v=>unitsOf(v)===unitsOf(t)&&
+    (v.details?.support??t.details?.support??0)>=.60&&v.shape.angular<=t.shape.angular+.035)
+}
 function confirmReading(sim){
   if(!sim.R||sim.audit?.best?.merged||sim.program.reduce((v,t)=>v+unitsOf(t),0)!==8)return;
   const area=sim.sp**2;
   for(let i=0;i<sim.reading.length;i++){
     const z=sim.reading[i];
-    if(!z.pending||z.reason!=='Alternative apropiate'||z.events.length!==1)continue;
+    if(!z.pending||z.events.length!==1)continue;
+    if(corroborate(sim,z)){
+      const reason='Confirmare prin contur';
+      sim.reading[i]={...z,events:[{...z.events[0],pending:false,reason}],pending:false,reason};
+      continue
+    }
+    if(z.reason!=='Alternative apropiate')continue;
     const e=z.events[0],t=e.t;
     // Un vot de durată nu poate valida o bază contestată, o egalitate
     // vizuală ori o urmă explicată doar parțial.
     if(e.verifiedAgain||e.weak||e.delta<=1e-7||t.end-t.first!==1||sim.tests[t.first].unsure)continue;
     if(t.notes[0].rest?t.poor||t.distance>.36:e.quality<.60||t.cost>1.5*area)continue;
+    if(contestedDuration(sim,t))continue;
     const margin=reviewMargin(sim,t);
     if(margin<.12*area+.05*t.cost)continue;
     const reason='Confirmare în context';
@@ -2168,9 +2483,9 @@ class InverseSimulator {
     this.cursor=0;this.paths=[{cost:0,raw:0,items:[]}];
   }
   get stems(){return this.sites.filter(n=>!n.patch)}
-  // Celule disjuncte, cu limitele la mijlocul distanței dintre tije.
+  // Celule disjuncte. În modul tolerant evităm tăierea cernelii la mijloc.
   zone(i,j=i){
-    const cut=k=>Math.round((this.sites[k].x+this.sites[k+1].x)/2);
+    const cut=k=>this.cuts?.[k]??Math.round((this.sites[k].x+this.sites[k+1].x)/2);
     return [i===0?0:cut(i-1),j===this.sites.length-1?this.W:cut(j)];
   }
   // Pasul 1: Detectare bețe (robustă la înclinare) + găsire cap prin simulator invers
@@ -2235,11 +2550,11 @@ class InverseSimulator {
         }
       }
     }
-    const rawStems=[];
+    const rawStems=[],gap=columnGaps(clean,W);
     lines.sort((a,b)=>b.quality-a.quality);
     for(const line of lines){
       const {a,b,m,cx,mid}=line;
-      if(rawStems.some(p=>Math.abs(p.x-cx)<(b-a<sp*1.94?2.7:1.86)*sp))continue;
+      if(rawStems.some(p=>Math.abs(p.x-cx)<(b-a<sp*1.94?2.7:1.86)*sp&&(!this.R||gap(p.x,cx)<sp*.8)))continue;
       // Regresie pe porțiunea mediană a segmentului. Capetele sunt
       // excluse din estimarea inițială a pantei.
       let n=0,sx=0,sy=0,sxy=0,syy=0;
@@ -2266,6 +2581,7 @@ class InverseSimulator {
     // Un loc fără axă rămâne separat în șir. Nu inventăm o tijă sau o notă.
     this.sites=[...rawStems.map(t=>({...t,center:t.x,up:true})),
       ...this.islands.map(patch=>({x:patch.x,patch}))].sort((a,b)=>a.x-b.x);
+    if(this.R){this.cuts=whitespaceCuts(this);this.gap=gap}
     this.poses=[];
     for(const [i,t] of this.sites.entries()){
       if(t.patch){this.poses.push([]);continue}
@@ -2391,11 +2707,13 @@ class InverseSimulator {
         if(points.length>1){
           const extra=effect.indices.filter(p=>!frame.reference.mask[p]);
           const supported=extra.reduce((a,p)=>a+Number(frame.target.dist[p]<=this.R*1.35),0);
-          details.addition={total:extra.length,supported,coverage:supported/Math.max(1,extra.length)}
+          details.addition={total:extra.length,supported,coverage:supported/Math.max(1,extra.length)};
+          details.gap=missingRun(this,full,l,r,points);
+          details.energy+=(Math.max(0,details.gap-2*this.R)/this.sp)**2
         }
         cost=tile.raw?details.energy*this.sp*this.sp+.025*tile.raw:0
       }
-      return {...tile,first,end,points,k:keys[i],cost,print:points.length===1?imprint(full,r-l):null,details,observed,generated,diagram}
+      return {...tile,first,end,points,k:keys[i],cost,print:points.length===1?imprint(full,r-l):null,closed:points.length===1?enclosedMass(full,r-l,this.sp):0,details,observed,generated,diagram}
     })
   }
   best(tiles){
@@ -2430,7 +2748,7 @@ class InverseSimulator {
     this.tests[i]=test;
     for(const n of this.poses[i]){this.frames.delete(n);this.quarters.delete(n)}
     // Numai familia susținută vizual intră în programarea dinamică.
-    // Nici suma, nici o bară vecină nu pot redeschide o familie exclusă.
+    // Rezervele bazate pe comparația contururilor rămân separate de acest prim calcul.
     const candidates=[...(test.rest?test.probes:singles),...jointTrials(this,i)];
     const discarded=test.rest?singles:test.probes;
     const canPair=i>0&&!test.rest&&!this.tests[i-1].rest;
@@ -2466,6 +2784,8 @@ class InverseSimulator {
     this.phase=4;
     this.reading??=reviewVisual(this);
     this.firstReading=this.reading.slice();
+    this.densities=localDensities(this.program);
+    this.contourTrials=contourAlternatives(this,this.program);
     this.audit=auditMeasure(this);
     if(this.audit?.applied)applyAudit(this,this.audit);
     confirmReading(this);
@@ -2690,6 +3010,7 @@ function readIsolated(img,ys){
   }
   function evidenceText(i,q){
     if(!q)return 'Pe fiecare axă încep cu o pătrime de tipar.';
+    if(q.revised)return 'La a doua comparație vizuală, '+labels[q.revised.to]+' explică mai bine desenul decât '+labels[q.revised.from]+'. Vezi măsurătorile din jurnal.';
     if(q.justShaft)return 'Tija singură explică aproape tot desenul. Lipsește dovada pentru un simbol complet.';
     if(q.unknown)return 'Niciun desen complet nu explică suficient cerneala. Păstrez semnul de întrebare.';
     if(q.exact||q.solid)return 'Capul și tija au sprijin în desen. Păstrez familia notelor și exclud pauzele.';
@@ -2749,12 +3070,12 @@ function readIsolated(img,ys){
     const pool=sim.lattice[z.end-1]||[t];
     const tiles=pool.filter(x=>x.first===z.first);
     const test=sim.tests[z.first];
-    if(test&&z.end-z.first===1&&test.unsure){
+    if(test&&z.end-z.first===1&&(test.unsure||e.extraProbe)){
       for(const v of [...test.singles,...test.probes])if(!tiles.includes(v))tiles.push(v)
     }
     if(z.events.length>1)tiles.push(...z.events.map(e=>e.t));
     if(!tiles.includes(t))tiles.unshift(t);
-    const flag=z.margin!=null?'Confirmare în context. ':e.reason==='Bază neclară'?'Familia simbolului este incertă. ':e.weak?'Desenul se potrivește slab. ':e.close?'Două citiri au costuri apropiate. ':'';
+    const flag=z.reason==='Confirmare prin contur'?'Confirmare prin contur. ':e.extraProbe?'Ipoteză de rezervă, de verificat. ':z.margin!=null?'Confirmare în context. ':e.reason==='Bază neclară'?'Familia simbolului este incertă. ':e.weak?'Desenul se potrivește slab. ':e.close?'Două citiri au costuri apropiate. ':'';
     const initial=z.suggestion?.keys.length===1?tiles.find(c=>c.k===z.suggestion.keys[0])||t:t;
     box.innerHTML='<div><h3></h3><p class="fitExplanation"></p><div class="traceTabs" role="group" aria-label="Compară probe"></div>'+
       '<p class="relation" id="traceHow"></p><p class="detailDesc" id="traceRaw"></p></div><div class="evidenceFields" id="tracePics"></div>';
@@ -2867,9 +3188,19 @@ function readIsolated(img,ys){
     const unknown=items.filter(z=>z.pending);
     const partial=!isolated&&final&&unknown.length;
     $('#reviewTitle').textContent=partial?'Ce lipsește din măsură?':'Analiza urmelor';
-    $('#reviewHint').textContent=partial?'Semnul ? rămâne în partitură până la verificare.':'Albastru adaugă cerneală. Roșu elimină cerneală din baza de pătrimi.';
+    $('#reviewHint').textContent=partial?'Selectează un semn ? pentru a compara desenele. Exportul rămâne blocat până la verificare.':'Albastru adaugă cerneală. Roșu elimină cerneală din baza de pătrimi.';
     if(partial){
       const verdict=displayBalance(sim.review);
+      // Ipotezele de tipar și alternativele de durată se afișează
+      // separat. Niciuna nu activează exportul dacă persistă un dubiu.
+      if(!sim.tests.some(q=>q.justShaft)){
+        const line=document.createElement('p');
+        line.className='readingDraft';
+        const draft=items.map(z=>z.events.map(e=>labels[e.t.k]+(z.pending?' ?':'')).join(' + ')).join(' · ');
+        line.textContent='Propunere de verificat · '+draft+' · '+format(rep.sum)+' / 4';
+        b.querySelector('.why').append(line);
+        log('Propunere',line.textContent)
+      }
       log('Deducție',verdict.expression+' · <b>'+verdict.title+'</b>. '+verdict.note);
       log('Ipoteze',unknown.map((z,i)=>'Zona '+(sim.review.spans.indexOf(z)+1)+' · '+z.options.slice(0,28).map(o=>formula(o.keys)+' ('+beatText(o.ticks)+') '+(o.ways?'✓':'×')).join(' · ')).join('<br>'))
     }
@@ -2926,7 +3257,7 @@ function readIsolated(img,ys){
       '<div class="candidates"></div>Ipoteză vizuală · <code>'+name(winner)+'</code>. '+desc+
       ' Costul cumulat minim este <b>'+format(winner.prefixCost)+'</b>.'+
       '<details><summary>Calcul și comparație</summary>Compar candidații pe aceeași fereastră pentru fiecare număr de tije. La costul local adaug minimul prefixului anterior. La egalitate folosesc numărul brut de pixeli diferiți. '+
-      (sim.R?'Fragmentele sunt calculate față de baza comună de pătrimi. D este distanța de cerneală, F compară fragmentele cu semn, T măsoară transportul de cerneală adăugată, V regiunile închise și M aria normalizată după eroziune. P este numărul brut de pixeli diferiți. Costul local este s² × (D + 0,105 F + 0,14 T + 0,48 V + 0,33 M) + 0,025 P pentru s = ' + format(sim.sp) + ' px.':'Toleranța este zero. Costul este suma pixelilor roșii și albaștri.')+
+      (sim.R?'Fragmentele sunt calculate față de baza comună de pătrimi. D este distanța de cerneală, F compară fragmentele cu semn, T măsoară transportul de cerneală adăugată, V regiunile închise și M aria normalizată după eroziune. P este numărul brut de pixeli diferiți. Costul local este s² × (D + 0,105 F + 0,14 T + 0,48 V + 0,33 M) + 0,025 P pentru s = ' + format(sim.sp) + ' px. Pe două axe adaug pătratul lacunei care depășește dublul toleranței.':'Toleranța este zero. Costul este suma pixelilor roșii și albaștri.')+
       '<pre></pre></details>');
     const box=row.querySelector(".candidates"),pictures=[];
     // Același decupaj vertical pentru întregul rând. Afișarea folosește
@@ -2942,10 +3273,10 @@ function readIsolated(img,ys){
       card.className="candidate"+(t===winner?" chosen":"");
       card.innerHTML='<strong>'+labels[t.k]+(t.end-t.first>t.points.length?' · două zone':'')+(t===winner?' ✓':'')+'</strong><canvas aria-label="Probă '+labels[t.k]+'"></canvas>'+
         '<div class="scores"><span><i class="dot red"></i> '+format(t.red)+'</span><span>+ <i class="dot blue"></i> '+format(t.blue)+'</span><b>= '+px(t.raw)+'</b></div>'+
-        (t.shape?'<div class="scores">Contur comun <b>'+format(t.shape.whole)+'</b></div>':'')+
+        (t.shape?'<div class="scores">Contur comun <b>'+format(t.shape.whole)+'</b></div><div class="scores">Unghiuri <b>'+format(t.shape.angular)+'</b></div>':'')+
         (d?'<div class="scores">Distanță D <b>'+format(d.ink)+'</b></div><div class="scores">F · V · M <b>'+[d.things,d.topology,d.mass].map(format).join(' · ')+'</b></div>':'')+
         '<div class="scores">Cost local <b>'+format(t.cost)+'</b></div>'+
-        (excluded?'<div class="scores">Familie exclusă</div>':'<div class="scores">Cumulat <b>'+format(t.prefixCost)+'</b></div>')+
+        (excluded?'<div class="scores">Rezervă vizuală</div>':'<div class="scores">Cumulat <b>'+format(t.prefixCost)+'</b></div>')+
         '<button class="noteCode">MusicXML</button>';
       box.append(card);
       card.querySelector("button").onclick=()=>openNotes(t.notes,labels[t.k]);
@@ -2962,16 +3293,20 @@ function readIsolated(img,ys){
       pictures.push({pen,imgs:[picture,diff]});
       pen.putImageData(picture,0,0);
       details.push(name(t)+' · '+(first.up?'↑':'↓')+' · P='+t.raw+
-        (d?' · D='+format(d.ink)+' · F='+format(d.things)+' · T='+format(d.transfer)+' · V='+format(d.topology)+' · M='+format(d.mass)+
+        (d?' · D='+format(d.ink)+' · F='+format(d.things)+' · T='+format(d.transfer)+' · V='+format(d.topology)+' · M='+format(d.mass)+(d.gap!=null?' · lacună '+px(d.gap):'')+
           '\n  Ținta față de pătrimi '+signs(t.observed)+' · Proba '+signs(t.generated):'')+
-        (t.shape?' · distribuție '+format(t.shape.ink)+' · variație '+format(t.shape.turn)+' · stabilitate '+format(t.shape.drift)+(t.notes[0].rest?' · cost tolerant 5s² × (distribuție + 0,30 × stabilitate) / '+format(t.divisor):''):'')+
-        (excluded?' · exclus din calculul ritmic':'\n  '+format(t.prefixCost-t.cost)+' + '+format(t.cost)+' = '+format(t.prefixCost)));
+        (t.shape?' · distribuție '+format(t.shape.ink)+' · variație '+format(t.shape.turn)+' · stabilitate '+format(t.shape.drift)+' · unghiuri '+t.shape.angular.toFixed(4)+' · regiuni închise '+t.shape.closed.toFixed(4)+(t.notes[0].rest?' · cost tolerant 5s² × (distribuție + 0,30 × stabilitate) / '+format(t.divisor):''):'')+
+        (excluded?' · exclus din primul calcul':'\n  '+format(t.prefixCost-t.cost)+' + '+format(t.cost)+' = '+format(t.prefixCost)));
     }
     if(rep.test.probes.length){
       const q=rep.test;
       details.push('Comparația familiilor · '+
         (Number.isFinite(q.fit)?'note '+format(q.fit)+' · ':'')+
         q.probes.map(t=>labels[t.k]+' '+format(t.shape.whole)).join(' · '));
+      if(q.revised)details.push('A doua comparație · '+labels[q.revised.from]+' → '+labels[q.revised.to]+
+        ' · reducere unghiuri '+q.revised.gain.toFixed(4)+' · reducere brută '+px(q.revised.raw)+
+        (q.revised.closed!=null?' · reducere regiuni închise '+q.revised.closed.toFixed(4):''));
+      if(q.views)details.push('Contur minim pentru fiecare comandă · '+q.views.map(t=>labels[t.k]+' '+t.shape.angular.toFixed(4)).join(' · '));
       if(Number.isFinite(q.shaftError))details.push('Martor fără cap · '+px(q.shaftError));
       if(Number.isFinite(q.recovery))details.push('Reducere față de pătrime · '+q.recovery.toFixed(4)+' · contribuția capului '+q.credit.toFixed(4));
       if(Number.isFinite(q.difference))details.push('Diferență după verificarea bazei · '+q.difference.toFixed(4));
@@ -3035,7 +3370,7 @@ function readIsolated(img,ys){
       return
     }
     const {best,paths,old}=a;
-    const verdict=a.applied?'Citire revizuită · '+auditEquation(best.items)+' = 4':
+    const verdict=a.applied?(best.contour||best.changes.some(d=>d.provisional)?'Ipoteză de verificat · ':'Citire revizuită · ')+auditEquation(best.items)+' = 4':
       a.tied?'Mai multe variante la egalitate':a.fragile?'Potrivire vizuală slabă':'Păstrez prima citire';
     const note=a.applied?(best.changes.every(d=>d.gain>0)?'Eroarea brută scade în fiecare zonă modificată.':
       'Cel puțin o schimbare se sprijină pe o măsură de contur sau acoperire. Verifică și eroarea brută de mai jos.'):
@@ -3053,7 +3388,7 @@ function readIsolated(img,ys){
     function inspect(p){
       detail.replaceChildren();
       const line=document.createElement('div');line.className='auditTotal';
-      line.textContent='Proba '+(paths.indexOf(p)+1)+' · '+auditEquation(p.items)+' = 4 · Eroare brută '+px(old.raw)+' → '+px(p.raw)+' · Cost vizual '+format(p.cost)+' · Cost relativ '+format(p.regret);
+      line.textContent='Proba '+(paths.indexOf(p)+1)+' · '+auditEquation(p.items)+' = 4 · Eroare brută '+px(old.raw)+' → '+px(p.raw)+' · Cost vizual '+format(p.cost)+(p.contour?' · Cost de contur ':' · Cost relativ ')+format(p.regret);
       detail.append(line);
       for(const d of p.changes){
         const row=document.createElement('div');row.className='auditRow';
@@ -3064,7 +3399,10 @@ function readIsolated(img,ys){
         const trace=!added?'Proba elimină cerneală':!removed?'Proba adaugă cerneală':'Proba elimină și adaugă cerneală';
         const pair=p.merged&&d.after.includes(p.merged)?'O singură notă în locul celor două axe. ':'';
         const proof=d.evidence==='acoperire'?' Acoperirea crește cu '+format(100*d.benefit)+' puncte procentuale.':
-          d.evidence==='lățimi'?' Eroarea lățimilor scade cu '+d.benefit.toFixed(4)+'.':'';
+          d.evidence==='lățimi'?' Eroarea lățimilor scade cu '+d.benefit.toFixed(4)+'.':
+          d.evidence==='densitate'?' Abaterea față de densitatea celorlalte semne scade cu '+d.benefit.toFixed(4)+'.':
+          d.evidence==='fragmente'?' Costul de asociere a fragmentelor scade cu '+d.benefit.toFixed(4)+'.':
+          p.contour?' Avantaj la '+d.evidence+' de '+d.benefit.toFixed(4)+'. Păstrez semnul de întrebare.':'';
         text.innerHTML+='<p>'+pair+trace+'. '+delta+'.'+proof+(d.supported?'':' Schimbare neconfirmată.')+'</p>'+
           '<div class="auditCounts"><span><i class="dot red"></i>Roșu '+auditCount(d.fixedRed,d.newRed)+' px</span>'+
           '<span><i class="dot blue"></i>Albastru '+auditCount(d.fixedBlue,d.newBlue)+' px</span></div>';
@@ -3089,9 +3427,11 @@ function readIsolated(img,ys){
       select.onchange=()=>inspect(rows[select.selectedIndex]);list.append(select)
     }
     inspect(best);
+    if(sim.contourTrials?.length)log('Contururi',sim.contourTrials.map(v=>'Zona '+(v.from.first+1)+' · '+labels[v.from.k]+' → '+labels[v.to.k]+
+      ' · '+px(v.to.red)+' roșii + '+px(v.to.blue)+' albaștri · câștig unghiuri '+v.angular.toFixed(4)+' · variație '+v.spread.toFixed(4)+' · direcție '+v.direction.toFixed(4)).join('<br>'));
     if(a.trials.length)log('Axe',a.trials.map(t=>auditZone(t)+' · un singur semn · '+labels[t.k]+' · '+px(t.raw)+' · cost '+format(t.cost)).join('<br>'));
     log('Reverificare','<b>'+start+' · '+warning+'</b>. '+px(old.red)+' roșii și '+px(old.blue)+' albaștri înainte de reverificare.<br>'+
-      paths.map((p,j)=>(j+1)+'. '+auditName(p.items)+' · cost '+format(p.cost)+' · relativ '+format(p.regret)+' · '+px(p.red)+' roșii + '+px(p.blue)+' albaștri = '+px(p.raw)+' ('+auditDiff(-p.gain)+') · '+(p.admissible?'admisă':'respinsă')+' · '+p.changes.map(d=>d.evidence||'fără câștig').join(', ')).join('<br>')+
+      paths.map((p,j)=>(j+1)+'. '+auditName(p.items)+' · cost '+format(p.cost)+(p.contour?' · contur ':' · relativ ')+format(p.regret)+' · '+px(p.red)+' roșii + '+px(p.blue)+' albaștri = '+px(p.raw)+' ('+auditDiff(-p.gain)+') · '+(p.admissible?'admisă':'respinsă')+' · '+p.changes.map(d=>d.evidence||'fără câștig').join(', ')).join('<br>')+
       '<br><b>'+verdict+'</b>. '+note)
   }
 
@@ -3154,6 +3494,8 @@ function readIsolated(img,ys){
     if(phase===2) log("Pasul 2",`Am desenat câte o <code>patrime</code> de tipar pe fiecare tijă. Am comparat ambele orientări, păstrând același contur. Diferență brută de <b>${px(raw)}</b>, din care ${px(gray)} în toleranță. Rămân ${px(red)} în plus și ${px(blue)} lipsă.`);
     if(phase===3) reportTest(rep);
     if(phase===3&&partial)log("Incertitudine",sim.reading.map(z=>z.pending?"<b>?</b> ("+z.reason+")":labels[z.events[0].t.k]).join(" + "));
+    if(final)for(const z of sim.reading||[])if(z.reason==='Confirmare prin contur')
+      log('Confirmare','Zona '+(z.first+1)+' · '+labels[z.events[0].t.k]+'. Conturul și comparația locală susțin aceeași comandă, inclusiv în fața familiei rivale.');
     if(final)for(const z of sim.reading||[])if(z.margin!=null)
       log('Confirmare','Zona '+(z.first+1)+' · '+labels[z.events[0].t.k]+'. Marja vizuală locală este '+format(z.events[0].delta)+'. '+
         (Number.isFinite(z.margin)?'Fără această comandă, costul celei mai apropiate explicații de 4/4 crește cu '+format(z.margin)+'.':'Nicio altă soluție de 4/4 nu păstrează potrivirile exacte și familiile stabilite.')+' Păstrez comanda inițială.');
@@ -3163,7 +3505,7 @@ function readIsolated(img,ys){
       const banner=$(".validation");
       banner.className="validation";
       banner.replaceChildren();
-      log("Pasul 4","Păstrez citirea vizuală parțială. "+pending.length+(pending.length===1?" semn":" semne")+" de verificat. Suma se aplică numai ipotezelor și nu modifică desenul.");
+      log("Pasul 4","Păstrez citirea vizuală parțială. "+pending.length+(pending.length===1?" semn":" semne")+" de verificat. Suma nu confirmă singură nicio ipoteză.");
       return
     }
     if(final){
