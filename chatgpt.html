@@ -638,7 +638,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
     <div>Numărăm soluțiile în jumătăți de timp, cu programare dinamică. Dacă suma nu se potrivește, reluăm toate pozițiile. Întâi păstrăm potrivirile exacte și ordonăm variantele după costul vizual. Verificăm apoi câți pixeli roșii și albaștri elimină prima variantă și câți adaugă în fiecare zonă schimbată. Pentru o zonă deja incertă folosim un prag mai strict înainte de a accepta o schimbare, cel mult s² pe notă, unde s este distanța dintre liniile portativului. Dacă suma e prea mare, probăm și o singură notă în locul a două axe vecine din aceeași bandă de cerneală. Urmele fără tijă sigură rămân la verificarea separată de mai jos. Un rezultat dedus rămâne etichetat separat. O măsură cu semne de întrebare nu poate fi exportată drept transcriere sigură. În exemplul cu o singură tijă poți vedea ipoteza în portocaliu. Aceasta folosește poziția probei de tipar și rămâne neconfirmată. Dicționarul include șase comenzi, cu pauze de pătrime și optime. Punctele și alterațiile nu sunt incluse. Pentru simbolurile izolate HOMUS scorul se calculează pe prima ipoteză vizuală, fără completări ritmice.</div>
   </details>
   <details><summary>Când este testată o pauză?</summary>
-    <div>Un segment vertical este doar o ipoteză. Pe fiecare axă, prima probă este pătrimea. Păstrăm familia notelor dacă aceeași orientare explică minimum 85% din tijă, iar contribuția capului la reducerea distanței acoperă cel puțin o treime din contribuția sa în desenul de tipar. Pragurile sunt euristice.</div>
+    <div>Un segment vertical este doar o ipoteză. Pe fiecare axă, prima probă este pătrimea. Păstrăm familia notelor dacă aceeași orientare explică minimum 85% din tijă, iar contribuția capului la reducerea distanței acoperă cel puțin o treime din contribuția sa în desenul de tipar. Dacă sprijinul pentru întregul desen este sub două treimi și capul nu atinge jumătate prin niciuna dintre probe, comparăm și pauzele și marcăm zona cu ?. Pragurile sunt euristice.</div>
     <div>Dacă baza rămâne neclară, comparăm desenele întregi ale notelor și pauzelor, inclusiv poziția și distribuția cernelii în 16 benzi orizontale. Verificăm și tija singură. Pentru o urmă fără axă comparăm pauzele și păstrăm semnul ? când potrivirea e slabă. Familia se stabilește înainte de a citi duratele. La durate egale, matematica nu poate explica diferența dintre două semne.</div>
   </details>
   <details><summary>Scorul vizual</summary>
@@ -1940,10 +1940,19 @@ function reviewBasis(sim,i,pools){
   const proof=sim.pieces[i]||[];
   const credit=b=>Math.min(b.shaft.match/.85,b.head.gain*3);
   proof.sort((a,b)=>credit(b)-credit(a));
-  const solid=!!proof.length&&credit(proof[0])>=1;
-  const base={proof,solid,exact,rest:false,probes:[],unsure:false};
+  const possible=proof.filter(b=>credit(b)>=1);
+  // Un câștig mic poate veni de la o urmă învecinată. Dacă și desenul
+  // întreg are sprijin slab, cerem confirmare majoritară a contribuției
+  // capului, prin suprapunere sau prin reducerea distanței.
+  const support=noteTrials.length?sim.best(noteTrials).details?.support??0:0;
+  const disputed=possible.length>0&&support<2/3&&
+    possible.every(b=>Math.max(b.head.match,b.head.gain)<.5);
+  const solid=possible.length>0&&!disputed;
+  const base={proof,solid,exact,rest:false,probes:[],unsure:false,disputed};
   if(exact||solid)return base;
-  return compareFamilies(sim,i,base,noteTrials,l,r,w,s)
+  const result=compareFamilies(sim,i,base,noteTrials,l,r,w,s);
+  if(disputed)result.unsure=true;
+  return result
 }
 
 function probeBase(sim,i){
@@ -2550,6 +2559,7 @@ function readIsolated(img,ys){
     if(q.unknown)return 'Niciun desen complet nu explică suficient cerneala. Păstrez semnul de întrebare.';
     if(q.exact||q.solid)return 'Capul și tija au sprijin în desen. Păstrez familia notelor și exclud pauzele.';
     if(!sim.poses[i]?.length)return 'Aici nu am găsit o tijă. Am desenat pauzele pe aceeași zonă de cerneală.';
+    if(q.disputed)return 'Tija se potrivește, dar contribuția capului rămâne sub jumătate la ambele verificări. Am încercat și pauzele. Verifică semnul.';
     if(q.unsure)return 'Nota și pauza rămân greu de separat. Durate egale nu pot decide între ele.';
     return q.rest?'Pătrimea nu explică suficient desenul. O pauză se potrivește mai bine.':
       'După compararea desenelor, păstrez ipoteza de notă.';
