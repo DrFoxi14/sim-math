@@ -95,7 +95,15 @@
   font: 14px/1.55 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: #f7f9fa; border: 1px solid #c4ccd2; border-radius: 6px; }
 .dim { color: var(--muted); }
 #grammarState.bad { color: #b3202c; }
-  #result { padding: 12px 14px; }
+  #result, #things { padding: 12px 14px; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .tiles figure { margin: 0; flex: 1 1 130px; max-width: 220px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; text-align: center; font-size: 14px; }
+  .tiles figure.ask { border: 2px solid #7a4bd0; }
+  .tiles canvas { display: block; height: 76px; width: auto; max-width: 100%; margin: 0 auto 6px; }
+  .tiles b { display: block; font-size: 17px; margin-top: 4px; }
+  .plus { color: #11703e; } .minus { color: #b3202c; }
+  #equation { font-size: 17px; margin: 4px 0 0; }
+  .doubt { display: block; margin-top: 6px; color: #8a5200; font-size: 15px; }
   #print { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto 10px; border: 1px solid var(--line); background: #fff; }
   details { margin-top: 12px; }
   summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
@@ -123,6 +131,8 @@
     <select id="style">
       <option value="hand">Scris de mână</option>
       <option value="messy">Scris grăbit</option>
+      <option value="three">Pătrime, doime și o chestie</option>
+      <option value="ugly">Foarte urât: o chestie</option>
       <option value="print">Tipar curat</option>
       <option value="draw">Desenez eu</option>
     </select>
@@ -160,6 +170,12 @@
   </section>
 </main>
 
+<section class="panel" id="things" hidden>
+  <div class="head"><h2>Socoteala cu chestii</h2><span class="note">pătrime, plus sau minus chestii</span></div>
+  <div class="tiles" id="tiles"></div>
+  <p id="equation"></p>
+</section>
+
 <section class="panel" id="result" hidden>
   <div class="head"><h2>Ce a înțeles, scris de tipar</h2><span class="note" id="resultNote"></span></div>
   <canvas id="print" width="960" height="320" role="img" aria-label="Măsura citită, redesenată de tipar"></canvas>
@@ -176,7 +192,8 @@
   <div class="glyphs" id="glyphs"></div>
   <div class="controls">
     <button class="small" id="btnBasic">4 simboluri</button>
-    <button class="small" id="btnWide">12 simboluri</button>
+    <button class="small" id="btnRests">6, cu pauze</button>
+    <button class="small" id="btnWide">16 simboluri</button>
   </div>
   <details><summary>Vezi sau schimbă comenzile MusicXML</summary>
     <p class="note">Etichetele din <code>&lt;note&gt;</code> sunt MusicXML standard. <code>&lt;simbol&gt;</code> doar le dă un nume. Ce „chestii” lasă fiecare comandă află simulatorul singur, desenând-o.</p>
@@ -235,12 +252,20 @@ const Copyist = (() => {
     print: { j: 0,   tilt: 0 },
     hand:  { j: 1,   tilt: 3.5 },
     messy: { j: 1.8, tilt: 15 },
+    ugly:  { j: 1.8, tilt: 15, ugly: true },
+    three: { j: 1.8, tilt: 15, ugly: true, three: true },
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const int = (a, b) => Math.floor(rnd(a, b + 1));
   const pick = a => a[int(0, a.length - 1)];
 
-  function compose(symbols) {
+  function compose(symbols, ugly, three) {
+    if (three) {
+      const set = ['patrime', 'doime', 'pauza_patrime'].map(n => symbols.find(c => c.name === n));
+      if (set.some(c => !c)) throw Error('Exemplul are nevoie de comenzile patrime, doime și pauza_patrime.');
+      return set.map(c => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    }
+    if (ugly && !symbols.some(c => c.rest)) throw Error('Pentru o chestie fără tijă, alege un set de comenzi cu pauze.');
     for (let tries = 0; tries < 5000; tries++) {
       const out = [];
       let beat = 0, stems = 0;
@@ -251,7 +276,7 @@ const Copyist = (() => {
         const c = pick(fits);
         out.push(c); beat += c.total; stems += c.durations.length;
       }
-      if (beat === 4 && new Set(out).size >= Math.min(2, symbols.length)) return out;
+      if (beat === 4 && new Set(out).size >= Math.min(2, symbols.length) && out.some(c => !c.rest) && (!ugly || out.filter(c => c.rest).length === 1)) return out;
     }
     throw Error('Din simbolurile acestea nu pot compune o măsură de 4/4 cu cel mult 8 bețe.');
   }
@@ -320,9 +345,27 @@ const Copyist = (() => {
       x1 - (from < to ? air : 0) + rnd(-2.5, 2.5) * j * f, y1, 'butt');
   }
 
+  // Pauze, în câteva feluri în care le scriu oamenii. `ugly` = o mâzgăleală: se vede doar că e o chestie.
+  const REST = {
+    half: [[[-.6, -.2], [.6, -.2], [.6, 0], [-.6, 0], [-.6, .2], [.6, .2]]],
+    quarter: [[[-.2, -1.3], [.4, -.6], [-.3, -.1], [.5, .6], [-.1, .5], [-.2, .9], [.2, 1.3]], [[-.3, -1.2], [.5, -.9], [-.3, .0], [.5, .1], [-.4, 1.2]], [[-.1, -1.3], [.3, -.8], [-.3, -.4], [.4, .2], [-.3, .5], [-.1, 1.1], [.4, 1.2]]],
+    eighth: [[[-.3, -.6], [-.45, -.75], [-.25, -.85], [-.2, -.6], [-.4, -.55], [0, -.4], [.5, -.8], [.1, .9]], [[-.4, -.8], [-.3, -.4], [.1, -.4], [.5, -.8], [.0, 1]]],
+    '16th': [[[-.1, -1.1], [-.25, -1.2], [-.1, -1.3], [.1, -.9], [.6, -1.3], [.3, -.2], [-.1, .0], [-.4, -.1], [-.3, -.3], [-.1, .0], [.3, -.2], [-.1, 1.4]]],
+  };
+  function rest(ctx, type, cx, cy, j, ugly) {
+    let p;
+    if (ugly) { const n = int(7, 11), h = rnd(.8, 1.25); p = Array.from({ length: n }, (_, i) => [(i % 2 ? 1 : -1) * rnd(.1, .8), (i / (n - 1) * 2 - 1) * h + rnd(-.45, .45)]); }
+    else if (!j) { engraveRest(ctx, SP, type, { x: cx, y: cy }); return; }
+    else p = pick(REST[type]).map(([x, y]) => [x + rnd(-.07, .07) * j, y + rnd(-.07, .07) * j]);
+    ctx.lineWidth = rnd(3.4, 5); ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(cx + p[0][0] * SP, cy + p[0][1] * SP);
+    for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(cx + p[i][0] * SP, cy + p[i][1] * SP, cx + (p[i][0] * .7 + p[i + 1][0] * .3) * SP, cy + (p[i][1] * .7 + p[i + 1][1] * .3) * SP);
+    ctx.lineTo(cx + p[p.length - 1][0] * SP, cy + p[p.length - 1][1] * SP); ctx.stroke();
+  }
+
   function draw(canvas, style, symbols, onAnswers) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const { j, tilt } = STYLES[style], cmds = compose(symbols);
+    const { j, tilt, ugly, three } = STYLES[style], cmds = compose(symbols, ugly, three);
     drawPaper(ctx, YS);
     ctx.fillStyle = ctx.strokeStyle = '#000';
 
@@ -331,6 +374,12 @@ const Copyist = (() => {
     const answers = [];
     let x = 138, slot = 0;
     for (const c of cmds) {
+      if (c.rest) {
+        const w = width[slot++] * unit;
+        rest(ctx, c.rest, x + w * .4 + rnd(-4, 4) * j, c.rest === 'half' && !ugly ? YS[2] - .25 * SP : YS[2] + rnd(-5, 5) * j, j, ugly);
+        x += w; answers.push({ name: c.name, steps: [] });
+        continue;
+      }
       const count = name => c.parts.filter(p => p.name === name).length;
       const flags = count('steag'), bars = c.parts.filter(p => p.name === 'bara'), steps = [];
       const beams = Math.max(0, ...bars.map(p => p.level + 1));
@@ -422,6 +471,29 @@ const PRIMITIVES = Object.freeze({
   },
 });
 
+// Simbolurile fără tijă, tot de tipar. Centrate în (0, 0), măsurate în spații de portativ.
+const bulb = (c, s, x, y) => { c.beginPath(); c.arc(x * s, y * s, .21 * s, 0, Math.PI * 2); c.fill(); };
+const hook = (c, s, x, y) => { bulb(c, s, x - .33, y); c.beginPath(); c.moveTo((x - .4) * s, (y + .12) * s); c.quadraticCurveTo((x + .05) * s, (y + .37) * s, (x + .48) * s, (y - .16) * s); c.stroke(); };
+const RESTS = Object.freeze({
+  half(c, s) { c.fillRect(-.6 * s, -.25 * s, 1.2 * s, .5 * s); },
+  quarter(c, s) {
+    c.beginPath(); c.moveTo(-.3 * s, -1.45 * s); c.lineTo(.4 * s, -.6 * s);
+    c.quadraticCurveTo(-.05 * s, -.1 * s, .48 * s, .75 * s); c.quadraticCurveTo(-.3 * s, .5 * s, .12 * s, 1.45 * s);
+    c.quadraticCurveTo(-.85 * s, .75 * s, -.02 * s, .48 * s); c.lineTo(-.45 * s, -.08 * s); c.quadraticCurveTo(.12 * s, -.6 * s, -.3 * s, -1.45 * s); c.fill();
+  },
+  eighth(c, s) { hook(c, s, 0, -.62); c.beginPath(); c.moveTo(.48 * s, -.78 * s); c.lineTo(0, .95 * s); c.stroke(); },
+  '16th'(c, s) { hook(c, s, .1, -1.1); hook(c, s, -.17, -.1); c.beginPath(); c.moveTo(.58 * s, -1.26 * s); c.lineTo(-.1 * s, 1.45 * s); c.stroke(); },
+});
+
+// O pauză la locul (x, y), cu mărimea k, lățimea a și înclinarea l.
+function engraveRest(ctx, sp, type, { x, y, k = 1, a = 1, l = 0 }) {
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineWidth = .14 * sp; ctx.lineCap = 'round';
+  ctx.transform(a * k, 0, l * k, k, x, y);
+  RESTS[type](ctx, sp);
+  ctx.restore();
+}
+
 // Desenul de tipar al unui simbol: tije, capete, apoi restul. Folosit și la probe, și la rezultat.
 function engrave(ctx, sp, notes, ring, extras = []) {
   ctx.fillStyle = ctx.strokeStyle = '#000';
@@ -456,7 +528,10 @@ const GRAMMARS = (() => {
     symbol('optime_doua_saisprezecimi', note('eighth', beam(1, 'begin')), note('16th', beam(1, 'continue'), beam(2, 'begin')), note('16th', beam(1, 'end'), beam(2, 'end'))),
     symbol('patru_optimi_legate', note('eighth', beam(1, 'begin')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'end'))),
   ];
-  return Object.freeze({ basic: basic.join('\n'), wide: wide.join('\n') });
+  const pause = type => `  <note><rest/><type>${type}</type></note>`;
+  const rests = [...basic, symbol('pauza_patrime', pause('quarter')), symbol('pauza_optime', pause('eighth'))];
+  wide.push(symbol('pauza_doime', pause('half')), symbol('pauza_patrime', pause('quarter')), symbol('pauza_optime', pause('eighth')), symbol('pauza_saisprezecime', pause('16th')));
+  return Object.freeze({ basic: basic.join('\n'), rests: rests.join('\n'), wide: wide.join('\n') });
 })();
 
 const TYPES = Object.freeze({ half: [2, 0], quarter: [1, 0], eighth: [1 / 2, 1], '16th': [1 / 4, 2], '32nd': [1 / 8, 3] });   // durată, steaguri
@@ -471,17 +546,24 @@ function parseGrammar(text) {
     if (!/^[\p{L}\d_]+$/u.test(name)) throw Error('Fiecare <simbol> are nevoie de un nume făcut din litere, cifre și „_”.');
     const xml = kids(el, 'note').map(note => {
       const type = kids(note, 'type')[0]?.textContent.trim(), ratio = kids(note, 'time-modification')[0];
+      const rest = kids(note, 'rest').length > 0;
       if (type === 'whole') fail('nota întreagă nu are tijă, iar simulatorul găsește notele după tije.');
       if (!Object.hasOwn(TYPES, type)) fail(`<type> trebuie să fie ${Object.keys(TYPES).join(', ')}.`);
       const times = ratio && ['actual-notes', 'normal-notes'].map(t => Number(kids(ratio, t)[0]?.textContent));
       if (times && !times.every(t => t > 0)) fail('<time-modification> are nevoie de <actual-notes> și <normal-notes>.');
       const beams = kids(note, 'beam').map(b => ({ number: Number(b.getAttribute('number') || 1), value: b.textContent.trim() })).sort((a, b) => a.number - b.number);
-      return { type, dots: kids(note, 'dot').length, times, beams };
+      return { type, dots: kids(note, 'dot').length, times, beams, rest };
     });
     const n = xml.length, parts = [];
     if (!n) fail('nu are nicio <note>.');
     if (xml.some(x => x.dots > 1)) fail('știu să desenez un singur punct.');
     if (new Set(xml.map(x => x.type === 'half')).size > 1) fail('doimile nu se leagă cu alte note.');
+    if (xml.some(x => x.rest)) {
+      if (n > 1 || xml[0].dots || xml[0].beams.length) fail('o pauză stă singură, fără punct și fără bară.');
+      if (!Object.hasOwn(RESTS, xml[0].type)) fail(`pot desena pauze de ${Object.keys(RESTS).join(', ')}.`);
+      const total = TYPES[xml[0].type][0] * (xml[0].times ? xml[0].times[1] / xml[0].times[0] : 1), head = { name: 'pauza', prim: { ring: 0 }, from: 0, to: 0, level: 0 };
+      return { name, xml, rest: xml[0].type, durations: [total], parts: [head], head, extras: [], total };
+    }
     const add = (prim, from, to, more) => parts.push({ name: prim, prim: PRIMITIVES[prim], from, to, level: 0, ...more });
     add(xml[0].type === 'half' ? 'inel' : 'cap', 0, n - 1);
     xml.forEach((x, k) => {
@@ -509,7 +591,7 @@ function parseGrammar(text) {
   });
   if (!symbols.length) throw Error('Nu am găsit niciun <simbol nume="…"> cu <note> în el.');
   if (new Set(symbols.map(c => c.name)).size !== symbols.length) throw Error('Două simboluri au același nume.');
-  const base = symbols.find(c => c.xml.length === 1 && c.xml[0].type === 'quarter' && c.parts.length === 1);
+  const base = symbols.find(c => !c.rest && c.xml.length === 1 && c.xml[0].type === 'quarter' && c.parts.length === 1);
   if (!base) throw Error('Lipsește ipoteza de pornire: un simbol cu o singură notă <type>quarter</type>.');
   return [base, ...symbols.filter(c => c !== base)];
 }
@@ -519,6 +601,13 @@ function toMusicXML(read) {
   const DIV = 24, out = [];
   for (const { cmd, notes } of read) notes.forEach(({ step, up }, k) => {
     const x = cmd.xml[k], p = step + 30;
+    if (cmd.rest) { out.push(`      <note>
+        <rest/>
+        <duration>${Math.round(cmd.total * DIV)}</duration>
+        <voice>1</voice>
+        <type>${x.type}</type>${x.times ? `
+        <time-modification><actual-notes>${x.times[0]}</actual-notes><normal-notes>${x.times[1]}</normal-notes></time-modification>` : ''}
+      </note>`); return; }
     out.push(`      <note>
         <pitch><step>${'CDEFGAB'[p % 7]}</step><octave>${Math.floor(p / 7)}</octave></pitch>
         <duration>${Math.round(cmd.durations[k] * DIV)}</duration>
@@ -555,6 +644,11 @@ function printMeasure(ctx, ys, read) {
   let x = 138, slot = 0;
   drawPaper(ctx, ys);
   for (const { cmd, notes } of read) {
+    if (cmd.rest) {
+      engraveRest(ctx, sp, cmd.rest, { x: x + unit * widths[slot] * .4, y: cmd.rest === 'half' ? ys[2] - .25 * sp : ys[2] });
+      x += unit * widths[slot++];
+      continue;
+    }
     const levels = Math.max(1, ...cmd.extras.map(p => p.level + 1)), up = notes[0].up, s = up ? 1 : -1;
     const drawn = notes.map(({ step }) => {
       const cx = x + unit * widths[slot] * .4, y = ys[4] - step * sp / 2, sx = cx + s * .48 * sp;
@@ -613,7 +707,21 @@ const OPEN = 1;       // raza golului din inelul meu, cel puțin, în pixeli
 const END = .35;      // capul poate urca pe tijă cel mult atât din ea
 const MINSHORT = 1.3; // ...iar dacă nu găsesc nicio tijă, încerc și de la atât
 const SPECK = 30;     // sub atâția pixeli, o pată e praf
+const ALIKE = 200;    // cât contează că pauza seamănă mai bine decât nota (pe scară logaritmică)
+const VAGUE = 120;    // ...iar între o pauză și alta, mult mai puțin: acolo hotărăște suma
+const MORE = 60;      // pauza e o singură chestie: fiecare bucată în plus costă
+const EVEN = 1.23;    // ...de la raportul acesta în jos câștigă pauza
+const BASE = 50;      // dacă nota explică bine desenul, pauza trebuie să semene mult mai bine
+const KEEP = .6;      // ...fiindcă plătește și ea o parte din costul notei
+const SOLO = 60;      // o chestie fără tijă, explicată de un singur simbol
+const FAR = .075;     // peste atâta depărtare (din înălțimea ei), nicio formă nu seamănă cu chestia
+const CAP = 260;      // peste atât, o explicație e la fel de proastă ca oricare alta...
+const TWIN = 35;      // sub diferența asta, două simboluri la fel de lungi rămân îndoielnice
+const SLOPE = .4;     // ...sau aproape, și decide suma
 const PX = Object.freeze({ EMPTY: 0, MATCH: 1, NEAR: 2, RED: 3, BLUE: 4, PAPER: 5, THING: 6 });
+
+// Locul unei chestii încă neidentificate.
+const UNKNOWN = Object.freeze({ name: 'chestie', xml: [], durations: [0], parts: [], head: { name: '', prim: { ring: 0 } }, extras: [], total: 0 });
 
 class Simulator {
   constructor(imageData, staffYs, tolerance, symbols) {
@@ -631,6 +739,9 @@ class Simulator {
     this.target = Simulator.dark(imageData).map((v, i) => v && !this.paper[i] ? 1 : 0);
     this.ink = [];
     this.target.forEach((v, i) => { if (v) this.ink.push(i); });
+    this.all = this.ink;                             // `ink` rămâne fără chestiile libere
+    this.rests = symbols.filter(c => c.rest);
+    this.solos = symbols.filter(c => !c.rest && c.durations.length === 1 && !c.xml[0].dots);
     this.disc = this.discOf(this.R);
     this.wide = this.discOf(this.R + .9);           // la scădere iert ceva mai mult
     this.fine = this.discOf(1);
@@ -948,6 +1059,7 @@ class Simulator {
     for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > 1.8 * sp)) kept.push(r);
     kept.sort((a, b) => mid(a) - mid(b));
     this.stems = kept.map(r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } }));
+    const free = this.loose();
     this.share();
     for (const s of this.stems) {
       const before = this.renders;
@@ -955,8 +1067,118 @@ class Simulator {
       s.tried = this.renders - before;
       s.note = s.ways.slice().sort((a, b) => a.fit - b.fit)[0];
     }
+    this.stems = [...this.stems, ...free].sort((a, b) => a.line.x + a.line.tipX - b.line.x - b.line.tipX);
     this.phase = 'quarters';
     return { type: 'stems', stems: this.stems };
+  }
+
+  // Bucățile din care e făcută o pată. Liniile portativului nu o taie.
+  pieces(ink) {
+    const { W, paper } = this, left = new Set(ink), out = [];
+    for (const s of ink) {
+      if (!left.delete(s)) continue;
+      const px = [s];
+      for (let h = 0; h < px.length; h++) for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
+        let p = px[h] + o;
+        for (let n = 0; paper[p] && n < 4 && Math.abs(o) > 1; n++) p += o > 0 ? W : -W;
+        if (left.delete(p)) px.push(p);
+      }
+      if (px.length >= SPECK) out.push(px);
+    }
+    return out;
+  }
+
+  // Chestiile libere: pete care nu ating și nu însoțesc nicio tijă. Petele apropiate
+  // între ele sunt o singură chestie. Ce sunt, se hotărăște mai târziu.
+  loose() {
+    const { W, sp } = this, blobs = [];
+    if (!this.rests.length) return [];
+    const reach = p => { const x = p % W, y = (p - x) / W; return Math.min(1e9, ...this.stems.map(({ line: n }) => {
+      const dx = n.tipX - n.x, dy = n.tipY - n.y, t = Math.max(0, Math.min(1, ((x - n.x) * dx + (y - n.y) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - n.x - t * dx, y - n.y - t * dy); })); };
+    for (const px of this.pieces(this.ink)) {
+      const xs = px.map(p => p % W), ys = px.map(p => Math.floor(p / W));
+      let near = 1e9;
+      for (let i = 0; i < px.length; i += 3) near = Math.min(near, reach(px[i]));
+      blobs.push({ px, near, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+    }
+    const out = [];
+    for (const b of blobs.filter(b => b.near > 1.5 * sp && b.px.length >= SPECK).sort((a, b) => a.x0 - b.x0)) {
+      const a = out[out.length - 1];
+      if (a && b.x0 - a.x1 < .5 * sp) { a.px.push(...b.px); a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); }
+      else out.push({ ...b, px: [...b.px] });
+    }
+    const free = out.filter(b => b.px.length > .25 * sp * sp).map(b => {
+      const x = (b.x0 + b.x1) / 2, line = { x, y: Math.max(b.y1, b.y0 + 4), tipX: x, tipY: b.y0 };
+      return { free: true, ink: b.px, blobs: [], ways: [], len: 0, tried: 0, line, note: { ...line, up: true, side: 0, head: .01, hx: 0, hy: 0, round: 1, rot: 0 } };
+    });
+    const gone = new Set(free.flatMap(f => f.ink));
+    if (gone.size) this.ink = this.ink.filter(p => !gone.has(p));
+    return free;
+  }
+
+  // Puncte rare din desenul unui simbol, în spații de portativ, centrate.
+  outline(key, paint) {
+    const cache = this.outlines ??= new Map();
+    if (cache.has(key)) return cache.get(key);
+    const { sp } = this, size = Math.ceil(8 * sp), cv = document.createElement('canvas'), out = [];
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.translate(size / 2, size / 2); ctx.fillStyle = ctx.strokeStyle = '#000';
+    paint(ctx);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    for (let i = 0; i < size * size; i++) if (data[i * 4 + 3] > 115) out.push([(i % size - size / 2) / sp, (Math.floor(i / size) - size / 2) / sp]);
+    const step = Math.max(1, Math.floor(out.length / 110)), some = out.filter((_, i) => i % step === 0);
+    cache.set(key, some);
+    return some;
+  }
+
+  // Cât de departe rămâne un simbol de tipar de o pată, după ce îi caut locul, mărimea și
+  // înclinarea: distanța medie dus-întors, în părți din înălțimea petei. Forma nu se îndoaie.
+  likeness(px, shape) {
+    const { W } = this, skip = Math.max(1, Math.floor(px.length / 110)), ink = [];
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, top = 1e9, low = -1e9;
+    px.forEach((p, i) => { const x = p % W, y = (p - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i % skip === 0) ink.push([x, y]); });
+    for (const [, y] of shape) { top = Math.min(top, y); low = Math.max(low, y); }
+    const h = Math.max(y1 - y0, x1 - x0, 1), k0 = h / Math.max(low - top, 1), mine = new Float64Array(shape.length);
+    const val = q => {
+      const at = shape.map(([x, y]) => [q.x + (x * q.a + q.l * y) * q.k, q.y + y * q.k]);
+      let a = 0, b = 0;
+      mine.fill(1e9);
+      for (const [x, y] of ink) {
+        let best = 1e9;
+        for (let j = 0; j < at.length; j++) { const d = (at[j][0] - x) ** 2 + (at[j][1] - y) ** 2; if (d < best) best = d; if (d < mine[j]) mine[j] = d; }
+        a += Math.sqrt(best);
+      }
+      for (const d of mine) b += Math.sqrt(d);
+      return (a / ink.length + b / at.length) / 2 / h;
+    };
+    const q = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: k0, a: 1, l: 0 };
+    let v = val(q);
+    for (const scale of [1, .5, .25])
+      for (const [key, step, lo, hi] of [['x', .1 * h, -1e9, 1e9], ['y', .1 * h, -1e9, 1e9], ['k', .1 * k0, .7 * k0, 1.3 * k0], ['a', .2, .6, 1.8], ['l', -.15, -.7, .4]])
+        for (const dir of [1, -1]) for (;;) {
+          const old = q[key], next = Math.max(lo, Math.min(hi, old + dir * step * scale));
+          if (next === old) break;
+          q[key] = next;
+          const w = val(q);
+          if (w >= v - 1e-6) { q[key] = old; break; }
+          v = w;
+        }
+    return { far: v, pose: { ...q, k: q.k / this.sp } };
+  }
+
+  // Aceeași întrebare pentru toate comenzile dintr-o bucată: cu ce seamănă pata asta?
+  alike(i) {
+    const s = this.stems[i], { sp } = this;
+    if (s.alike) return s.alike;
+    const rests = new Map(this.rests.map(c => [c, this.likeness(s.ink, this.outline(c.name, ctx => RESTS[c.rest](Object.assign(ctx, { lineWidth: .14 * sp, lineCap: 'round' }), sp)))]));
+    let note = Infinity;
+    if (!s.free) for (const c of this.solos) for (const up of [1, -1]) for (const head of [.8, 1.3]) {
+      const n = { x: 0, y: up * 1.6 * sp, tipX: 0, tipY: -up * 1.6 * sp, side: -up, head, hx: 0, hy: 0, round: .7, rot: -.35 };
+      note = Math.min(note, this.likeness(s.ink, this.outline(`${c.name}${up}${head}`, ctx => engrave(ctx, sp, [n], c.head.prim.ring, c.extras))).far);
+    }
+    return s.alike = { rests, note, more: Math.max(0, this.pieces(s.ink).length - 1), rest: Math.min(...[...rests.values()].map(r => r.far)) };
   }
 
   // Fiecare pixel din țintă ține de un băț: pe coloane, dar o pată întreagă care ține de
@@ -1034,15 +1256,46 @@ class Simulator {
   stepQuarters() {
     const before = this.ink.length, cmd = this.symbols[0];
     this.base = this.stems.map((s, i) => {
+      if (s.free) return this.unknown(i);
       const things = this.extract(this.ink, [s.note], i, i);
       return this.priced(cmd, i, [s.note], { things, doubt: null }, { cost: 0, pairs: [] }, 0);
     });
     this.bridges = [];
-    for (let k = 0; k + 1 < this.stems.length; k++)
+    for (let k = 0; k + 1 < this.stems.length; k++) if (!this.stems[k].free && !this.stems[k + 1].free)
       for (const t of this.extract(this.ink, [this.stems[k].note, this.stems[k + 1].note], k, k + 1)) if (t.gap !== null) this.bridges.push({ ...t, k });
     this.program = this.base;
     this.phase = 'resolve';
     return { type: 'quarters', before, total: this.totals(), zones: this.base, bridges: this.bridges };
+  }
+
+  // O chestie despre care nu știu încă nimic: nu durează nimic și nu explică nimic.
+  unknown(i) {
+    const { note, ink } = this.stems[i];
+    return { cmd: UNKNOWN, at: [i], notes: [note], half: 0, loose: 1, hollow: 0, red: 0, blue: ink.length, gray: 0, bald: 0, hole: 0, err: ink.length, gone: new Set(),
+      pairs: [], missing: 0, off: 0, things: [], doubt: null, mine: [], cost: 2 * CAP };
+  }
+
+  // Un simbol fără tijă: toată pata e o singură chestie. `ref` = cea mai bună notă de aici.
+  loner(cmd, i, ref) {
+    const s = this.stems[i], { rests, note, rest, more } = this.alike(i), { far, pose } = rests.get(cmd);
+    const sure = Math.max(0, Math.min(1, 2 - 2 * rest / FAR));             // 0 = nu seamănă cu nimic: desenul tace
+    const cost = s.free ? SOLO + sure * VAGUE * Math.log(far / rest) + 400 * rest : Math.max(10, ref.cost + ALIKE * Math.log(rest / note / EVEN) + MORE * more) + VAGUE * Math.log(far / rest);
+    return { ...this.unknown(i), cmd, loose: ref ? ref.loose : 0, blue: 0, err: 0, gone: new Set(s.ink), far, pose, note, odd: s.free && !sure, cost };
+  }
+
+  // Toate comenzile încercate la bățul i. Când nimic nu seamănă, costurile se adună sub
+  // același plafon: desenul nu mai are ce spune și rămâne suma.
+  tryAll(i) {
+    const s = this.stems[i], out = this.symbols.map(cmd => cmd.rest ? null : this.candidate(cmd, i));
+    const solo = out.filter(c => c && !c.skip && c.at.length === 1), ref = solo.length ? { cost: Math.min(...solo.map(c => c.cost)), loose: Math.min(...solo.map(c => c.loose)) } : null;
+    this.symbols.forEach((cmd, k) => { if (cmd.rest) out[k] = this.loner(cmd, i, ref); });
+    const flat = c => {
+      const top = c && !c.skip ? CAP * c.at.length : Infinity;
+      if (top < c?.cost) c.cost = top + SLOPE * (c.cost - top);
+    };
+    for (const c of out) { flat(c); flat(c.doubted); }
+    if (!s.free && Math.min(...out.filter(c => !c.skip).map(c => c.cost)) >= CAP) for (const c of out) c.odd = true;
+    return out;
   }
 
   // Costul unei citiri: chestiile împerecheate dispar, restul cernelii trebuie explicat de pătrime.
@@ -1071,11 +1324,11 @@ class Simulator {
     while (this.cursor < this.stems.length) {
       const i = this.cursor++, here = this.base[i], old = this.program;
       const spans = this.bridges.filter(b => b.k === i || b.k === i - 1);
-      if (!here.err && !here.things.length && !spans.length && here.hole === 0) {
+      if (!here.err && !here.things.length && !spans.length && here.hole === 0 && !(this.rests.length && this.alike(i).rest * 1.1 < this.alike(i).note * EVEN)) {
         this.cands[i] = [here]; this.extend(i, here); clean.push(i); this.settle(); continue;
       }
       const inside = old.some(p => p.at.includes(i) && p.at[0] < i), before = this.totals().err;
-      const candidates = this.symbols.map(cmd => this.candidate(cmd, i));
+      const candidates = this.tryAll(i);
       const tested = this.cands[i] = candidates.filter(c => !c.skip);
       for (const c of tested) {
         c.whole = [...this.paths[i].items, c, ...this.base.slice(i + c.at.length)].reduce((s, p) => s + p.cost, 0);
@@ -1098,6 +1351,7 @@ class Simulator {
   candidate(cmd, i) {
     const n = cmd.durations.length, j = i + n - 1, ring = cmd.head.prim.ring;
     const at = cmd.durations.map((_, k) => i + k);
+    if (at.some(k => this.stems[k]?.free)) return { cmd, at, skip: 'chestia nu are tijă' };
     if (j >= this.stems.length) return { cmd, at, skip: 'nu mai sunt destule bețe în dreapta' };
     const sets = n === 1 ? this.stems[i].ways.map(w => [w])
       : [true, false].flatMap(up => [1, 3].map(strict => at.map(k => this.stems[k].ways.filter(w => w.up === up && w.strict === strict).sort((a, b) => a.fit - b.fit)[0])));
@@ -1148,16 +1402,23 @@ class Simulator {
   // Cea mai ieftină citire cu suma exact 4. O accept doar dacă explică desenul aproape la
   // fel de bine ca prima (cel mult TRUST în plus; o chestie lăsată neexplicată costă și ea
   // TRUST). Altfel rămâne prima, cu suma greșită la vedere.
+  // Altă comandă la fel de lungă și aproape la fel de bună: între ele suma nu poate alege.
+  twin(c) {
+    if (c.cmd === UNKNOWN || c.at.length > 1) return null;
+    return (this.cands[c.at[0]] || []).filter(o => !o.skip && o.at.length === 1 && o.cmd !== c.cmd && o.cmd.total === c.cmd.total && o.cost < c.cost + TWIN)
+      .sort((a, b) => a.cost - b.cost)[0] || null;
+  }
+
   recheck() {
     const sum = Simulator.sum(this.program), old = this.program, n = this.stems.length;
-    if (sum === 4 || !n) return null;
+    if (sum === 4 && !old.some(p => p.cmd === UNKNOWN) || !n) return null;
     const single = old.flatMap(p => p.pairs.filter(([t]) => t.gap === null && t.layers.length === 1 && t.tu > .5).map(([t]) => t.size / (t.share || 1))).sort((a, b) => a - b);
     if (single.length) this.big = 1.5 * single[single.length - 1 >> 1];
     const suspects = [], seen = new Set(), price = c => c.cost + TRUST * c.loose, cost = old.reduce((s, p) => s + price(p), 0), key = x => x.toFixed(4);
     const nodes = Array.from({ length: n + 1 }, () => new Map());
     nodes[0].set(key(0), { cost: 0, sum: 0, items: [] });
     for (let i = 0; i < n; i++) {
-      const again = this.symbols.map(cmd => this.candidate(cmd, i)).filter(c => !c.skip);
+      const again = this.tryAll(i).filter(c => !c.skip);
       const options = [...old.filter(p => p.at[0] === i), ...again, ...again.map(c => c.doubted).filter(Boolean)];
       for (const { doubt } of options) if (doubt && !seen.has(doubt.thing.px[0])) { seen.add(doubt.thing.px[0]); suspects.push({ ...doubt, at: i + doubt.thing.at }); }
       for (const s of nodes[i].values()) for (const c of options) {
@@ -1195,6 +1456,8 @@ class Simulator {
     const { target, paper, near } = this, out = new Uint8Array(this.W * this.H);
     for (let i = 0; i < out.length; i++) out[i] = paper[i] ? PX.PAPER : target[i] ? PX.BLUE : PX.EMPTY;
     for (const p of program) {
+      if (p.cmd.rest) { for (const i of p.gone) out[i] = PX.THING; continue; }
+      if (p.cmd === UNKNOWN) continue;
       const ink = this.render(p.notes, p.cmd.head.prim.ring);
       for (const i of ink) for (const o of this.disc) if (out[i + o] === PX.BLUE) out[i + o] = PX.NEAR;
       for (const i of ink) out[i] = target[i] ? PX.MATCH : near[i] ? PX.NEAR : PX.RED;
@@ -1207,17 +1470,24 @@ class Simulator {
   ownMap(c) {
     const out = new Uint8Array(this.W * this.H);
     for (let i = 0; i < out.length; i++) if (this.paper[i]) out[i] = PX.PAPER;
+    if (c.cmd.rest) {
+      this.ctx.clearRect(0, 0, this.W, this.H);
+      engraveRest(this.ctx, this.sp, c.cmd.rest, c.pose);
+      const { data } = this.ctx.getImageData(0, 0, this.W, this.H);
+      for (let i = 0; i < out.length; i++) if (data[i * 4 + 3] > 115 && !this.paper[i]) out[i] = PX.THING;
+      return out;
+    }
     for (const i of this.render(c.notes, c.cmd.head.prim.ring, c.cmd.extras)) out[i] = PX.NEAR;
     for (const t of c.mine || []) for (const i of t.px) out[i] = PX.THING;
     return out;
   }
 
   reading() {
-    return this.program.map(p => ({ name: p.cmd.name, cmd: p.cmd, steps: p.notes.map(n => this.stepOf(n)), notes: p.notes.map(n => ({ step: this.stepOf(n), up: n.up })) }));
+    return this.program.map(p => ({ name: p.cmd.name, cmd: p.cmd, steps: p.cmd.rest || p.cmd === UNKNOWN ? [] : p.notes.map(n => this.stepOf(n)), notes: p.notes.map(n => ({ step: this.stepOf(n), up: n.up })) }));
   }
 
   totals() {
-    if (!this.program.length) return { red: 0, blue: this.ink.length, err: this.ink.length };
+    if (!this.program.length) return { red: 0, blue: this.all.length, err: this.all.length };
     const red = this.program.reduce((s, p) => s + p.red, 0), blue = this.program.reduce((s, p) => s + p.blue, 0);
     return { red, blue, err: red + blue };
   }
@@ -1280,7 +1550,7 @@ function examine(style, tolerance, symbols) {
   const $ = id => document.getElementById(id);
   const targetCanvas = $('target'), simCtx = $('sim').getContext('2d'), log = $('log');
   const COLORS = [[255, 255, 255], [20, 24, 29], [139, 151, 159], [216, 30, 44], [23, 99, 224], [205, 211, 217], [24, 150, 84]];
-  const STYLE_NAME = { print: 'Tipar curat', hand: 'Scris de mână', messy: 'Scris grăbit' };
+  const STYLE_NAME = { three: 'Pătrime, doime și o chestie', ugly: 'Foarte urât', print: 'Tipar curat', hand: 'Scris de mână', messy: 'Scris grăbit' };
   let symbols = parseGrammar(GRAMMARS.basic), sim, source, timer = null, examRun = 0;
 
   const px = n => `${n} px`, num = x => String(x).replace('.', ',');
@@ -1301,6 +1571,50 @@ function examine(style, tolerance, symbols) {
     ctx.putImageData(img, 0, 0);
   }
 
+  const beats = d => `${num(d)} ${d === 1 ? 'timp' : 'timpi'}`, free = c => sim.stems[c.at[0]].free;
+  const what = k => `${sim.stems[k].free ? 'Chestia' : 'Bățul'} ${k + 1}`;
+
+  // Fiecare simbol ales, scris ca pătrime plus sau minus ce mi-a ieșit la scădere.
+  function formula(c) {
+    if (c.cmd === UNKNOWN) return 'o chestie fără tijă';
+    if (c.cmd.rest) return 'o singură chestie, fără pătrime';
+    const n = c.notes.length, out = [n > 1 ? `${n} pătrimi` : 'pătrime'], plus = (c.mine || []).length;
+    if (c.cmd.head.prim.ring) out.push('<span class="minus">− miezul</span>');
+    if (plus) out.push(`<span class="plus">+ ${plus === 1 ? 'o chestie' : `${plus} chestii`}</span>`);
+    return out.join(' ');
+  }
+
+  function paintThings() {
+    $('things').hidden = !sim.program.length;
+    const open = c => c.cmd === UNKNOWN, lost = sim.program.filter(open).length, known = sim.program.reduce((s, c) => s + c.cmd.total, 0);
+    $('tiles').replaceChildren(...sim.program.map(c => {
+      const fig = open(c) ? document.createElement('figure') : glyph(c.cmd), cap = fig.querySelector('figcaption');
+      if (cap) cap.remove();
+      if (open(c)) { const cv = picture(sim.map(), c.notes); fig.append(cv); }
+      fig.className = open(c) || c.cmd.rest ? 'ask' : '';
+      fig.insertAdjacentHTML('beforeend', `${formula(c)}<b>${open(c) ? '? timpi' : beats(c.cmd.total)}</b>`);
+      return fig;
+    }));
+    const asks = sim.program.filter(c => c.cmd.rest);
+    $('equation').innerHTML = lost ? `Până acum știu ${beats(known)} din 4. ${lost === 1 ? 'Chestia necunoscută trebuie' : 'Chestiile necunoscute trebuie'} să acopere restul de <b>${beats(4 - known)}</b>.`
+      : asks.length === 1 ? solve(asks[0]) : '';
+    if (sim.phase !== 'done') return;
+    for (const c of sim.program) {
+      const t = sim.twin(c);
+      if (t) $('equation').insertAdjacentHTML('beforeend', `<span class="doubt">${what(c.at[0])}: nesigur între <b>${c.cmd.name}</b> și <b>${t.cmd.name}</b>. Durează la fel, deci suma nu le poate deosebi.</span>`);
+    }
+  }
+
+  // Ce spune matematica despre singura chestie fără pătrime din măsură.
+  function solve(c) {
+    const rest = sim.program.filter(p => p !== c).flatMap(p => p.cmd.durations), need = Math.round((4 - rest.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
+    const fits = symbols.filter(x => x.rest && x.total === need);
+    const text = `Chestia = 4${rest.map(d => ` − ${num(d)}`).join('')} = <b>${beats(need)}</b>. `;
+    if (need <= 0 || !fits.length) return text + 'Nicio comandă cu o singură chestie nu durează atât.';
+    return text + `${fits.length === 1 ? 'O singură comandă' : `${fits.length} comenzi`} fără pătrime ${fits.length === 1 ? 'durează' : 'durează'} atât: <b>${fits.map(x => x.name).join(', ')}</b>.`
+      + (fits.includes(c.cmd) ? '' : ` Desenul seamănă însă prea tare cu <b>${c.cmd.name}</b>, așa că nu forțez suma.`);
+  }
+
   function paintSim({ win, leftovers = [] } = {}) {
     const ctx = simCtx, d = sim.totals();
     paintMap(ctx, sim.map());
@@ -1308,7 +1622,11 @@ function examine(style, tolerance, symbols) {
     ctx.textAlign = 'center';
     ctx.font = '600 24px system-ui, sans-serif';
     sim.stems.forEach(({ note: s }, i) => {
-      if (!sim.program.length) {                      // după pasul 1: tijele găsite
+      if (sim.stems[i].free) {
+        ctx.strokeStyle = '#7a4bd0'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+        const xs = sim.stems[i].ink.map(p => p % sim.W), a = Math.min(...xs) - 9;
+        ctx.strokeRect(a, s.tipY - 9, Math.max(...xs) + 9 - a, s.y - s.tipY + 18); ctx.setLineDash([]);
+      } else if (!sim.program.length) {               // după pasul 1: tijele găsite
         ctx.strokeStyle = '#0b7a43'; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.tipX, s.tipY); ctx.stroke();
         const u = sim.sp;
@@ -1329,15 +1647,17 @@ function examine(style, tolerance, symbols) {
     ctx.restore();
     $('score').innerHTML = `${rb(d)} = <b>${px(d.err)}</b>`;
     $('program').textContent = sim.program.length
-      ? sim.program.map(p => `${p.cmd.name}(${p.notes.map(pitch).join(', ')})`).join('  ')
+      ? sim.program.map(p => p.cmd === UNKNOWN ? 'chestie(?)' : p.cmd.rest ? p.cmd.name : `${p.cmd.name}(${p.notes.map(pitch).join(', ')})`).join('  ')
       : 'Nicio comandă desenată încă.';
+    paintThings();
   }
 
   // Simbolul de tipar al unei comenzi, pentru lista de mai jos.
   function glyph(cmd) {
     const fig = document.createElement('figure'), cv = document.createElement('canvas'), sp = 20, n = cmd.durations.length;
     cv.width = 64 + (n - 1) * 46; cv.height = 112;
-    engrave(cv.getContext('2d'), sp, cmd.durations.map((_, k) => ({ x: 32 + k * 46, y: 94, tipX: 32 + k * 46, tipY: 94 - 3.8 * sp, side: -1, head: 1, hx: 0, hy: 0, round: .71, rot: -.35 })), cmd.head.prim.ring, cmd.extras);
+    if (cmd.rest) engraveRest(cv.getContext('2d'), sp, cmd.rest, { x: 32, y: 58 });
+    else engrave(cv.getContext('2d'), sp, cmd.durations.map((_, k) => ({ x: 32 + k * 46, y: 94, tipX: 32 + k * 46, tipY: 94 - 3.8 * sp, side: -1, head: 1, hx: 0, hy: 0, round: .71, rot: -.35 })), cmd.head.prim.ring, cmd.extras);
     const cap = document.createElement('figcaption');
     cap.textContent = cmd.name;
     fig.append(cv, cap);
@@ -1377,14 +1697,16 @@ function examine(style, tolerance, symbols) {
   }
   const list = (things, first) => things.length ? `${things.length === 1 ? 'o chestie' : `${things.length} chestii`}: ${things.map(t => tell(t, first)).join('; ')}` : 'nimic';
 
-  const rest = c => [c.things.length || !c.hollow ? list(c.things, c.at[0]) : '', c.hollow ? 'un cap care seamănă mai bine cu inelul' : ''].filter(Boolean).join(' și ');
+  const rest = c => c.cmd === UNKNOWN ? 'o chestie fără tijă, încă nu știu ce e' : [c.things.length || !c.hollow ? list(c.things, c.at[0]) : '', c.hollow ? 'un cap care seamănă mai bine cu inelul' : ''].filter(Boolean).join(' și ');
 
   // Aceeași măsurătoare după care a decis simulatorul.
-  const duel = c => `<p>Capul: ${c.notes.map((n, k) => { const [full, open] = sim.duel(n, sim.stems[c.at[k]]);
+  const duel = c => free(c) || c.cmd.rest ? '' : `<p>Capul: ${c.notes.map((n, k) => { const [full, open] = sim.duel(n, sim.stems[c.at[k]]);
     return `${c.notes.length > 1 ? `la bățul ${c.at[k] + 1}, ` : ''}plin lasă ${px(full)} nepotriviți, inelul lasă ${px(open)}`; }).join('; ')}.</p>`;
 
   function verdict(c, spans) {
-    const first = c.at[0], out = [];
+    const first = c.at[0], out = [], part = x => `${(100 * x).toFixed(1).replace('.', ',')}%`;
+    if (c.cmd.rest) return `o singură chestie, fără pătrime<br>depărtarea față de desenul meu: ${part(c.far)} din înălțimea ei`
+      + (Number.isFinite(c.note) ? `<br>cea mai apropiată notă rămâne la ${part(c.note)}` : '') + (c.odd ? '<br>nu seamănă cu nimic, deci hotărăște suma' : '');
     for (const [t, b] of c.pairs) {
       const d = sim.apart(t, b);
       out.push(d < .35 ? `✓ ${tell(b, first)}` : `✗ îmi apare ${tell(b, first)}, la om e ${tell(t, first)}`);
@@ -1413,19 +1735,19 @@ function examine(style, tolerance, symbols) {
   const report = {
     stems(r) {
       addEntry('Pasul 1: doar bețele', r.stems.length ? `
-        <p>Am ignorat portativul și am căutat segmente lungi, înclinate cu cel mult 30°. Am găsit <b>${r.stems.length}</b>.
+        <p>Am ignorat portativul și am căutat segmente lungi, înclinate cu cel mult 30°. Am găsit <b>${r.stems.filter(s => !s.free).length}</b>${r.stems.some(s => s.free) ? ` și <b>${r.stems.filter(s => s.free).length}</b> ${r.stems.filter(s => s.free).length === 1 ? 'chestie care nu ține de nicio tijă' : 'chestii care nu țin de nicio tijă'}` : ''}.
         Poziția capului vine din redesenarea bazei (tijă + cap) la ambele capete ale tijei. Tija rămâne fixă.
         Tipul notei nu e decis aici.</p>
-        <ul>${r.stems.map(({ note: s, len, tried }, i) => `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(len)},
+        <ul>${r.stems.map(({ note: s, len, tried, free, ink }, i) => free ? `<li>Chestia ${i + 1}: ${px(ink.length)}, fără tijă. Încă nu știu ce e.</li>` : `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(len)},
           cap la y = ${Math.round(s.y + s.hy * sim.sp)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${tried} desene de probă</li>`).join('')}</ul>`
         : '<p>Nu am găsit niciun băț. Tijele trebuie să fie înclinate cu cel mult 30° și mai lungi de două spații de portativ.</p>');
       paintSim();
     },
 
     quarters(r) {
-      const left = r.zones.flatMap((z, i) => z.things.length || z.hollow ? [`<li>Bățul ${i + 1}: ${rest(z)}</li>`] : []);
+      const left = r.zones.flatMap((z, i) => z.things.length || z.hollow || z.cmd === UNKNOWN ? [`<li>${what(i)}: ${rest(z)}</li>`] : []);
       addEntry('Pasul 2: scad o pătrime de peste tot', `
-        <p>Pun <code>${symbols[0].name}</code> pe toate cele ${r.zones.length} bețe și o scad din desenul omului. Ce rămâne:</p>
+        <p>Pun <code>${symbols[0].name}</code> pe toate cele ${r.zones.filter(z => z.cmd !== UNKNOWN).length} bețe și o scad din desenul omului. Ce rămâne:</p>
         <ul>${left.join('')}${r.bridges.map(t => `<li>${tell(t, t.k).replace(/^una/, 'O chestie')}</li>`).join('')}
         ${left.length || r.bridges.length ? '' : '<li>nimic</li>'}</ul>`);
       paintSim();
@@ -1433,9 +1755,9 @@ function examine(style, tolerance, symbols) {
 
     resolve(r) {
       const n = r.stem + 1, picked = sim.program.includes(r.best), c0 = r.best;
-      const el = addEntry(`Pasul 3: bățul ${n}, de unde vin chestiile?`, `
+      const loner = r.here.cmd === UNKNOWN, el = addEntry(loner ? `Pasul 3: chestia ${n}, ce poate fi?` : `Pasul 3: bățul ${n}, de unde vin chestiile?`, `
         ${cleanNote(r)}
-        <p>După ce scad pătrimea, omului îi rămâne <b>${[...(r.here.things.length || r.here.hollow || !r.spans.length ? [rest(r.here)] : []), ...r.spans.map(t => tell(t, t.k))].join('; ')}</b>. Ce să desenez eu ca să-mi rămână și mie la fel?</p>
+        ${loner ? '<p>Nu are tijă, deci nu e pătrime plus ceva. Desenez fiecare simbol fără tijă și văd cât de aproape ajunge. Între ele, forma contează puțin: suma hotărăște.</p>' : `<p>După ce scad pătrimea, omului îi rămâne <b>${[...(r.here.things.length || r.here.hollow || !r.spans.length ? [rest(r.here)] : []), ...r.spans.map(t => tell(t, t.k))].join('; ')}</b>. Ce să desenez eu ca să-mi rămână și mie la fel?</p>`}
         ${duel(c0)}
         <div class="cands"></div>
         <p>→ ${picked ? 'Aleg' : 'Cea mai bună care începe aici este'} <b><code>${c0.cmd.name}</code></b>${picked ? '' : ', dar citirea găsită mai devreme rămâne mai bună'}.
@@ -1463,8 +1785,8 @@ function examine(style, tolerance, symbols) {
         ${cleanNote(r)}
         <p>${r.suspects.length ? `Pete care pot fi citite și altfel: ${[...new Set(r.suspects.map(d => `${d.kind === 'lipite' ? 'două chestii lipite' : 'o chestie ruptă'} la bățul ${d.at + 1}`))].join(', ')}.`
           : 'Nicio pată nu arată ca două chestii lipite sau ca una ruptă.'}</p>
-        <p>${r.changed.length ? `${r.changed.map(c => `La bățul ${c.at[0] + 1} citesc <code>${c.cmd.name}</code> în loc de <code>${c.was.map(p => p.cmd.name).join(' + ')}</code>`).join('. ')}.
-          Desenul confirmă: explicația ${r.more < 1 ? 'nu e mai scumpă' : `e cu doar ${Math.round(r.more)} mai scumpă`} (limita e ${TRUST}).`
+        <p>${r.changed.length ? `${r.changed.map(c => `${what(c.at[0])}: citesc <code>${c.cmd.name}</code> în loc de <code>${c.was.map(p => p.cmd.name).join(' + ')}</code>`).join('. ')}.
+          ${r.changed.some(c => c.cmd.rest) ? 'Suma a ales între desene apropiate' : 'Desenul confirmă'}: explicația ${r.more < 1 ? 'nu e mai scumpă' : `e cu doar ${Math.round(r.more)} mai scumpă`} (limita e ${TRUST}).`
           : `${r.extra === null ? 'Nicio combinație nu dă 4' : `Ca să iasă 4 aș plăti cu ${Math.round(r.extra)} mai mult pe desen, peste limita de ${TRUST}`}. Nu schimb nimic doar ca să iasă suma.`}</p>`);
       paintSim();
     },
@@ -1481,6 +1803,7 @@ function examine(style, tolerance, symbols) {
              (${r.leftovers.map(l => px(l.area)).join(', ')}), încadrate pe hartă.`}
         Eroare finală: ${rb(r.total)}, după ${sim.renders} de desene de probă.
         Adun duratele comenzilor alese, fără să schimb nimic.</p>
+        ${sim.program.filter(c => c.cmd.rest).length === 1 ? `<p>${solve(sim.program.find(c => c.cmd.rest))}</p>` : ''}
         <p class="verdict ${cls}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4 (${text})</p>`);
       paintSim({ leftovers: r.leftovers });
       showResult(sumOk && inkOk);
@@ -1527,6 +1850,7 @@ function examine(style, tolerance, symbols) {
 
   function newMeasure() {
     const style = $('style').value, drawing = style === 'draw';
+    if ((style === 'ugly' || style === 'three') && !symbols.some(c => c.rest)) { applyGrammar(GRAMMARS.rests); return; }
     $('penbar').hidden = !drawing;
     targetCanvas.classList.toggle('pen', drawing);
     if (drawing) { Pen.clear(); return; }
@@ -1675,8 +1999,9 @@ function examine(style, tolerance, symbols) {
   };
   $('btnApply').onclick = () => applyGrammar();
   $('btnBasic').onclick = () => applyGrammar(GRAMMARS.basic);
+  $('btnRests').onclick = () => applyGrammar(GRAMMARS.rests);
   $('btnWide').onclick = () => applyGrammar(GRAMMARS.wide);
-  applyGrammar(GRAMMARS.basic);
+  applyGrammar(GRAMMARS.rests);
 })();
 </script>
 </body>
