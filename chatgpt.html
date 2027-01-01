@@ -407,6 +407,18 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
  .auditChoices{gap:6px}.auditChoices button{flex:1;flex-direction:column;gap:3px;padding:6px;font-size:13px}
  .auditLens canvas{height:80px}.auditLens figcaption{font-size:11px}
 }
+#basisPanel{display:flex;align-items:center;gap:20px;justify-content:space-between;margin-top:16px;border:1px solid var(--line);border-radius:13px;padding:15px 18px;background:var(--hover)}
+#basisPanel[hidden]{display:none}
+#basisPanel h3{margin:2px 0 0;font-size:19px}
+#basisPanel p{margin:3px 0 9px;max-width:570px}
+#basisPanel small{font-size:11px;letter-spacing:1px;font-weight:700;color:var(--deep)}
+#basisPanel .auditLens{max-width:415px;justify-content:flex-end}
+#basisPanel .auditLens figure{max-width:145px}
+#basisPanel .auditLens canvas{image-rendering:auto;height:114px}
+.proofChips{display:flex;gap:6px;flex-wrap:wrap}
+.proofChips span{font-size:12px;padding:4px 8px;border-radius:6px;color:var(--deep);background:var(--soft);font-weight:600}
+@media(min-width:701px){#symbols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){#basisPanel{flex-direction:column;align-items:stretch;padding:13px;gap:12px}#basisPanel .auditLens{align-self:center;justify-content:center}}
 </style>
 </head>
 <body>
@@ -475,7 +487,11 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <div id="studies" hidden>
     <label for="study">Exemplu</label>
     <select id="study">
-      <option value="8" selected>Trei pătrimi? · lipsește un timp</option>
+      <option value="10" selected>Doime · pătrime · pauză</option>
+      <option value="11">Doime · două pauze</option>
+      <option value="12">Optime și pauză de optime</option>
+      <option value="13">Control · o tijă fără cap</option>
+      <option value="8">Trei pătrimi? · lipsește un timp</option>
       <option value="9">Control · trei pătrimi pline</option>
       <option value="0">Pătrime + doime + ?</option>
       <option value="1">Urmă fără tijă</option>
@@ -532,6 +548,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
       <div id="reading" role="group" aria-label="Selectează zona analizată"></div>
     </div>
     <div id="balance" hidden aria-live="polite"></div>
+    <div id="basisPanel" hidden></div>
     <div id="explain"></div>
   </section>
   <section id="alphabet" class="card" aria-label="Dicționar de tipar">
@@ -566,7 +583,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <div class="instructions">Testează simboluri izolate din <a href="https://grfia.dlsi.ua.es/homus/" target="_blank" rel="noopener noreferrer">HOMUS ↗</a>, colecția Universității din Alicante. Descarcă și dezarhivează colecția, apoi alege folderul HOMUS sau câteva fișiere .txt. Procesarea se face local.</div>
   <details class="protocol"><summary>Cum se reproduce evaluarea</summary>
     <div>Alege folderul complet pentru a reproduce un lot. Pentru autorii 21–100, lotul inițial include desenele 1 și 5 din fiecare clasă, în ordinea numerică a fișierelor. Lotul de 1.440 include celelalte șase. Colecția a fost folosită în dezvoltare. Scorul este o verificare pe lotul selectat. Poți testa și toate cele 2.400 de simboluri din cele trei clase. Alegerea fișierelor individuale ignoră selecția de lot.<br><br>
-    Traseele sunt centrate și scalate proporțional la 96 px înălțime, cu o tușă de 4 px. Simulatorul primește rasterul și liniile portativului. Toleranța este 3,5 px. Un rezultat fără tijă sau cu mai multe note este o eroare. Nu se aplică validarea 4/4 la un simbol izolat. Perechile cu bară se testează separat în generator.</div>
+    Traseele sunt centrate și scalate proporțional la 96 px înălțime, cu o tușă de 4 px. Simulatorul primește rasterul și liniile portativului. Toleranța este 3,5 px. Lotul extins adaugă 400 de pauze de pătrime și 400 de pauze de optime. O pauză se poate citi și fără tijă. Un rezultat fără explicație sau cu mai multe simboluri este o eroare. Nu se aplică validarea 4/4 la un simbol izolat. Perechile cu bară se testează separat în generator.</div>
   </details>
   <div class="penTools">
     <select id="suite" aria-label="Lot pentru evaluarea folderului HOMUS">
@@ -574,7 +591,8 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
       <option value="1440">Al doilea lot · 1.440</option>
       <option value="1920">Autorii 21–100 · 1.920</option>
       <option value="writers">Autorii 1–20 · 480</option>
-      <option value="2400">Toți autorii · 2.400</option>
+      <option value="2400">Note · 2.400</option>
+      <option value="3200">Note și pauze · 3.200</option>
     </select>
     <input id="batchFolder" type="file" webkitdirectory multiple hidden>
     <input id="batchFiles" type="file" accept=".txt" multiple hidden>
@@ -596,8 +614,8 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
     <div class="filter"><label><input id="errorsOnly" type="checkbox"> Doar erorile</label><label><input id="uncertainOnly" type="checkbox"> Doar cele de verificat</label>
       <select id="filterType" aria-label="Filtrează după referință sau predicție">
         <option value="">Toate simbolurile</option>
-        <optgroup label="Referință"><option value="0">Pătrimi</option><option value="1">Doimi</option><option value="2">Optimi cu steag</option></optgroup>
-        <optgroup label="Predicția simulatorului"><option value="p0">Citite ca pătrimi</option><option value="p1">Citite ca doimi</option><option value="p2">Citite ca optimi</option><option value="p-1">Nedeterminate</option></optgroup>
+        <optgroup label="Referință"><option value="0">Pătrimi</option><option value="1">Doimi</option><option value="2">Optimi cu steag</option><option value="4">Pauze de pătrime</option><option value="5">Pauze de optime</option></optgroup>
+        <optgroup label="Predicția simulatorului"><option value="p0">Citite ca pătrimi</option><option value="p1">Citite ca doimi</option><option value="p2">Citite ca optimi</option><option value="p4">Pauze de pătrime</option><option value="p5">Pauze de optime</option><option value="p-1">Nedeterminate</option></optgroup>
       </select>
       <input type="search" id="sampleName" aria-label="Caută după numele fișierului" placeholder="Caută un fișier…" autocomplete="off">
     </div>
@@ -609,7 +627,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <div class="top"><h2 id="guide-title">Cum funcționează</h2><button class="plain" id="dismiss" aria-label="Închide"><svg><use href="#close"/></svg></button></div>
   <ol>
     <li><b>Detectarea tijelor.</b> Simulatorul primește doar imaginea și pozițiile celor cinci linii. Găsește segmente lungi, apoi încearcă poziții ale capului la ambele extremități.</li>
-    <li><b>Ipoteza pătrimilor.</b> Folosim o singură pătrime de tipar. Testăm poziția capului la cele două extremități ale axei.</li>
+    <li><b>Ipoteza pătrimilor.</b> Folosim o singură pătrime de tipar. Testăm poziția capului la cele două extremități ale axei. Repetăm desenul fără cap și fără tijă, pe rând. Procentele arată acoperirea măștilor care dispar, în toleranța aleasă. O potrivire exactă de notă sau o bază bine susținută închide accesul la pauze.</li>
     <li><b>Comenzile MusicXML.</b> Redăm fiecare alternativă la aceeași scară. Capul, tija, steagul și grosimea barei au geometrie fixă. O pereche poate înlocui două alegeri individuale, inclusiv una din pasul precedent.</li>
     <li><b>Validarea.</b> Prima citire se bazează doar pe desen. Dacă suma diferă de 4 timpi, reverificăm inclusiv tijele care păreau sigure. Comparăm combinațiile care respectă durata și cerem o reducere a erorii brute în fiecare zonă modificată. În caz de egalitate sau potrivire slabă, păstrăm rezervele. Pentru semnele rămase cu ? afișăm separat ipotezele ritmice. O sumă corectă poate ascunde erori care se compensează. Butonul Tipar arată reconstrucția, cu spațiere uniformă. Diferențe arată probele la coordonatele detectate în țintă.</li>
   </ol>
@@ -617,7 +635,11 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   <details><summary>Cum apare semnul ?</summary>
     <div>Un semn poate conține mai multe fragmente. După eliminarea portativului refacem trecerile peste linii. Păstrăm separat zonele suficient de mari, la distanță de tije. Dacă semnul nu are o tijă sigură, comparăm posibilitățile ritmice ale unei urme fără durată, ale unei note sau ale unui grup de două. Nu atribuim o înălțime fără dovezi.</div>
     <div>Înainte să citim duratele, calculăm diferența dintre cel mai bun drum vizual și cel mai bun drum care exclude alegerea curentă. Folosim costurile minime ale prefixelor și sufixelor. Cerem verificare când diferența e sub 0,044 s² + 4% din costul local ori când potrivirea e slabă. În modul tolerant, o suprapunere simetrică sub 40% sau un cost peste 2,5 s² pe tijă semnalează o potrivire slabă. La prag zero folosim 0,57 s² pixeli pe tijă. Pragurile sunt euristice. O potrivire exactă se păstrează.</div>
-    <div>Numărăm soluțiile în jumătăți de timp, cu programare dinamică. Dacă suma nu se potrivește, reluăm toate pozițiile. Întâi păstrăm potrivirile exacte și ordonăm variantele după costul vizual. Verificăm apoi câți pixeli roșii și albaștri elimină prima variantă și câți adaugă în fiecare zonă schimbată. Pentru o zonă deja incertă folosim un prag mai strict înainte de a accepta o schimbare, cel mult s² pe notă, unde s este distanța dintre liniile portativului. Dacă suma e prea mare, probăm și o singură notă în locul a două axe vecine din aceeași bandă de cerneală. Urmele fără tijă sigură rămân la verificarea separată de mai jos. Un rezultat dedus rămâne etichetat separat. O măsură cu semne de întrebare nu poate fi exportată drept transcriere sigură. În exemplul cu o singură tijă poți vedea ipoteza în portocaliu. Aceasta folosește poziția probei de tipar și rămâne neconfirmată. Dicționarul are patru comenzi și nu include pauze, puncte sau alterații. Pentru simbolurile izolate HOMUS scorul se calculează pe prima ipoteză vizuală, fără completări ritmice.</div>
+    <div>Numărăm soluțiile în jumătăți de timp, cu programare dinamică. Dacă suma nu se potrivește, reluăm toate pozițiile. Întâi păstrăm potrivirile exacte și ordonăm variantele după costul vizual. Verificăm apoi câți pixeli roșii și albaștri elimină prima variantă și câți adaugă în fiecare zonă schimbată. Pentru o zonă deja incertă folosim un prag mai strict înainte de a accepta o schimbare, cel mult s² pe notă, unde s este distanța dintre liniile portativului. Dacă suma e prea mare, probăm și o singură notă în locul a două axe vecine din aceeași bandă de cerneală. Urmele fără tijă sigură rămân la verificarea separată de mai jos. Un rezultat dedus rămâne etichetat separat. O măsură cu semne de întrebare nu poate fi exportată drept transcriere sigură. În exemplul cu o singură tijă poți vedea ipoteza în portocaliu. Aceasta folosește poziția probei de tipar și rămâne neconfirmată. Dicționarul include șase comenzi, cu pauze de pătrime și optime. Punctele și alterațiile nu sunt incluse. Pentru simbolurile izolate HOMUS scorul se calculează pe prima ipoteză vizuală, fără completări ritmice.</div>
+  </details>
+  <details><summary>Când este testată o pauză?</summary>
+    <div>Un segment vertical este doar o ipoteză. Pe fiecare axă, prima probă este pătrimea. Păstrăm familia notelor dacă aceeași orientare explică minimum 85% din tijă, iar contribuția capului la reducerea distanței acoperă cel puțin o treime din contribuția sa în desenul de tipar. Pragurile sunt euristice.</div>
+    <div>Dacă baza rămâne neclară, comparăm desenele întregi ale notelor și pauzelor, inclusiv poziția și distribuția cernelii în 16 benzi orizontale. Verificăm și tija singură. Pentru o urmă fără axă comparăm pauzele și păstrăm semnul ? când potrivirea e slabă. Familia se stabilește înainte de a citi duratele. La durate egale, matematica nu poate explica diferența dintre două semne.</div>
   </details>
   <details><summary>Scorul vizual</summary>
     <div>La toleranță zero comparăm pixelii diferiți. În modul pentru manuscrise, fiecare notă este comparată și în sistemul de coordonate al tijei observate, prin translație, rotație și scară uniformă. Toate ipotezele beneficiază de aceeași aliniere pentru aceeași orientare. Contururile desenate rămân fixe.</div>
@@ -1037,7 +1059,7 @@ const HandwrittenTarget = (() => {
 // o singură dată. Workerul primește aceleași valori, fără un parser DOM.
 const MusicXML=(()=>{
   const values=Object.freeze({quarter:1,half:2,eighth:.5});
-  const names=['patrime','doime','optime_cu_steag','optimi_legate_cu_bara'];
+  const names=['patrime','doime','optime_cu_steag','optimi_legate_cu_bara','pauza_de_patrime','pauza_de_optime'];
   const letters='CDEFGAB';
   const pitch=level=>({step:letters[(level+30)%7],octave:Math.floor((level+30)/7)});
   const direct=(node,name)=>Array.from(node?.children||[]).filter(n=>n.localName===name);
@@ -1049,6 +1071,12 @@ const MusicXML=(()=>{
     const letter=text(p,'step'),octave=text(p,'octave');
     const level=7*Number(octave)+letters.indexOf(letter)-30;
     if(!Object.hasOwn(values,type))throw Error('Sunt acceptate doar pătrimi, doimi și optimi.');
+    if(one(el,'rest')){
+      if(p||beam||stem||direct(el,'rest').length!==1||!['quarter','eighth'].includes(type)||
+         one(el,'rest').hasAttribute('measure')||Number(text(el,'duration'))!==div*values[type])
+        throw Error('Alege o pauză de pătrime sau de optime, fără înălțime, tijă sau bară, cu durata corespunzătoare.');
+      return {type,rest:true,level:4,beam:'',stem:''}
+    }
     if(!/^[A-G]$/.test(letter)||!/^\d$/.test(octave)||level< -1||level>9||
        Number(text(p,'alter'))!==0)throw Error('Folosește note naturale între Re4 și La5, în cheia Sol.');
     if(!['','up','down'].includes(stem))throw Error('Tija trebuie să fie orientată în sus sau în jos.');
@@ -1063,13 +1091,15 @@ const MusicXML=(()=>{
       '<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>half</type></note>',
       '<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>',
       '<note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam></note>'+
-      '<note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>'
+      '<note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam></note>',
+      '<note><rest/><duration>2</duration><type>quarter</type></note>',
+      '<note><rest/><duration>1</duration><type>eighth</type></note>'
     ];
     return dbText.map(source=>{
       const xml=new DOMParser().parseFromString('<measure number="1">'+source+'</measure>','application/xml');
       return direct(xml.documentElement,'note').map(el=>{
-        const {type,beam}=readNote(el,2);
-        return {type,beam}
+        const {type,beam,rest=false}=readNote(el,2);
+        return {type,beam,rest}
       });
     });
   }
@@ -1080,6 +1110,7 @@ const MusicXML=(()=>{
     ...t,level:points[j].level,up:points[j].up
   }));
   function noteXML(n){
+    if(n.rest)return ['<note>','  <rest/>','  <duration>'+2*values[n.type]+'</duration>','  <type>'+n.type+'</type>','</note>'].join('\n');
     const p=pitch(n.level);
     return ['<note>','  <pitch><step>'+p.step+'</step><octave>'+p.octave+'</octave></pitch>',
       '  <duration>'+2*values[n.type]+'</duration>','  <type>'+n.type+'</type>',
@@ -1109,15 +1140,15 @@ const MusicXML=(()=>{
     if(time&&(text(time,'beats')!=='4'||text(time,'beat-type')!=='4'))throw Error('Metrul acceptat este 4/4.');
     const div=Number(text(att,'divisions'));
     if(!Number.isFinite(div)||div<=0)throw Error('Specifică o valoare pozitivă pentru divisions.');
-    const unsupported=new Set(['rest','backup','forward','chord','dot','time-modification','grace','cue','tie','accidental','unpitched','notehead','tuplet','tied']);
+    const unsupported=new Set(['backup','forward','chord','dot','time-modification','grace','cue','tie','accidental','unpitched','notehead','tuplet','tied']);
     if(Array.from(m.getElementsByTagName('*')).some(el=>unsupported.has(el.localName)))
-      throw Error('Măsura conține elemente neacceptate, precum pauze, puncte, alterații, acorduri ori legături de prelungire.');
+      throw Error('Măsura conține elemente neacceptate, precum puncte, alterații, acorduri ori legături de prelungire.');
     const elements=direct(m,'note');
     if(!elements.length||elements.length>8||new Set(elements.map(el=>text(el,'voice')||'1')).size>1||
        elements.some(el=>(text(el,'staff')||'1')!=='1'))throw Error('Folosește o singură voce cu 1–8 note pe primul portativ.');
     const notes=elements.map(el=>readNote(el,div)),groups=[];
     for(let i=0;i<notes.length;){
-      const k=catalog.findIndex(entry=>entry.every((n,j)=>n.type===notes[i+j]?.type&&n.beam===notes[i+j].beam));
+      const k=catalog.findIndex(entry=>entry.every((n,j)=>n.type===notes[i+j]?.type&&n.beam===notes[i+j].beam&&n.rest===!!notes[i+j].rest));
       if(k<0)throw Error('Bara trebuie să înceapă la o optime și să se termine la optimea următoare.');
       const group=notes.slice(i,i+catalog[k].length),stems=new Set(group.map(n=>n.stem).filter(Boolean));
       if(stems.size>1)throw Error('Optimele dintr-o pereche trebuie să aibă tijele în aceeași direcție.');
@@ -1153,10 +1184,31 @@ const Engraver=(()=>{
     c.bezierCurveTo(.87,1.09,.61,1.04,-.055,.66);
     c.closePath();c.fill();c.restore()
   }
+  // Pauze de tipar. Coordonate locale în spații de portativ.
+  function rest(c,p,s,type){
+    c.save();c.translate(p.x,p.y);c.scale(s,s);c.beginPath();
+    if(type==='quarter'){
+      c.moveTo(-.30,-1.34);c.lineTo(.38,-.54);
+      c.bezierCurveTo(.04,-.11,-.22,.07,.45,.69);
+      c.bezierCurveTo(-.12,.36,-.48,.65,.02,1.34);
+      c.bezierCurveTo(-.54,.99,-.75,.22,.13,.40);
+      c.lineTo(-.39,-.18);
+      c.bezierCurveTo(.08,-.64,.07,-.67,-.36,-1.29);
+      c.closePath()
+    }else{
+      c.moveTo(.405,-.78);c.lineTo(-.11,.87);c.lineTo(-.255,.87);c.lineTo(.19,-.46);
+      c.bezierCurveTo(-.28,-.16,-.58,-.54,-.40,-.78);
+      c.bezierCurveTo(-.21,-.98,.01,-.77,-.08,-.55);
+      c.quadraticCurveTo(.13,-.54,.34,-.81);c.closePath()
+    }
+    c.fill();c.restore()
+  }
   function draw(c,s,pts,notes){
     c.save();c.fillStyle=c.strokeStyle='#000';
     for(const [j,n] of notes.entries()){
-      const p=pts[j];head(c,s,p,n.type==='half');stem(c,p,s);
+      const p=pts[j];
+      if(n.rest){rest(c,p,s,n.type);continue}
+      head(c,s,p,n.type==='half');stem(c,p,s);
       if(n.type==='eighth'&&!n.beam)flag(c,p,s);
       if(n.beam==='begin'){
         const b=pts[j+1],dir=n.up?1:-1;
@@ -1168,7 +1220,7 @@ const Engraver=(()=>{
     c.restore()
   }
   const DB=MusicXML.catalog.map((entry,k)=>Object.freeze({
-    name:MusicXML.names[k],span:entry.length,
+    name:MusicXML.names[k],span:entry.length,rest:entry[0].rest,
     draw(c,s,points){const notes=MusicXML.instantiate(k,points);draw(c,s,points,notes);return notes}
   }));
   function print(c,ys,groups){
@@ -1180,7 +1232,7 @@ const Engraver=(()=>{
       draw(c,s,pts,g.notes)
     }
   }
-  return Object.freeze({DB:Object.freeze(DB),stem,print,rise})
+  return Object.freeze({DB:Object.freeze(DB),stem,head,print,rise})
 })();
 
 </script>
@@ -1209,7 +1261,18 @@ function drawStudy(c,ys,id,place=1){
   function loose(x,y){
     stroke(x,y,[[11,-11],[25,-7],[9,4],[-5,6],[9,-7],[30,-15],[17,0],[4,2],[-9,-5],[21,-16]],5)
   }
-  if(id===8||id===9){
+  if(id===10||id===11||id===12||id===13){
+    // Contraprobe de aceeași durată. Numai rasterul iese din desenator.
+    note(1,258,186);
+    if(id===12){
+      note(0,456,173);note(2,620,186);note(5,803,160);
+    }else{
+      if(id===13){
+        stroke(507,199,[[0,-86]],3.12)
+      }else note(id===10?0:4,507,id===10?173:160);
+      note(4,761,160)
+    }
+  }else if(id===8||id===9){
     // Același desen dificil poate fi mutat la oricare dintre trei poziții.
     for(let i=0;i<3;i++){
       const x=268+232*i;
@@ -1469,7 +1532,7 @@ function compareFields(a,b,s,r){
 // costul minim rămas. E suficientă cea mai bună muchie care o intersectează,
 // prefixul și sufixul optime garantând acoperirea întregului șir de tije.
 function reviewVisual(sim){
-  const n=sim.stems.length,rows=sim.lattice,s=sim.sp;
+  const n=sim.sites.length,rows=sim.lattice,s=sim.sp;
   const suffix=new Float64Array(n+1);suffix.fill(Infinity);suffix[n]=0;
   for(let j=n;j>0;j--)for(const t of rows[j-1])
     suffix[t.first]=Math.min(suffix[t.first],t.cost+suffix[j]);
@@ -1482,11 +1545,17 @@ function reviewVisual(sim){
       if(diff<delta){delta=Math.max(0,diff);alternative=p}
     }
     const units=t.end-t.first,quality=t.details?.support??1;
-    const weak=sim.R?(quality<.4||t.cost>2.5*units*s*s):t.raw>.57*units*s*s;
+    const weak=t.notes[0].rest?sim.tests[t.first].unknown:
+      sim.R?(quality<.4||t.cost>2.5*units*s*s):t.raw>.57*units*s*s;
     const close=delta<.044*s*s+.04*t.cost;
-    const pending=t.raw>0&&(weak||close);
+    const local=sim.tests.slice(t.first,t.end);
+    // O legătură plauzibilă între două axe nu ține loc de două baze.
+    const unproved=t.points.length>1&&local.some(q=>!q.solid&&!q.exact&&
+      (t.details?.addition?.coverage<.65||q.proof.every(b=>b.head.gain<.10)));
+    const review=unproved||local.some(q=>q.unsure);
+    const pending=t.raw>0&&(weak||close||review);
     return {t,x:t.points.reduce((z,p)=>z+p.x,0)/units,delta,alternative,weak,close,pending,
-      reason:weak?'Suprapunere slabă':close?'Alternative apropiate':'Citire vizuală',quality}
+      reason:review?'Bază neclară':weak?'Suprapunere slabă':close?'Alternative apropiate':'Citire vizuală',quality}
   });
   // Dacă alternativa traversează o frontieră, ambele părți sunt incerte.
   const cuts=new Set();
@@ -1506,7 +1575,12 @@ function reviewVisual(sim){
       z.x=(z.events[0].t.points[0].x+e.t.points.at(-1).x)/2;
     }else spans.push({first:e.t.first,end:e.t.end,x:e.x,events:[e],pending:e.pending,reason:e.reason})
   }
-  for(const patch of sim.islands)spans.push({x:patch.x,patch,pending:true,events:[],reason:'Cerneală fără tijă sigură'});
+  for(const z of spans){
+    const patch=sim.sites[z.first].patch;
+    if(patch&&sim.tests[z.first].unknown){
+      z.patch=patch;z.pending=true;z.reason='Cerneală fără tijă sigură'
+    }
+  }
   return spans.sort((a,b)=>a.x-b.x)
 }
 
@@ -1518,6 +1592,11 @@ function rhythmReview(sim,spans){
   const known=spans.filter(z=>!z.pending).reduce((a,z)=>a+value(z.events[0].t.k),0);
   const need=8-known,unknown=spans.filter(e=>e.pending);
   function sequences(z){
+    if(!z.patch&&z.end-z.first===1&&sim.tests[z.first]?.unsure){
+      const test=sim.tests[z.first];
+      if(!test.solid&&!test.exact&&test.probes.length&&sim.poses[z.first]?.length)
+        return [...noteKeys,...restKeys].map(k=>[k])
+    }
     if(z.patch){
       // O urmă separată poate fi un adaos, o notă sau un grup.
       return [[],...Engraver.DB.map((_,k)=>[k]),...Engraver.DB.flatMap((a,k)=>a.span===1?
@@ -1564,14 +1643,14 @@ function rhythmReview(sim,spans){
 // pe fereastra comună. Nu știm ce a produs coloana suplimentară.
 function regroup(sim,initial,ticks){
   const trials=[],paths=[];
-  const keys=Engraver.DB.flatMap((cmd,k)=>cmd.span===1?[k]:[]);
+  const keys=Engraver.DB.flatMap((cmd,k)=>cmd.span===1&&!cmd.rest?[k]:[]);
   for(let i=0;i<initial.length;i++){
     const first=initial[i].first,end=first+2;
     const block=initial.slice(i,i+(initial[i].end===end?1:2));
     if(block.at(-1).end!==end||block.some(t=>!t.raw))continue;
     // Același prag orizontal ca la separarea insulelor de cerneală.
     // Nu reunim două zone dacă între ele rămâne o bandă albă lată.
-    const axes=sim.stems.slice(first,end);
+    const axes=sim.sites.slice(first,end);
     let gap=0,largest=0;
     for(let x=axes[0].x;x<=axes[1].x;x++){
       let y=0;
@@ -1613,8 +1692,8 @@ function reindex(sim,path){
   const items=path.items.map(t=>t===path.merged?options.find(v=>v.k===t.k):
     rows[cut(t.end)-1].find(v=>v.k===t.k&&v.first===cut(t.first)));
   sim.lattice=rows;
-  sim.stems=items.flatMap(t=>t.points.map(n=>({...n})));
-  sim.cursor=sim.stems.length;
+  sim.sites=items.flatMap(t=>t.points.map(n=>({...n})));
+  sim.cursor=sim.sites.length;
   return items
 }
 // Verificare după minimul vizual liber. Unitatea exactă este optimea.
@@ -1622,7 +1701,7 @@ function reindex(sim,path){
 // Fiecare muchie e o comandă redată la pasul 3. Nu există etichete de țintă.
 const unitsOf=t=>t.notes.reduce((n,a)=>n+Math.round(2*MusicXML.values[a.type]),0);
 function completePaths(sim){
-  const n=sim.stems.length,edges=Array.from({length:n},()=>[]);
+  const n=sim.sites.length,edges=Array.from({length:n},()=>[]);
   for(const row of sim.lattice)for(const t of row)edges[t.first].push(t);
   const ways=Array.from({length:n+1},()=>new Uint32Array(9));ways[n][0]=1;
   for(let i=n-1;i>=0;i--)for(const t of edges[i]){
@@ -1668,9 +1747,9 @@ function compareRenderings(sim,before,after,first,end){
 // Astfel o pereche se compară cu ambele note individuale împreună.
 function auditMeasure(sim){
   const initial=sim.program.slice(),ticks=initial.reduce((x,t)=>x+unitsOf(t),0);
-  if(ticks===8||sim.islands.length||sim.stems.length<2||sim.stems.length>9)return null;
+  if(ticks===8||sim.islands.length||sim.sites.length<2||sim.sites.length>9)return null;
   const paths=completePaths(sim);
-  const extra=ticks>8?regroup(sim,initial,ticks):{paths:[],trials:[]};
+  const extra=ticks>8&&!initial.some(t=>t.notes[0].rest)?regroup(sim,initial,ticks):{paths:[],trials:[]};
   paths.push(...extra.paths);
   if(!paths.length)return null;
   const used=new Set(initial);
@@ -1715,7 +1794,8 @@ function auditMeasure(sim){
   const supported=best.changes.length>0&&best.changes.every(d=>d.gain>0);
   const fragile=best.changes.some(d=>sim.reading.some(z=>z.pending&&z.first<d.end&&z.end>d.first)
     && d.after.some(t=>t.cost>sim.sp*sim.sp*t.points.length));
-  const applied=!best.breaksExact&&!tied&&supported&&!fragile;
+  const applied=!best.breaksExact&&!tied&&supported&&!fragile&&
+    !best.changes.some(d=>sim.tests.slice(d.first,d.end).some(q=>q.unsure));
   return {initial,ticks,paths,best,margin,tied,applied,old,plates,fragile,trials:extra.trials}
 }
 
@@ -1736,7 +1816,7 @@ function applyAudit(sim,audit){
     const quality=t.details?.support??1;
     const close=delta<.044*sim.sp*sim.sp+.04*t.cost;
     const weak=sim.R?(quality<.4||t.cost>2.5*(t.end-t.first)*sim.sp*sim.sp):t.raw>.57*(t.end-t.first)*sim.sp*sim.sp;
-    const pending=t.raw>0&&(weak||close);
+    const pending=t.raw>0&&(weak||close||t.details?.addition?.coverage<.65);
     const reason=weak?'Suprapunere slabă':close?'Alternative apropiate':'Reverificat vizual';
     const x=t.points.reduce((n,p)=>n+p.x,0)/t.points.length;
     const event={t,x,weak,close,quality,reason,pending,delta,verifiedAgain:true};
@@ -1744,7 +1824,192 @@ function applyAudit(sim,audit){
   }
   sim.program=solution.slice();
   sim.reading=reading;
-  for(const t of sim.program)for(const [i,p] of t.points.entries())Object.assign(sim.stems[t.first+i],p);
+  for(const t of sim.program)if(!t.notes[0].rest)for(const [i,p] of t.points.entries())Object.assign(sim.sites[t.first+i],p);
+}
+
+// Ce aduce fiecare piesă a pătrimii? Desenăm aceeași comandă cu câte
+// o piesă scoasă. Măștile de probă se obțin numai prin diferență.
+function basisTest(sim,n,frame){
+  const {w,h,lo,top,base}=frame.diagram;
+  const c=sim.ctx,s=sim.sp;
+  function omit(draw){
+    c.save();c.clearRect(lo,top,w,h);c.fillStyle=c.strokeStyle='#000';
+    draw();c.restore();
+    const data=c.getImageData(lo,top,w,h).data;
+    const mask=new Uint8Array(w*h),pieces=[];
+    for(let i=0;i<mask.length;i++){
+      mask[i]=+(data[4*i+3]>105);
+      if(base[i]&&!mask[i])pieces.push(i)
+    }
+    const a=frame.target,without=field(mask,w,h);
+    let supported=0,benefit=0,total=0;
+    for(const i of pieces){
+      const d=a.dist[i];
+      if(d<=sim.R)supported++;
+
+    }
+    for(const i of a.indices){
+      const reduction=Math.min(s,without.dist[i])-Math.min(s,frame.reference.dist[i]);
+      benefit+=Math.max(0,reduction)/s;
+    }
+    for(const i of pieces)total+=Math.min(s,without.dist[i])/s;
+    const count=Math.max(1,pieces.length);
+    return {hits:supported,count,match:supported/count,gain:benefit/Math.max(1,total)}
+  }
+  const shaft=omit(()=>Engraver.head(c,s,n,false)),head=omit(()=>Engraver.stem(c,n,s));
+  return {shaft,head}
+}
+
+function gaps(mask,w){
+  const values=[];let highest=Infinity,end=0;
+  for(let i=0;i<mask.length;i+=w){
+    let run=0,total=0,inside=false;
+    for(let j=0;j<w;j++){
+      if(mask[i+j]){
+        total+=run;run=0;inside=true
+      }else if(inside)run++;
+    }
+    if(inside){highest=Math.min(highest,i/w);end=i/w}
+    values.push(total)
+  }
+  const h=end-highest+1,rows=Array(8).fill(0);
+  for(let y=highest;y<=end;y++)rows[Math.floor(8*(y-highest)/h)]+=values[y]*8/(h*h);
+  return rows
+}
+
+// 16 benzi echidistante. În fiecare comparăm cuantilele orizontale
+// ale cernelii. Măsurăm și deplasarea medianelor și distribuția pe
+// verticală, pe tot simbolul. Tiparul rămâne fix.
+function imprint(mask,w){
+  const pixels=[];
+  let x0=w,x1=-1,y0=Infinity,y1=-1;
+  for(let i=0;i<mask.length;i++)if(mask[i]){
+    const x=i%w,y=Math.floor(i/w);
+    x0=Math.min(x,x0);x1=Math.max(x,x1);
+    y0=Math.min(y,y0);y1=y;pixels.push(i)
+  }
+  const h=Math.max(1,y1-y0+1),mid=(x0+x1)/2;
+  const rows=Array.from({length:16},()=>[]),verts=[];
+  for(const p of pixels){
+    const u=(p%w-mid)/h,v=(Math.floor(p/w)-y0+.5)/h;
+    const j=Math.floor(v*rows.length);
+    rows[j].push(u);verts.push(v);
+  }
+  const signature=[],mass=[],median=[],widths=[];
+  for(let i=0;i<rows.length;i++){
+    let list=rows[i];
+    for(let d=1;!list.length&&d<rows.length;d++)
+      list=rows[i-d]?.length?rows[i-d]:rows[i+d]||[];
+    list.sort((a,b)=>a-b);
+    for(let j=0;j<5;j++)signature.push(list[Math.floor((j+.5)*list.length/5)]||0);
+    widths.push(signature.at(-1)-signature.at(-5));
+    median.push(list[Math.floor(.5*list.length)]||0);
+    mass.push(verts[Math.floor((i+.5)*verts.length/rows.length)]||0)
+  }
+  return {signature,median,mass,widths,gaps:gaps(mask,w),h,cx:Math.round((x0+x1+1)/2),cy:Math.round((y0+y1+1)/2)}
+}
+function imprintDistance(a,b){
+  function diff(u,v){
+    let shift=0,sum=0;
+    for(let i=0;i<u.length;i++)shift+=u[i]-v[i];
+    shift/=u.length;
+    for(let i=0;i<u.length;i++)sum+=Math.abs(u[i]-v[i]-shift);
+    return sum/u.length
+  }
+  function slope(u,v){
+    let sum=0;
+    for(let i=2;i<u.length;i++)sum+=Math.abs((u[i]-u[i-2])-(v[i]-v[i-2]));
+    return sum/(u.length-2)
+  }
+  function paired(u,v){
+    let sum=0;
+    for(let i=0;i<u.length;i++)sum+=Math.abs(u[i]-v[i]);
+    return sum/u.length
+  }
+  return diff(a.signature,b.signature)+.25*slope(a.median,b.median)+.40*paired(a.mass,b.mass)+.23*paired(a.widths,b.widths)+.45*paired(a.gaps,b.gaps)
+}
+
+const noteKeys=Engraver.DB.flatMap((cmd,k)=>cmd.span===1&&!cmd.rest?[k]:[]);
+const restKeys=Engraver.DB.flatMap((cmd,k)=>cmd.rest?[k]:[]);
+
+// Nicio probă din acest pas nu citește durate. Întâi verificăm dacă
+// desenul susține o pătrime, independent de orice posibilă pauză.
+function reviewBasis(sim,i,pools){
+  const [l,r]=sim.zone(i),w=r-l,s=sim.sp;
+  const noteTrials=pools.flat(),exact=noteTrials.some(t=>t.raw===0);
+  const proof=sim.pieces[i]||[];
+  const credit=b=>Math.min(b.shaft.match/.85,b.head.gain*3);
+  proof.sort((a,b)=>credit(b)-credit(a));
+  const solid=!!proof.length&&credit(proof[0])>=1;
+  const base={proof,solid,exact,rest:false,probes:[],unsure:false};
+  if(exact||solid)return base;
+  return compareFamilies(sim,i,base,noteTrials,l,r,w,s)
+}
+
+function probeBase(sim,i){
+  return sim.poses[i].flatMap(n=>{
+    const f=sim.frames.get(n);
+    return f?[{n,...basisTest(sim,n,f)}]:[]
+  });
+}
+
+function compareFamilies(sim,i,base,noteTrials,l,r,w,s){
+  // O bază slabă permite ipoteze fără tijă. Folosim amprente obținute
+  // prin același operator din toată cerneala și din fiecare redare.
+  const source=new Uint8Array(w*sim.H);
+  for(let y=0;y<sim.H;y++)source.set(sim.targetInk.subarray(y*sim.W+l,y*sim.W+r),y*w);
+  const target=imprint(source,w),x=l+target.cx,y=sim.ys[2];
+  const probes=restKeys.map(k=>{
+    const point={x,y,level:4,up:true,low:target.cy-target.h/2,high:target.cy+target.h/2};
+    let scan=sim.plate(k,[point],l,r);
+    const shift=target.cx-imprint(scan.full,w).cx;
+    if(shift){point.x+=shift;scan=sim.plate(k,[point],l,r)}
+    const {full,...tile}=scan;
+    const template=imprint(full,w),distance=imprintDistance(target,template);
+    const ratio=target.h/template.h;
+    const cost=!sim.R||!tile.raw?tile.raw:distance*8*s*s;
+    return {...tile,first:i,end:i+1,k,points:[point],generated:[],observed:[],distance,ratio,cost}
+  });
+  const other=sim.best(probes);
+  const bestFit=noteTrials.length?sim.best(noteTrials):null;
+  const fit=Math.min(...noteTrials.map(t=>imprintDistance(target,imprint(t.mask,w))));
+  // Martor nul. Dacă tija singură explică practic tot desenul, nu am
+  // demonstrat prezența vreunui simbol complet.
+  let shaftError=Infinity;
+  for(const n of sim.poses[i]){
+    const c=sim.ctx;
+    c.clearRect(l,0,w,sim.H);c.strokeStyle='#000';Engraver.stem(c,n,s);
+    const data=c.getImageData(l,0,w,sim.H).data;
+    let err=0;
+    for(let j=0;j<source.length;j++){
+      const p=Math.floor(j/w)*sim.W+l+j%w;
+      if(!sim.bgMask[p]&&+(data[4*j+3]>105)!==source[j])err++
+    }
+    shaftError=Math.min(shaftError,err)
+  }
+  const branch=decideBranch(sim,bestFit,fit,other);
+  if(other.raw&&shaftError<Math.min(bestFit?.raw??Infinity,other.raw)&&shaftError<.15*s*s){
+    branch.unknown=true;branch.unsure=true;branch.justShaft=true;branch.rest=false
+  }
+  branch.shaftError=shaftError;
+  return {...base,probes,fit,...branch}
+}
+function decideBranch(sim,note,fit,rest){
+  // Prima potrivire exactă ar fi închis deja familia notelor.
+  if(!rest.raw)return {rest:true,unsure:false};
+  if(!sim.R)return {rest:!note||rest.raw<note.raw,unsure:true,unknown:!note};
+  // Cât din desen rămâne susținut în ambele sensuri, după aliniere?
+  // O potrivire parțială nu poate trece drept o transcriere sigură.
+  const support=note?.details?.support||0;
+  const difference=rest.distance-fit+.14*(support-.66)+
+    (note ? .06*(.75-note.cost/(sim.sp*sim.sp)):0);
+  const unknown=rest.distance>.245||Math.abs(Math.log(rest.ratio))>1.10;
+  // Cerem un avantaj clar pentru a abandona baza într-o zonă cu axă.
+  const advantage=rest.distance-fit;
+  const choose=!note||difference<-.014&&(advantage<.050||support<.40);
+  const conflicted=note&&!choose&&difference<-.014;
+  return {rest:choose,unknown:choose&&unknown,
+    unsure:Math.abs(difference+.014)<.018||conflicted||choose&&unknown,difference}
 }
 
 class InverseSimulator {
@@ -1761,14 +2026,15 @@ class InverseSimulator {
       this.targetInk[i]=!this.bgMask[i]&&data[i*4]<150;
     }
     this.distToTarget=edt2d(this.targetInk,w,h);
-    this.phase=0;this.R=3.5;this.stems=[];this.program=[];
-    this.lattice=[];this.islands=[];this.review=null;
+    this.phase=0;this.R=3.5;this.sites=[];this.program=[];
+    this.lattice=[];this.islands=[];this.tests=[];this.review=null;
     this.cursor=0;this.paths=[{cost:0,raw:0,items:[]}];
   }
+  get stems(){return this.sites.filter(n=>!n.patch)}
   // Celule disjuncte, cu limitele la mijlocul distanței dintre tije.
   zone(i,j=i){
-    const cut=k=>Math.round((this.stems[k].x+this.stems[k+1].x)/2);
-    return [i===0?0:cut(i-1),j===this.stems.length-1?this.W:cut(j)];
+    const cut=k=>Math.round((this.sites[k].x+this.sites[k+1].x)/2);
+    return [i===0?0:cut(i-1),j===this.sites.length-1?this.W:cut(j)];
   }
   // Pasul 1: Detectare bețe (robustă la înclinare) + găsire cap prin simulator invers
   anchor(point,low,high){
@@ -1859,11 +2125,13 @@ class InverseSimulator {
     this.islands=freeIslands(clean,W,H,sp,rawStems);
     // Păstrăm urmele libere pentru analiză separată. Masca originală rămâne
     // intactă pentru harta brută, iar înălțimea notelor nu este contaminată.
-    for(const z of this.islands)for(const p of z.pixels)clean[p]=0;
     this.clean=clean;
-    this.stems=rawStems.map(t=>({...t,center:t.x,up:true}));
+    // Un loc fără axă rămâne separat în șir. Nu inventăm o tijă sau o notă.
+    this.sites=[...rawStems.map(t=>({...t,center:t.x,up:true})),
+      ...this.islands.map(patch=>({x:patch.x,patch}))].sort((a,b)=>a.x-b.x);
     this.poses=[];
-    for(const [i,t] of this.stems.entries()){
+    for(const [i,t] of this.sites.entries()){
+      if(t.patch){this.poses.push([]);continue}
       const [l,r]=this.zone(i);
       // Axa observată se păstrează pentru ambele orientări. O coloană lungă
       // continuă dă o poziție mai precisă pentru tijele verticale de tipar.
@@ -1957,7 +2225,7 @@ class InverseSimulator {
     const reference=field(crop(base),w,h);
     const features=data=>describeField(data===base?reference:field(crop(data),w,h),reference,s,this.R);
     const target=describeField(field(obs,w,h),reference,s,this.R);
-    return {target,features,diagram:{w,h,lo,top,base:reference.mask}}
+    return {target,reference,features,diagram:{w,h,lo,top,base:reference.mask}}
   }
   compare(first,points,keys,existing=null,end=first+points.length){
     const [l,r]=this.zone(first,end-1);
@@ -1983,6 +2251,11 @@ class InverseSimulator {
         const effect=frame.features(full);
         observed=frame.target.objects;generated=effect.objects;
         details=compareFields(frame.target,effect,this.sp,this.R);
+        if(points.length>1){
+          const extra=effect.indices.filter(p=>!frame.reference.mask[p]);
+          const supported=extra.reduce((a,p)=>a+Number(frame.target.dist[p]<=this.R*1.35),0);
+          details.addition={total:extra.length,supported,coverage:supported/Math.max(1,extra.length)}
+        }
         cost=tile.raw?details.energy*this.sp*this.sp+.025*tile.raw:0
       }
       return {...tile,first,end,points,k:keys[i],cost,details,observed,generated,diagram}
@@ -1992,29 +2265,38 @@ class InverseSimulator {
     return tiles.reduce((a,b)=>a.cost<b.cost||a.cost===b.cost&&a.raw<=b.raw?a:b)
   }
   stepQuarters(){
-    this.frames=new Map();this.quarters=new Map();
-    this.base=this.stems.map((t,i)=>{
+    this.frames=new Map();this.quarters=new Map();this.pieces=[];
+    this.base=this.sites.map((t,i)=>{
+      if(t.patch)return null;
       const probes=this.poses[i].map(n=>this.compare(i,[n],[0])[0]);
       for(const tile of probes)this.quarters.set(tile.points[0],tile);
+      this.pieces[i]=probeBase(this,i);
       const choice=this.best(probes);
       Object.assign(t,choice.points[0]);
       return choice
     });
-    this.program=this.base.slice();this.phase=2;
+    this.program=this.base.filter(Boolean);this.phase=2;
     const map=this.map();this.residuals=map.components;
     return {type:'quarters',map}
   }
   stepResolve(){
     const i=this.cursor;
-    if(i===this.stems.length)return this.stepValidate();
+    if(i===this.sites.length)return this.stepValidate();
     const [l,r]=this.zone(i);
     const hits=this.residuals.filter(o=>intersects(o,l,r));
-    const keys=Engraver.DB.flatMap((cmd,k)=>cmd.span===1?[k]:[]);
+    const keys=noteKeys;
     const pools=this.poses[i].map(n=>[this.quarters.get(n),
       ...this.compare(i,[n],keys.slice(1),this.frames.get(n))]);
+    const singles=pools.length?keys.map((_,j)=>this.best(pools.map(p=>p[j]))):[];
+    const test=reviewBasis(this,i,pools);
+    test.singles=singles.slice();
+    this.tests[i]=test;
     for(const n of this.poses[i]){this.frames.delete(n);this.quarters.delete(n)}
-    const candidates=keys.map((_,j)=>this.best(pools.map(p=>p[j])));
-    const canPair=i>0;
+    // Numai familia susținută vizual intră în programarea dinamică.
+    // Nici suma, nici o bară vecină nu pot redeschide o familie exclusă.
+    const candidates=test.rest?test.probes:singles;
+    const discarded=test.rest?singles:test.probes;
+    const canPair=i>0&&!test.rest&&!this.tests[i-1].rest;
     if(canPair){
       const pairs=this.poses[i].map(n=>[this.poses[i-1].find(m=>m.up===n.up),n]);
       for(const [k,cmd] of Engraver.DB.entries())if(cmd.span===2)
@@ -2031,14 +2313,14 @@ class InverseSimulator {
     }
     const path={cost:winner.prefixCost,raw:winner.prefixRaw,items:[...this.paths[winner.first].items,winner]};
     this.paths.push(path);
-    this.program=[...path.items,...this.base.slice(i+1)];
-    for(const tile of this.program)for(const [j,p] of tile.points.entries())Object.assign(this.stems[tile.first+j],p);
+    this.program=[...path.items,...this.base.slice(i+1).filter(Boolean)];
+    for(const tile of this.program)if(!tile.notes[0].rest)for(const [j,p] of tile.points.entries())Object.assign(this.sites[tile.first+j],p);
     this.cursor++;this.phase=3;
-    if(this.cursor===this.stems.length)this.reading=reviewVisual(this);
-    return {type:'resolve',candidates,winner,i,hits,canPair,done:this.cursor===this.stems.length}
+    if(this.cursor===this.sites.length)this.reading=reviewVisual(this);
+    return {type:'resolve',candidates,discarded,test,winner,i,hits,canPair,done:this.cursor===this.sites.length}
   }
   stepSymbol(){
-    if(this.phase<2||this.cursor<this.stems.length)return this.step();
+    if(this.phase<2||this.cursor<this.sites.length)return this.step();
     this.phase=4;
     this.reading??=reviewVisual(this);
     return {type:'symbol',map:this.map()}
@@ -2105,13 +2387,13 @@ class InverseSimulator {
 function readIsolated(img,ys){
   const sim=new InverseSimulator(img,ys);
   sim.R=3.5;
-  let candidates;
   while(sim.phase!==4){
-    const step=sim.stepSymbol();
-    if(step.candidates)candidates=step.candidates;
+    sim.stepSymbol();
   }
-  const scores=sim.stems.length===1?candidates.map(t=>t.cost.toFixed(5)):["","",""];
-  const pred=sim.program.length===1&&sim.program[0].end===1?sim.program[0].k:-1;
+  const trials=sim.tests[0];
+  const probes=trials&&sim.sites.length===1?[...trials.singles,...trials.probes]:[];
+  const scores=[...noteKeys,...restKeys].map(k=>probes.find(t=>t.k===k)?.cost.toFixed(5)??'');
+  const pred=!trials?.unknown&&sim.program.length===1&&sim.program[0].end===1?sim.program[0].k:-1;
   return {scores,pred,review:pred<0||sim.reading.some(z=>z.pending)};
 }
 </script>
@@ -2126,7 +2408,7 @@ function readIsolated(img,ys){
   const format=n=>n.toLocaleString("ro-RO",{maximumFractionDigits:2});
   const px=n=>format(n)+" px";
   const name=t=>Engraver.DB[t.k].name;
-  const labels=["pătrime","doime","optime cu steag","optimi legate"];
+  const labels=["pătrime","doime","optime cu steag","optimi legate","pauză de pătrime","pauză de optime"];
   const modes={study:"exemplu",xml:"MusicXML",exact:"tipar exact",clean:"tipar curat",hand:"scris de mână simulat",messy:"scris grăbit simulat",draw:"desen propriu",homus:"simbol izolat"};
   const modButon=(id,simbol,text)=>{
     $(id+" use").setAttribute("href","#"+simbol);
@@ -2192,7 +2474,9 @@ function readIsolated(img,ys){
     const s=sim.sp,w=t.w,h=sim.H;
     const mask=new Uint8Array(w*h),source=new Uint8Array(w*h);
     for(const p of t.points){
-      const base=sim.plate(0,[p],t.l,t.r).full;
+      const quarter=sim.base?.[t.first];
+      if(t.notes[0].rest&&!quarter)continue;
+      const base=sim.plate(0,t.notes[0].rest?quarter.points:[p],t.l,t.r).full;
       for(let j=0;j<mask.length;j++)mask[j]|=base[j]
     }
     const sample=sim.plate(t.k,t.points,t.l,t.r).full;
@@ -2241,7 +2525,7 @@ function readIsolated(img,ys){
     tracePicture(grid,'Țintă − bază',obs,view,t);
     tracePicture(grid,'Probă − bază',gen,view,t);
     const name=labels[t.k];
-    const how=!gen.length?'păstrează baza':gen.map(o=>
+    const how=t.notes[0].rest?'înlocuiește proba de notă cu un semn fără înălțime':!gen.length?'păstrează baza':gen.map(o=>
       (o.sign>0?'adaugă':'elimină')+' o urmă '+relation(o,view,t)).join(' și ');
     const links=t.details?.links||[];
     const matched=new Set(links.map(a=>a.i)).size;
@@ -2260,19 +2544,76 @@ function readIsolated(img,ys){
     for(const j of p.pixels)g.fillRect(j%sim.W-x0,Math.floor(j/sim.W)-y0,1,1);
     box.querySelector('small').textContent='+'+px(p.area)+' după refacerea trecerilor peste portativ'
   }
+  function evidenceText(i,q){
+    if(!q)return 'Pe fiecare axă încep cu o pătrime de tipar.';
+    if(q.justShaft)return 'Tija singură explică aproape tot desenul. Lipsește dovada pentru un simbol complet.';
+    if(q.unknown)return 'Niciun desen complet nu explică suficient cerneala. Păstrez semnul de întrebare.';
+    if(q.exact||q.solid)return 'Capul și tija au sprijin în desen. Păstrez familia notelor și exclud pauzele.';
+    if(!sim.poses[i]?.length)return 'Aici nu am găsit o tijă. Am desenat pauzele pe aceeași zonă de cerneală.';
+    if(q.unsure)return 'Nota și pauza rămân greu de separat. Durate egale nu pot decide între ele.';
+    return q.rest?'Pătrimea nu explică suficient desenul. O pauză se potrivește mai bine.':
+      'După compararea desenelor, păstrez ipoteza de notă.';
+  }
+  function basisPanel(z){
+    const box=$('#basisPanel'),i=z.first,q=sim.tests[i],base=sim.base?.[i];
+    box.hidden=true;box.replaceChildren();
+    if(!q||sim.audit?.best?.merged&&sim.audit.applied)return;
+    const t=z.events[0]?.t;
+    if(!t)return;
+    const b=q.proof[0];
+    const label=z.pending?'De verificat':capWord(labels[t.k]);
+    const area=document.createElement('div'),lens=document.createElement('div');
+    area.innerHTML='<small>ZONA '+(i+1)+' · '+(base?'IPOTEZA DE PĂTRIME':'URMĂ FĂRĂ AXĂ')+'</small><h3>'+label+'</h3><p>'+evidenceText(i,q)+'</p>';
+    if(t.details?.addition){
+      const a=t.details.addition;
+      area.querySelector('p').textContent='Am scăzut două pătrimi din proba perechii. Din masca adăugată, '+a.supported+' din '+a.total+' px au sprijin în desenul aliniat.'+(z.pending?' Verifică dacă sunt într-adevăr două note.':'');
+    }
+    const chips=document.createElement('div');chips.className='proofChips';
+    if(b)for(const [title,part] of [['Tijă',b.shaft],['Cap',b.head]]){
+      const chip=document.createElement('span');
+      chip.textContent=title+' · '+Math.round(part.match*100)+'%';
+      chip.title=part.hits+' din '+part.count+' pixeli ai componentei au cerneală în toleranță. Suprapunere, nu probabilitate.';
+      chips.append(chip)
+    }
+    const p=document.createElement('span');
+    p.textContent=q.probes.length?'Două pauze testate':'Pauze excluse';
+    chips.append(p);area.append(chips);
+    const x=t.points[0].x,left=Math.max(t.l,Math.round(x-2.1*sim.sp)),right=Math.min(t.r,Math.round(t.points.at(-1).x+2.1*sim.sp));
+    const top=Math.max(0,Math.floor(Math.min(base?.points[0].low??t.points[0].low,t.points[0].y,sim.ys[0])-24));
+    const bottom=Math.min(sim.H,Math.ceil(Math.max(base?.points[0].high??t.points[0].high,t.points[0].y,sim.ys[4])+24));
+    const w=right-left,h=bottom-top;
+    lens.className='auditLens';
+    for(const [caption,tile] of [['Țintă',null],...(base?[['Pătrime',base]]:[]),[z.pending?'Ipoteză':'Rezultat',t]]){
+      const fig=document.createElement('figure'),canvas=document.createElement('canvas'),cap=document.createElement('figcaption');
+      canvas.width=w;canvas.height=h;
+      const c=canvas.getContext('2d'),img=c.createImageData(w,h);
+      for(let y=top,r=0;y<bottom;y++)for(let x=left;x<right;x++,r+=4){
+        const j=y*sim.W+x,a=sim.targetInk[j],v=tile?tile.mask[y*tile.w+x-tile.l]:a;
+        const shade=a?20:sim.bgMask[j]?214:255;
+        img.data.set(a===v?[shade,shade,shade,255]:v?[225,53,71,255]:[35,103,238,255],r)
+      }
+      c.putImageData(img,0,0);cap.textContent=caption;fig.append(canvas,cap);lens.append(fig)
+    }
+    box.append(area,lens);box.hidden=false
+  }
   function displayEvidence(z){
+    basisPanel(z);
     const box=$('#explain');box.replaceChildren();
     if(z.patch)return islandPicture(z,box);
     const e=z.events[0],t=e.t;
     const pool=sim.lattice[z.end-1]||[t];
     const tiles=pool.filter(x=>x.first===z.first);
+    const test=sim.tests[z.first];
+    if(test&&z.end-z.first===1&&test.unsure){
+      for(const v of [...test.singles,...test.probes])if(!tiles.includes(v))tiles.push(v)
+    }
     if(z.events.length>1)tiles.push(...z.events.map(e=>e.t));
     if(!tiles.includes(t))tiles.unshift(t);
-    const flag=e.weak?'Desenul se potrivește slab. ':e.close?'Două citiri au costuri apropiate. ':'';
+    const flag=e.reason==='Bază neclară'?'Familia simbolului este incertă. ':e.weak?'Desenul se potrivește slab. ':e.close?'Două citiri au costuri apropiate. ':'';
     const initial=z.suggestion?.keys.length===1?tiles.find(c=>c.k===z.suggestion.keys[0])||t:t;
     box.innerHTML='<div><h3></h3><p class="fitExplanation"></p><div class="traceTabs" role="group" aria-label="Compară probe"></div>'+
       '<p class="relation" id="traceHow"></p><p class="detailDesc" id="traceRaw"></p></div><div class="evidenceFields" id="tracePics"></div>';
-    box.querySelector('h3').textContent=(z.pending?'Semn neidentificat':capWord(labels[t.k]))+' · '+(z.end-z.first===1?'tija '+(z.first+1):'tijele '+(z.first+1)+'–'+z.end);
+    box.querySelector('h3').textContent=(z.pending?'Semn neidentificat':capWord(labels[t.k]))+' · '+(z.end-z.first===1?'zona '+(z.first+1):'tijele '+(z.first+1)+'–'+z.end);
     box.querySelector('.fitExplanation').textContent=e.alternative?
       flag+'Cea mai bună probă vizuală este „'+labels[t.k]+'”. Fără ea, costul minim al întregii măsuri crește cu '+format(e.delta)+'.':
       e.verifiedAgain?flag+'Am reverificat întreaga măsură. Acest desen reduce diferența brută de cerneală.':
@@ -2303,17 +2644,23 @@ function readIsolated(img,ys){
       const z=unknown[0];
       if(z.suggestion&&z.suggestion.keys.length){
         title=capWord(formula(z.suggestion.keys))+' · '+beatText(need);
-        note=z.end-z.first===1?'Deducție ritmică. Dacă celelalte citiri sunt corecte și tija reprezintă o singură notă, doar această durată completează măsura.':
+        note=z.end-z.first===1?'Deducție ritmică. Dacă celelalte citiri sunt corecte, doar această durată completează măsura în familia testată.':
           'O singură combinație este compatibilă cu restul măsurii.';
       }else if(z.suggestion){
         title='Măsura are deja patru timpi';
         note='Urma liberă poate fi un semn fără durată. Rămâne neidentificată.';
+      }else if(z.patch&&z.single.length>1){
+        const notes=z.single.filter(o=>!Engraver.DB[o.keys[0]].rest);
+        title=notes.length===1?capWord(formula(notes[0].keys))+' dacă e o singură notă':beatText(need);
+        note='O pauză poate avea aceeași durată. Rămân '+ways+' variante, inclusiv grupurile de două semne.';
       }else if(z.patch&&z.single.length===1){
         title=capWord(formula(z.single[0].keys))+' dacă e o singură notă';
         note=(need<=2?'Rămâne ':'Rămân ')+beatText(need)+'. Fără o tijă sigură există '+ways+' variante în modelul testat. Numărul petelor nu stabilește numărul de note.';
       }else{
         title=beatText(need)+' · '+ways+' variante';
-        note='Mai multe desene au aceeași durată. Identitatea vizuală rămâne incertă.';
+        const names=z.fits.slice(0,4).map(o=>formula(o.keys));
+        note=names.length?capWord(names.join(' sau '))+'. Suma nu poate decide între ele.':
+          'Mai multe desene au aceeași durată. Identitatea vizuală rămâne incertă.';
       }
     }else{
       title=ways===1?'O singură combinație ritmică':ways+' combinații posibile';
@@ -2371,7 +2718,7 @@ function readIsolated(img,ys){
     if(root.hidden){$('#explain').replaceChildren();return}
     const isolated=mode==='homus',final=sim.phase===4;
     const items=sim.reading||sim.program.map(t=>({x:t.points[0].x,first:t.first,end:t.end,events:[{t}]}))
-      .concat(sim.islands.map(patch=>({x:patch.x,patch,pending:true,events:[]}))).sort((a,b)=>a.x-b.x);
+      .concat(sim.islands.filter(patch=>!sim.program.some(t=>sim.sites[t.first].patch===patch)).map(patch=>({x:patch.x,patch,pending:true,events:[]}))).sort((a,b)=>a.x-b.x);
     const unknown=items.filter(z=>z.pending);
     const partial=!isolated&&final&&unknown.length;
     $('#reviewTitle').textContent=partial?'Ce lipsește din măsură?':'Analiza urmelor';
@@ -2382,6 +2729,7 @@ function readIsolated(img,ys){
       log('Ipoteze',unknown.map((z,i)=>'Zona '+(sim.review.spans.indexOf(z)+1)+' · '+z.options.slice(0,28).map(o=>formula(o.keys)+' ('+beatText(o.ticks)+') '+(o.ways?'✓':'×')).join(' · ')).join('<br>'))
     }
     const selected=unknown[0]||items.find(z=>z.events.some(e=>e.t===rep.winner))||
+      items.find(z=>z.events.some(e=>e.t.notes[0].rest))||
       items.find(z=>z.events.some(e=>e.t.generated.length))||items[0];
     for(const [i,z] of items.entries()){
       const btn=document.createElement('button');btn.className=z.pending?'uncertain':'';
@@ -2422,11 +2770,15 @@ function readIsolated(img,ys){
   function reportTest(rep){
     const {i,candidates,winner,hits}=rep;
     const desc=winner.first<i?"Perechea înlocuiește alegerea provizorie pentru tija "+i+".":"";
-    const row=log("Pasul 3",'<b>Tija '+(i+1)+' din '+sim.stems.length+'.</b> Compar trei comenzi individuale'+
-      (rep.canPair?' și o pereche cu tija '+i:'')+'. Am desenat fiecare simbol de tipar în ambele orientări. '+
+    const b=rep.test.proof[0];
+    const proof=b?'Suprapunere în toleranță · tijă '+b.shaft.hits+'/'+b.shaft.count+' px · cap '+b.head.hits+'/'+b.head.count+' px. ':'';
+    const row=log("Pasul 3",'<b>Zona '+(i+1)+' din '+sim.sites.length+'.</b> '+
+      evidenceText(i,rep.test)+' '+proof+
+      (rep.test.probes.length?'Am probat și pauzele. ':'')+
+      (rep.canPair?'Am testat și perechea cu zona '+i+'. ':'')+
       'Zone de eroare după pătrimi · '+hits.length+'.'+
       '<div class="sampleView inspect"><button aria-pressed="true">Tipar</button><button aria-pressed="false">Diferențe</button></div>'+
-      '<div class="candidates"></div>Minim vizual · <code>'+name(winner)+'</code>. '+desc+
+      '<div class="candidates"></div>Ipoteză vizuală · <code>'+name(winner)+'</code>. '+desc+
       ' Costul cumulat minim este <b>'+format(winner.prefixCost)+'</b>.'+
       '<details><summary>Calcul și comparație</summary>Compar candidații pe aceeași fereastră pentru fiecare număr de tije. La costul local adaug minimul prefixului anterior. La egalitate folosesc numărul brut de pixeli diferiți. '+
       (sim.R?'Fragmentele sunt calculate față de baza comună de pătrimi. D este distanța de cerneală, F compară fragmentele cu semn, T măsoară transportul de cerneală adăugată, V regiunile închise și M aria normalizată după eroziune. P este numărul brut de pixeli diferiți. Costul local este s² × (D + 0,105 F + 0,14 T + 0,48 V + 0,33 M) + 0,025 P pentru s = ' + format(sim.sp) + ' px.':'Toleranța este zero. Costul este suma pixelilor roșii și albaștri.')+
@@ -2434,19 +2786,20 @@ function readIsolated(img,ys){
     const box=row.querySelector(".candidates"),pictures=[];
     // Același decupaj vertical pentru întregul rând. Afișarea folosește
     // măștile deja calculate. Scorurile rămân cele ale ferestrelor complete.
-    const all=candidates.flatMap(t=>t.points);
+    const all=[...candidates,...rep.discarded].flatMap(t=>t.points);
     const y0=Math.floor(Math.max(0,Math.min(...all.map(p=>Math.min(p.low,p.y-(p.up?3.4:.5)*sim.sp)))-18));
     const y1=Math.ceil(Math.min(sim.H,Math.max(...all.map(p=>Math.max(p.high,p.y+(p.up?.5:3.4)*sim.sp)))+18));
     if(mode==="homus")box.classList.add("zoom");
     const details=[];
-    for(const t of candidates){
+    for(const t of [...candidates,...rep.discarded]){
+      const excluded=rep.discarded.includes(t);
       const card=document.createElement("div"),d=t.details;
       card.className="candidate"+(t===winner?" chosen":"");
       card.innerHTML='<strong>'+labels[t.k]+(t===winner?' ✓':'')+'</strong><canvas aria-label="Probă '+labels[t.k]+'"></canvas>'+
         '<div class="scores"><span><i class="dot red"></i> '+format(t.red)+'</span><span>+ <i class="dot blue"></i> '+format(t.blue)+'</span><b>= '+px(t.raw)+'</b></div>'+
         (d?'<div class="scores">Distanță D <b>'+format(d.ink)+'</b></div><div class="scores">F · V · M <b>'+[d.things,d.topology,d.mass].map(format).join(' · ')+'</b></div>':'')+
         '<div class="scores">Cost local <b>'+format(t.cost)+'</b></div>'+
-        '<div class="scores">Cumulat <b>'+format(t.prefixCost)+'</b></div>'+
+        (excluded?'<div class="scores">Familie exclusă</div>':'<div class="scores">Cumulat <b>'+format(t.prefixCost)+'</b></div>')+
         '<button class="noteCode">MusicXML</button>';
       box.append(card);
       card.querySelector("button").onclick=()=>openNotes(t.notes,labels[t.k]);
@@ -2465,7 +2818,15 @@ function readIsolated(img,ys){
       details.push(name(t)+' · '+(first.up?'↑':'↓')+' · P='+t.raw+
         (d?' · D='+format(d.ink)+' · F='+format(d.things)+' · T='+format(d.transfer)+' · V='+format(d.topology)+' · M='+format(d.mass)+
           '\n  Ținta față de pătrimi '+signs(t.observed)+' · Proba '+signs(t.generated):'')+
-        '\n  '+format(t.prefixCost-t.cost)+' + '+format(t.cost)+' = '+format(t.prefixCost));
+        (excluded?' · exclus din calculul ritmic':'\n  '+format(t.prefixCost-t.cost)+' + '+format(t.cost)+' = '+format(t.prefixCost)));
+    }
+    if(rep.test.probes.length){
+      const q=rep.test;
+      details.push('Distanțe între distribuțiile de cerneală · '+
+        (Number.isFinite(q.fit)?'note '+format(q.fit)+' · ':'')+
+        q.probes.map(t=>labels[t.k]+' '+format(t.distance)).join(' · '));
+      if(Number.isFinite(q.shaftError))details.push('Martor fără cap · '+px(q.shaftError));
+      if(Number.isFinite(q.difference))details.push('Diferență după verificarea bazei · '+q.difference.toFixed(4));
     }
     function signs(objects){
       return '+'+objects.filter(o=>o.sign===1).length+' / −'+objects.filter(o=>o.sign===-1).length
@@ -2604,7 +2965,7 @@ function readIsolated(img,ys){
     $("#errorLabel").textContent=sim.R?"Peste prag":"Eroare totală";
     const final=phase===4,isolated=mode==="homus";
     const verified=final&&(isolated?answer(program)===sample.y:rep.valid&&red+blue===0);
-    const status=["În așteptare",stems.length===1?"O tijă detectată":stems.length+" tije detectate","Ipoteză inițială","Tija "+sim.cursor+" / "+stems.length,
+    const status=["În așteptare",stems.length===1?"O tijă detectată":stems.length+" tije detectate","Ipoteză inițială","Zona "+sim.cursor+" / "+sim.sites.length,
       isolated?(verified?"Identificat":"Neidentificat"):verified?"Validat":!rep.valid?"Ritm invalid":"De verificat"][phase];
     $("#status").textContent=partial?(pending.length===1?"1 semn neidentificat":pending.length+" semne neidentificate"):status;
     $("#status").className="tag"+(verified?" success":final?" warning":"");
@@ -2618,10 +2979,10 @@ function readIsolated(img,ys){
       el.firstElementChild.innerHTML=done?icon("check"):String(i+1);
     });
     const markers=$(".markers");markers.replaceChildren();
-    if(phase&&!final) stems.forEach((s,i)=>{
+    if(phase&&!final) sim.sites.forEach((s,i)=>{
       const span=document.createElement("span");
       span.className="marker"+(rep.winner&&i>=rep.winner.first&&i<rep.winner.end?" chosen":"");
-      span.textContent=i+1;
+      span.textContent=s.patch?"?":i+1;
       span.style.left=100*s.x/sim.W+"%";markers.append(span);
     });
     const zones=(components.length===1?"1 zonă":components.length+" zone")+" ≥ 24 px";
@@ -2639,7 +3000,7 @@ function readIsolated(img,ys){
     if(phase===1) log("Pasul 1",stems.length?
       "Am ignorat portativul. Am căutat segmente verticale lungi și am probat poziții la ambele capete pentru a determina orientarea și înălțimea."+
       '<div class="coords">'+stems.map((t,i)=>"#"+(i+1)+" ("+t.x+", "+t.y+") "+(t.up?"↑":"↓")).join(" · ")+"</div>":
-      "Nu am găsit tije suficient de lungi. Încearcă un desen cu tije de aproximativ trei spații de portativ.");
+      "Nu am găsit tije suficient de lungi. Verific separat urmele fără axă.");
     if(phase===2) log("Pasul 2",`Am desenat câte o <code>patrime</code> de tipar pe fiecare tijă. Am comparat ambele orientări, păstrând același contur. Diferență brută de <b>${px(raw)}</b>, din care ${px(gray)} în toleranță. Rămân ${px(red)} în plus și ${px(blue)} lipsă.`);
     if(phase===3) reportTest(rep);
     if(phase===3&&partial)log("Incertitudine",sim.reading.map(z=>z.pending?"<b>?</b> ("+z.reason+")":labels[z.events[0].t.k]).join(" + "));
@@ -2653,12 +3014,12 @@ function readIsolated(img,ys){
       return
     }
     if(final){
-      const text=!stems.length?"Fără tije detectate":raw===0?"Potrivire exactă · 0 px":
+      const text=!program.length?"Fără simboluri detectate":raw===0?"Potrivire exactă · 0 px":
         red+blue===0?"În toleranță · "+px(gray)+" absorbiți":px(red+blue)+" în afara toleranței · "+zones;
       const math=((rep.durations||[]).map(format).join(" + ")||"0")+" = "+format(rep.sum??0)+" / 4 "+(rep.valid?"(VALID ✓)":"(INVALID)");
       const banner=$(".validation");
       banner.className="validation show";
-      banner.innerHTML='<div class="'+(red+blue||!stems.length?"warning":"")+'">Vizual · '+text+'</div><div class="'+(rep.valid?"":"warning")+'">Validare matematică · '+math+"</div>";
+      banner.innerHTML='<div class="'+(red+blue||!program.length?"warning":"")+'">Vizual · '+text+'</div><div class="'+(rep.valid?"":"warning")+'">Validare matematică · '+math+"</div>";
       if(isolated){
         const outcome="Predicție · "+predictionText(answer(program))+" / Referință · "+labels[sample.y];
         banner.lastElementChild.textContent=outcome;
@@ -2792,7 +3153,7 @@ function readIsolated(img,ys){
   }
   function openInput(){
     setXMLMode(true,false,"MusicXML · Introdu o măsură");
-    $("#xmlGuide").textContent="Lipește codul sau deschide un fișier .musicxml ori .xml. O măsură 4/4, score-partwise, cheia Sol, o voce, note naturale Re4–La5. Sunt disponibile cele patru comenzi din dicționar. Motorul primește doar imaginea și pozițiile liniilor.";
+    $("#xmlGuide").textContent="Lipește codul sau deschide un fișier .musicxml ori .xml. O măsură 4/4, score-partwise, cheia Sol, o voce, note naturale Re4–La5. Poți include și pauze de pătrime sau de optime. Motorul primește doar imaginea și pozițiile liniilor.";
     xmlCode.value=draft;renderInput();xmlCode.scrollTop=0
   }
   function openNotes(notes,title,complete=false){
@@ -2839,15 +3200,16 @@ function readIsolated(img,ys){
     catch{xmlCode.focus();xmlCode.select();$("#xmlCopy").textContent=document.execCommand('copy')?'Copiat':'Text selectat'}
   };
   function initCatalog(){
-    for(const [k,cmd] of Engraver.DB.entries()){
+    for(const k of [...noteKeys,...restKeys,3]){
+      const cmd=Engraver.DB[k];
       const button=document.createElement("button"),canvas=document.createElement("canvas");
       canvas.width=154;canvas.height=122;
       const c=canvas.getContext("2d"),s=26;
       c.fillStyle="#fff";c.fillRect(0,0,154,122);
-      const poses=Array.from({length:cmd.span},(_,i)=>({x:cmd.span===1?78:39+85*i,y:103-i*12,level:2+i,up:true}));
+      const poses=Array.from({length:cmd.span},(_,i)=>({x:cmd.span===1?78:39+85*i,y:cmd.rest?61:103-i*12,level:cmd.rest?4:2+i,up:true}));
       const notes=cmd.draw(c,s,poses);
       const span=document.createElement("span");span.textContent=labels[k][0].toUpperCase()+labels[k].slice(1);
-      const sub=document.createElement("small");sub.textContent=notes[0].type+(notes[0].beam?" · beam":"");span.append(sub);
+      const sub=document.createElement("small");sub.textContent=(cmd.rest?"rest · ":"")+notes[0].type+(notes[0].beam?" · beam":"");span.append(sub);
       button.append(canvas,span);button.onclick=()=>openNotes(notes,labels[k]);$("#symbols").append(button)
     }
   }
@@ -2903,7 +3265,8 @@ function readIsolated(img,ys){
   // Evaluarea este exterioară motorului. Eticheta de referință nu părăsește
   // interfața. Nici fișierele, nici coordonatele traseelor nu ajung la motor.
   const lab=$("#lab"),report=$("#labReport"),info=$("#labInfo"),progress=$("#labProgress");
-  const category=["Quarter-Note","Half-Note","Eighth-Note"];
+  const category=['Quarter-Note','Half-Note','Eighth-Note',null,'Quarter-Rest','Eighth-Rest'];
+  const testKeys=[...noteKeys,...restKeys];
   let sample=null,results=[],job=0,running=false;
   const waitFrame=()=>new Promise(resolve=>setTimeout(resolve,10));
   function paintSample(c,strokes){
@@ -2924,7 +3287,7 @@ function readIsolated(img,ys){
     c.restore();
   }
   function answer(program){
-    return program.length===1&&program[0].end===1 ? program[0].k : -1;
+    return !sim.tests[0]?.unknown&&program.length===1&&program[0].end===1 ? program[0].k : -1;
   }
   const predictionText=k=>labels[k]||"nedeterminat";
   function busy(value){
@@ -2993,20 +3356,20 @@ function readIsolated(img,ys){
     ++job;stopPool();busy(false);emptyMessage();info.textContent="Test întrerupt. "+summary();
   }
   function summary(){
-    const counts=category.map(()=>[0,0,0,0]);
+    const counts=category.map(()=>Array(category.length).fill(0));
     for(const a of results)counts[a.y][a.pred<0?3:a.pred]++;
-    const correct=counts.reduce((sum,r,i)=>sum+r[i],0);
-    const precision=counts.map((r,j)=>{
+    const correct=testKeys.reduce((sum,k)=>sum+counts[k][k],0);
+    const precision=testKeys.map(j=>{
       const n=counts.reduce((sum,row)=>sum+row[j],0);
-      return '<td>'+(n?format(100*r[j]/n)+'%':'—')+'</td>';
+      return '<td>'+(n?format(100*counts[j][j]/n)+'%':'—')+'</td>';
     }).join("");
-    $("#matrix").innerHTML='<thead><tr><th><span class="full">Referință ↓ / Predicție →</span><span class="compact">Ref. ↓</span></th><th>Pătrime</th><th>Doime</th><th>Optime</th><th>Altele</th><th><span class="full">Recunoscute</span><span class="compact">Corect</span></th></tr></thead><tbody>'+
-      counts.map((r,i)=>{
-        const n=r.reduce((x,y)=>x+y,0);
-        return '<tr><th scope="row">'+labels[i]+'</th>'+r.map((v,j)=>'<td class="'+(i===j?'hit':'')+'">'+v+'</td>').join('')+
+    $("#matrix").innerHTML='<thead><tr><th>Ref. ↓</th><th>Pătrime</th><th>Doime</th><th>Optime</th><th>Pauză ¼</th><th>Pauză ⅛</th><th>Altele</th><th>Corect</th></tr></thead><tbody>'+
+      testKeys.map(i=>{
+        const r=counts[i],n=r.reduce((x,y)=>x+y,0);
+        return '<tr><th scope="row">'+labels[i]+'</th>'+[...testKeys,3].map(j=>'<td class="'+(i===j?'hit':'')+'">'+r[j]+'</td>').join('')+
           '<td>'+(n?format(100*r[i]/n)+'%':'—')+'</td></tr>';
       }).join('')+'</tbody><tfoot><tr><th scope="row">Precizie</th>'+precision+'<td colspan="2"></td></tr></tfoot>';
-    $(".summary").textContent=category.map((_,k)=>{
+    $(".summary").textContent=testKeys.map(k=>{
       const sel=results.filter(a=>a.y===k);
       return sel.length?labels[k]+" "+sel.filter(a=>a.pred===k).length+"/"+sel.length:"";
     }).filter(Boolean).join("  ·  ");
@@ -3072,7 +3435,7 @@ function readIsolated(img,ys){
         if(batch){
           const writer=+m[1];
           if(writer<1||writer>100)continue;
-          if(lot!==2400&&firstWriters!==(writer<=20))continue;
+          if(lot<2400&&firstWriters!==(writer<=20))continue;
         }
         eligible.push({file,writer:+m[1],nr:+m[2]});
       }
@@ -3084,7 +3447,7 @@ function readIsolated(img,ys){
         if(job!==run)return;
         for(let i=0;i<part.length;i++){
           const {writer,nr}=part[i], [label,...strokes]=texts[i].trim().split(/\r?\n/);
-          const y=category.indexOf(label.trim());if(y<0)continue;
+          const y=category.indexOf(label.trim());if(y<0||batch&&lot!==3200&&y>=4)continue;
           const key=writer+"_"+y,rank=(freq.get(key)||0)+1;
           freq.set(key,rank);
           const initial=rank===1||rank===5;
@@ -3140,7 +3503,7 @@ function readIsolated(img,ys){
     emptyMessage();
   };
   $("#exportLab").onclick=()=>{
-    const csv=["fisier,referinta,predictie,corect,cost_patrime,cost_doime,cost_optime,de_verificat",...results.map(r=>[r.id+".txt",category[r.y],category[r.pred]||"unknown",Number(r.y===r.pred),...r.scores,Number(r.review)].join(","))].join("\r\n");
+    const csv=["fisier,referinta,predictie,corect,cost_patrime,cost_doime,cost_optime,de_verificat,cost_pauza_patrime,cost_pauza_optime",...results.map(r=>[r.id+".txt",category[r.y],category[r.pred]||"unknown",Number(r.y===r.pred),...r.scores.slice(0,3),Number(r.review),...r.scores.slice(3)].join(","))].join("\r\n");
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     a.download="OMR-HOMUS.csv";a.click();
