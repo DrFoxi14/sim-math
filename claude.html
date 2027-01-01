@@ -707,16 +707,15 @@ const OPEN = 1;       // raza golului din inelul meu, cel puțin, în pixeli
 const END = .35;      // capul poate urca pe tijă cel mult atât din ea
 const MINSHORT = 1.3; // ...iar dacă nu găsesc nicio tijă, încerc și de la atât
 const SPECK = 30;     // sub atâția pixeli, o pată e praf
-const ALIKE = 200;    // cât contează că pauza seamănă mai bine decât nota (pe scară logaritmică)
-const VAGUE = 120;    // ...iar între o pauză și alta, mult mai puțin: acolo hotărăște suma
-const MORE = 60;      // pauza e o singură chestie: fiecare bucată în plus costă
-const EVEN = 1.23;    // ...de la raportul acesta în jos câștigă pauza
-const BASE = 50;      // dacă nota explică bine desenul, pauza trebuie să semene mult mai bine
-const KEEP = .6;      // ...fiindcă plătește și ea o parte din costul notei
+const STANDS = { shape: 9.7, tall: 7.3, straight: 9.1, left: -7.3, pieces: 3.2, none: -14.4 };   // cât cântărește fiecare dovadă că pătrimea stă în picioare
+const FAITH = .5;     // la îndoială, presupunerea rămâne: e pătrime
+const SURE = 1;       // peste atât, pătrimea stă (sau nu stă) sigur; între -1 și 1 are voie să aleagă suma
+const UNSURE = 1.5;   // până aici îi spun omului că nu sunt sigur
+const PULL = 80;      // cât costă să merg împotriva acestei dovezi
+const VAGUE = 120;    // cât contează asemănarea între o pauză și alta: puțin, acolo hotărăște suma
 const SOLO = 60;      // o chestie fără tijă, explicată de un singur simbol
 const FAR = .075;     // peste atâta depărtare (din înălțimea ei), nicio formă nu seamănă cu chestia
 const CAP = 260;      // peste atât, o explicație e la fel de proastă ca oricare alta...
-const TWIN = 35;      // sub diferența asta, două simboluri la fel de lungi rămân îndoielnice
 const SLOPE = .4;     // ...sau aproape, și decide suma
 const PX = Object.freeze({ EMPTY: 0, MATCH: 1, NEAR: 2, RED: 3, BLUE: 4, PAPER: 5, THING: 6 });
 
@@ -1052,14 +1051,28 @@ class Simulator {
         }
       }
     }
-    const long = runs.filter(r => r.y1 - r.y0 >= minLen);
+    const long = runs.filter(r => r.y1 - r.y0 >= minLen), short = runs;
     if (long.length) runs = long;                    // tijele foarte scurte, numai dacă altceva nu există
     runs.sort((a, b) => b.score - a.score);
     const at = (r, y) => r.c + r.t * (y - H / 2), mid = r => at(r, (r.y0 + r.y1) / 2), kept = [];
     for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > 1.8 * sp)) kept.push(r);
     kept.sort((a, b) => mid(a) - mid(b));
-    this.stems = kept.map(r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } }));
-    const free = this.loose();
+    const stick = r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } });
+    this.stems = kept.map(stick);
+    let free = this.loose();
+    // O chestie fără tijă lungă poate avea una scurtă sau strâmbă: presupun și acolo o pătrime.
+    short.sort((a, b) => b.score - a.score);
+    const late = free.flatMap(f => {
+      const own = new Set(f.ink), on = r => { let n = 0; for (let y = r.y0; y <= r.y1; y++) { const p = y * W + Math.round(at(r, y)); if ([-2, -1, 0, 1, 2].some(o => own.has(p + o))) n++; } return n >= .6 * (r.y1 - r.y0); };
+      const run = short.find(on);
+      return run ? [{ f, s: stick(run) }] : [];
+    });
+    if (late.length) {
+      free = free.filter(f => !late.some(l => l.f === f));
+      for (const { f, s } of late) { this.ink.push(...f.ink); this.stems.push(s); }
+      this.ink.sort((a, b) => a - b);
+      this.stems.sort((a, b) => a.line.x + a.line.tipX - b.line.x - b.line.tipX);
+    }
     this.share();
     for (const s of this.stems) {
       const before = this.renders;
@@ -1275,26 +1288,59 @@ class Simulator {
       pairs: [], missing: 0, off: 0, things: [], doubt: null, mine: [], cost: 2 * CAP };
   }
 
-  // Un simbol fără tijă: toată pata e o singură chestie. `ref` = cea mai bună notă de aici.
-  loner(cmd, i, ref) {
-    const s = this.stems[i], { rests, note, rest, more } = this.alike(i), { far, pose } = rests.get(cmd);
-    const sure = Math.max(0, Math.min(1, 2 - 2 * rest / FAR));             // 0 = nu seamănă cu nimic: desenul tace
-    const cost = s.free ? SOLO + sure * VAGUE * Math.log(far / rest) + 400 * rest : Math.max(10, ref.cost + ALIKE * Math.log(rest / note / EVEN) + MORE * more) + VAGUE * Math.log(far / rest);
-    return { ...this.unknown(i), cmd, loose: ref ? ref.loose : 0, blue: 0, err: 0, gone: new Set(s.ink), far, pose, note, odd: s.free && !sure, cost };
+  // Presupun mereu că e pătrime, plus sau minus chestii. Stă în picioare presupunerea?
+  // `c` = cea mai bună notă desenată aici. Peste 0: da. Sub 0: nu, deci caut altceva.
+  stands(i, c) {
+    const s = this.stems[i], { W } = this, { note, rest, more } = this.alike(i), n = c.notes[i - c.at[0]];
+    const ys = s.ink.map(p => Math.floor(p / W)), tall = Math.max(1, ys.reduce((a, y) => Math.max(a, y), 0) - ys.reduce((a, y) => Math.min(a, y), 1e9) + 1);
+    const stem = this.render([{ ...n, head: .01, hx: 0, hy: 0 }], 0), ink = c.at.reduce((t, k) => t + this.stems[k].ink.length, 0);
+    const p = {
+      shape: Math.log(rest / note),                                                 // desenul întreg aduce a notă, nu a pauză
+      tall: Math.abs(n.y - n.tipY) / tall,                                          // tija ține cât tot desenul
+      straight: stem.filter(q => this.target[q]).length / (stem.length || 1),       // tija mea dreaptă chiar cade pe cerneala lui
+      left: c.blue / (ink || 1),                                                    // ce rămâne neexplicat după pătrime și chestii
+      pieces: more,                                                                 // o pauză e dintr-o singură bucată
+    };
+    s.proof = { ...p, cmd: c.cmd.name };
+    return Object.keys(p).reduce((t, k) => t + STANDS[k] * p[k], STANDS.none + FAITH);
   }
 
-  // Toate comenzile încercate la bățul i. Când nimic nu seamănă, costurile se adună sub
-  // același plafon: desenul nu mai are ce spune și rămâne suma.
+  // Un simbol fără tijă: toată pata e o singură chestie. `price` = cât costă locul, fără formă.
+  loner(cmd, i, price, loose) {
+    const s = this.stems[i], { rests, note, rest } = this.alike(i), { far, pose } = rests.get(cmd);
+    const sure = Math.max(0, Math.min(1, 2 - 2 * rest / FAR));             // 0 = nu seamănă cu nimic: desenul tace
+    const cost = s.free ? SOLO + sure * VAGUE * Math.log(far / rest) + 400 * rest : price + VAGUE * Math.log(far / rest);
+    return { ...this.unknown(i), cmd, loose, blue: 0, err: 0, gone: new Set(s.ink), far, pose, note, odd: s.free && !sure, cost };
+  }
+
+  // Toate comenzile încercate la bățul i. Întâi notele, adică pătrimea cu chestii. Dacă
+  // pătrimea stă, pauzele nici nu se mai încearcă. Când nicio notă nu seamănă, costurile se
+  // adună sub același plafon: desenul nu mai are ce spune și rămâne suma.
   tryAll(i) {
     const s = this.stems[i], out = this.symbols.map(cmd => cmd.rest ? null : this.candidate(cmd, i));
-    const solo = out.filter(c => c && !c.skip && c.at.length === 1), ref = solo.length ? { cost: Math.min(...solo.map(c => c.cost)), loose: Math.min(...solo.map(c => c.loose)) } : null;
-    this.symbols.forEach((cmd, k) => { if (cmd.rest) out[k] = this.loner(cmd, i, ref); });
     const flat = c => {
       const top = c && !c.skip ? CAP * c.at.length : Infinity;
       if (top < c?.cost) c.cost = top + SLOPE * (c.cost - top);
     };
-    for (const c of out) { flat(c); flat(c.doubted); }
-    if (!s.free && Math.min(...out.filter(c => !c.skip).map(c => c.cost)) >= CAP) for (const c of out) c.odd = true;
+    for (const c of out) { flat(c); flat(c?.doubted); }
+    const notes = out.filter(c => c && !c.skip), solo = notes.filter(c => c.at.length === 1);
+    if (!this.rests.length) return out;
+    let price = 0, loose = 0, ok = 0;
+    if (!s.free && solo.length) {
+      const before = this.cands.slice(0, i).flat().filter(c => c && !c.skip && !c.cmd.rest && c.at.includes(i));
+      const best = [...notes, ...before].sort((a, b) => a.cost / a.at.length - b.cost / b.at.length)[0];
+      ok = s.ok = this.stands(i, best);
+      const proof = s.proof;
+      price = Math.min(...solo.map(c => c.cost)) + PULL * Math.max(0, ok);
+      loose = Math.min(...solo.map(c => c.loose));
+      for (const c of notes) {                       // pătrimea nu stă: fiecare notă plătește pentru asta
+        const less = PULL * Math.min(0, c.at.length === 1 ? ok : this.stands(i, c));
+        c.cost -= less; if (c.doubted) c.doubted.cost -= less;
+      }
+      s.proof = proof;
+    }
+    this.symbols.forEach((cmd, k) => { if (cmd.rest) out[k] = ok > SURE ? { cmd, at: [i], skip: 'pătrimea stă în picioare, nu mai caut pauze' } : this.loner(cmd, i, price, loose); });
+    if (!s.free && Math.min(...solo.map(c => c.cost)) >= CAP) for (const c of out) c.odd = true;
     return out;
   }
 
@@ -1324,11 +1370,13 @@ class Simulator {
     while (this.cursor < this.stems.length) {
       const i = this.cursor++, here = this.base[i], old = this.program;
       const spans = this.bridges.filter(b => b.k === i || b.k === i - 1);
-      if (!here.err && !here.things.length && !spans.length && here.hole === 0 && !(this.rests.length && this.alike(i).rest * 1.1 < this.alike(i).note * EVEN)) {
+      if (!here.err && !here.things.length && !spans.length && here.hole === 0 && (!this.rests.length || (this.stems[i].ok = this.stands(i, here)) > SURE)) {
         this.cands[i] = [here]; this.extend(i, here); clean.push(i); this.settle(); continue;
       }
       const inside = old.some(p => p.at.includes(i) && p.at[0] < i), before = this.totals().err;
       const candidates = this.tryAll(i);
+      const cost = Math.max(here.cost, this.stems[i].ok < 0 ? candidates[0].cost : 0);
+      if (cost > here.cost) this.base[i] = { ...here, cost };      // presupunerea de la început plătește și ea
       const tested = this.cands[i] = candidates.filter(c => !c.skip);
       for (const c of tested) {
         c.whole = [...this.paths[i].items, c, ...this.base.slice(i + c.at.length)].reduce((s, p) => s + p.cost, 0);
@@ -1402,11 +1450,12 @@ class Simulator {
   // Cea mai ieftină citire cu suma exact 4. O accept doar dacă explică desenul aproape la
   // fel de bine ca prima (cel mult TRUST în plus; o chestie lăsată neexplicată costă și ea
   // TRUST). Altfel rămâne prima, cu suma greșită la vedere.
-  // Altă comandă la fel de lungă și aproape la fel de bună: între ele suma nu poate alege.
+  // Notă sau pauză la fel de lungă: dacă nu e clar că pătrimea stă, suma nu le poate deosebi.
   twin(c) {
-    if (c.cmd === UNKNOWN || c.at.length > 1) return null;
-    return (this.cands[c.at[0]] || []).filter(o => !o.skip && o.at.length === 1 && o.cmd !== c.cmd && o.cmd.total === c.cmd.total && o.cost < c.cost + TWIN)
-      .sort((a, b) => a.cost - b.cost)[0] || null;
+    const s = this.stems[c.at[0]];
+    if (c.cmd === UNKNOWN || c.at.length > 1 || s.free || !(Math.abs(s.ok) <= UNSURE)) return null;
+    const cmd = this.symbols.find(o => !o.rest !== !c.cmd.rest && o.durations.length === 1 && o.total === c.cmd.total);
+    return cmd ? { cmd } : null;
   }
 
   recheck() {
@@ -1606,6 +1655,19 @@ function examine(style, tolerance, symbols) {
   }
 
   // Ce spune matematica despre singura chestie fără pătrime din măsură.
+  function presume(s) {
+    if (s.free || !s.proof) return '';
+    const p = s.proof, part = x => `${Math.round(100 * Math.min(1, x))}%`;
+    const say = s.ok > UNSURE ? '<b>Da, pătrimea stă.</b> E notă. Mai caut doar chestiile în plus sau în minus.'
+      : s.ok > SURE ? '<b>Da, dar la limită.</b> Rămân la notă și îți spun că nu sunt sigur.'
+      : s.ok >= -SURE ? '<b>Nu e clar.</b> Încerc și pauzele, iar suma are voie să aleagă.'
+      : '<b>Nu, pătrimea nu stă.</b> Caut ce altceva poate fi.';
+    return `<p>Presupun că e pătrime, plus sau minus chestii. Stă în picioare?</p>
+      <ul><li>tija mea dreaptă cade pe cerneala lui: ${part(p.straight)}</li><li>tija ține cât desenul: ${part(p.tall)} din înălțime</li>
+      <li>rămâne neexplicat: ${part(p.left)}</li><li>desenul întreg aduce ${p.shape > 0 ? 'mai mult a notă' : 'mai mult a pauză'}</li>${p.pieces ? '<li>e din mai multe bucăți, iar o pauză e dintr-una</li>' : ''}</ul>
+      <p>${say}</p>`;
+  }
+
   function solve(c) {
     const rest = sim.program.filter(p => p !== c).flatMap(p => p.cmd.durations), need = Math.round((4 - rest.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
     const fits = symbols.filter(x => x.rest && x.total === need);
@@ -1759,6 +1821,7 @@ function examine(style, tolerance, symbols) {
         ${cleanNote(r)}
         ${loner ? '<p>Nu are tijă, deci nu e pătrime plus ceva. Desenez fiecare simbol fără tijă și văd cât de aproape ajunge. Între ele, forma contează puțin: suma hotărăște.</p>' : `<p>După ce scad pătrimea, omului îi rămâne <b>${[...(r.here.things.length || r.here.hollow || !r.spans.length ? [rest(r.here)] : []), ...r.spans.map(t => tell(t, t.k))].join('; ')}</b>. Ce să desenez eu ca să-mi rămână și mie la fel?</p>`}
         ${duel(c0)}
+        ${presume(sim.stems[r.stem])}
         <div class="cands"></div>
         <p>→ ${picked ? 'Aleg' : 'Cea mai bună care începe aici este'} <b><code>${c0.cmd.name}</code></b>${picked ? '' : ', dar citirea găsită mai devreme rămâne mai bună'}.
         ${r.lead === null ? '' : `A doua variantă costă cu ${Math.round(r.lead)} mai mult.`}</p>
@@ -1767,7 +1830,7 @@ function examine(style, tolerance, symbols) {
       for (const c of r.candidates) {
         const card = document.createElement('div');
         card.className = 'cand' + (c === r.best ? ' win' : c.skip ? ' na' : '');
-        if (c.skip) card.innerHTML = `<b>${c.cmd.name}</b><br>Nu se poate desena: ${c.skip}.`;
+        if (c.skip) card.innerHTML = `<b>${c.cmd.name}</b><br>${c.cmd.rest ? 'Nu o încerc' : 'Nu se poate desena'}: ${c.skip}.`;
         else {
           card.innerHTML = `<b>${c.cmd.name}</b>${c === r.best ? ' <span class="pick">✓ ales</span>' : ''}<br>
             dacă o desenez eu, îmi rămâne ${c.mine.length ? (c.mine.length === 1 ? 'o chestie' : `${c.mine.length} chestii`) : 'nimic'}<br>${verdict(c, r.spans)}<br>
@@ -1793,7 +1856,8 @@ function examine(style, tolerance, symbols) {
 
     validate(r) {
       const sumOk = r.sum === 4, inkOk = !r.leftovers.length && !r.missing;
-      const [cls, text] = !sumOk ? ['bad', 'INVALID ✗'] : inkOk ? ['ok', 'VALID ✓']
+      const doubts = sim.program.filter(c => sim.twin(c)).length;
+      const [cls, text] = !sumOk ? ['bad', 'INVALID ✗'] : inkOk && doubts ? ['warn', `SUMA E CORECTĂ, DAR ${doubts === 1 ? 'UN SIMBOL E NESIGUR' : `${doubts} SIMBOLURI SUNT NESIGURE`} ⚠`] : inkOk ? ['ok', 'VALID ✓']
         : ['warn', 'SUMA E CORECTĂ, DAR DESENUL NU E EXPLICAT ⚠'];
       addEntry('Pasul 4: validare matematică', `
         ${cleanNote(r)}
