@@ -692,15 +692,19 @@ const LAYER = .5;     // parte din MISS: atinge tija în alt număr de locuri de
 const DOUBT = 25;     // citirea unei pete ca două chestii (sau invers), nesusținută de sumă
 const LIMIT = 80;     // cu cât poate fi mai scumpă citirea cerută de sumă
 const TRUST = 80;     // cât costă, la verificarea cu suma, o chestie lăsată neexplicată
-const PAIR = { shape: 9, tall: 4.2, straight: 9.9, left: -12.7, pieces: 3.7, none: -12 };   // aceleași dovezi, între două simboluri la fel de lungi
-const ZONE = 3;       // până aici nota nu se vede limpede: după sumă, o compar cu pauza la fel de lungă
+// Aceleași dovezi, când matematica a lăsat doar nota și pauza la fel de lungi. Pauza de optime are
+// și ea un cap mic și o tijă, deci la ea contează aproape numai asemănarea.
+const PAIR = {
+  quarter: { shape: 6.6, tall: 3.9, straight: 2.4, left: -2.2, pieces: 2.8, round: 2.7, none: -6.7 },
+  other: { shape: 7.1, tall: .7, straight: .6, left: -.3, pieces: 1.7, round: 1.4, none: -2.3 },
+};
 const BALD = 150;     // pătrime fără cap: capul desenat nu acoperă cerneală în afara tijei
 const HOLE = 250;     // cel mult atât costă capul greșit (plin în loc de inel sau invers)
-const SHARP = 1.5;    // cât costă un pixel cu care capul celălalt se potrivește mai bine
-const RING = 4;      // cu atâția pixeli trebuie să fie mai bun inelul decât capul plin
+const SHARP = 140;    // cât costă capul care se potrivește de e ori mai prost decât celălalt
+const RING = .19;    // cu atât trebuie să fie mai bun inelul decât capul plin (logaritm)
 const FAT = 2;        // chestia lui e mult mai groasă decât a mea (sau invers)
 const LEAN = .1;      // ...dar atâta diferență de grosime iert, în spații
-const SMALL = 1.2;    // chestia lui e mult mai mică decât a mea
+const SMALL = 2;    // chestia lui e mult mai mică decât a mea
 const HALF = .6;      // ...adică sub partea asta din ea
 const LARGE = .3;     // sau mult mai mare
 const TIMES = 2.6;    // ...adică de peste atâtea ori
@@ -710,7 +714,7 @@ const OPEN = 1;       // raza golului din inelul meu, cel puțin, în pixeli
 const END = .35;      // capul poate urca pe tijă cel mult atât din ea
 const MINSHORT = 1.3; // ...iar dacă nu găsesc nicio tijă, încerc și de la atât
 const SPECK = 30;     // sub atâția pixeli, o pată e praf
-const STANDS = { shape: 9.7, tall: 7.3, straight: 9.1, left: -7.3, pieces: 3.2, none: -14.4 };   // cât cântărește fiecare dovadă că pătrimea stă în picioare
+const STANDS = { shape: 7.9, tall: 3.3, straight: 2.2, left: -1.8, pieces: 2.7, round: 2.7, none: -7.1 };   // cât cântărește fiecare dovadă că pătrimea stă în picioare
 const FAITH = .5;     // la îndoială, presupunerea rămâne: e pătrime
 const SURE = 1;       // peste atât, pătrimea stă (sau nu stă) sigur; între -1 și 1 are voie să aleagă suma
 const UNSURE = 1.5;   // până aici îi spun omului că nu sunt sigur
@@ -840,7 +844,7 @@ class Simulator {
       if (ring) { m.round = Math.max(m.round, .25); m.head = Math.max(m.head, (OPEN / sp + ring + .01) / .55 / Math.min(1, m.round)); }
       let v = val();
       for (const scale of [1, .5, .25])
-        for (const [k, lo, hi, step] of [['hy', -2.2, 2.2, .2], ['hx', -1.6, 1.6, .2], ['head', .5, 3.4, .2], ['round', .1, 1.8, .12], ['rot', -1.5, 1.2, .25]])
+        for (const [k, lo, hi, step] of [['hy', -2.2, 2.2, .2], ['hx', -1.6, 1.6, .2], ['head', .5, 3.8, .2], ['round', .1, 1.8, .12], ['rot', -1.5, 1.2, .25]])
           for (const dir of [1, -1]) {
             let moved = false;
             for (;;) {
@@ -856,6 +860,10 @@ class Simulator {
       return v;
     });
   }
+
+  // Peste 0: inelul meu se potrivește mai bine decât capul plin. Ca raport, nu ca diferență de
+  // pixeli: un cap mâzgălit mare are multe goluri și când e plin.
+  ringer(n, stem) { const [full, open] = this.duel(n, stem); return Math.log((full + 12) / (open + 12)) - RING; }
 
   // Cât de groasă e o pată, cu golurile umplute: raza celui mai mare cerc care încape în ea.
   fat(px) {
@@ -1022,6 +1030,7 @@ class Simulator {
         if (!B || Math.abs(t.at - z.at) > 1) return;
         const y = A.tipY, w = xOf(B, y) - xOf(A, y), len = t.x1 - t.x0 + z.x1 - z.x0;
         if (len < .75 * w || len > 1.15 * w || Math.min(t.x1, z.x1) - Math.max(t.x0, z.x0) > .1 * w) return;
+        if (Math.min(t.x0, z.x0) < xOf(A, y) - .15 * w || Math.max(t.x1, z.x1) > xOf(B, y) + .15 * w) return;      // o bară stă între bețe
         const one = this.place([...t.px, ...z.px], [A, B], { gap: g, at: g });
         out.push({ things: [...things.filter(q => q !== t && q !== z), one], doubt: { kind: 'rupte', count: 1, thing: one, price: 3 * DOUBT } });
       });
@@ -1085,7 +1094,39 @@ class Simulator {
     }
     this.stems = [...this.stems, ...free].sort((a, b) => a.line.x + a.line.tipX - b.line.x - b.line.tipX);
     this.phase = 'quarters';
-    return { type: 'stems', stems: this.stems };
+    this.join();
+    return { type: 'stems', stems: this.stems, joins: this.joins };
+  }
+
+  // Două bețe vecine pot fi două simboluri sau unul singur, cu o chestie scrisă ca un băț.
+  // Desenez ambele variante peste aceeași cerneală. Dacă un singur simbol iese mai ieftin,
+  // citesc măsura până la capăt în ambele feluri și alege suma. La egalitate rămân două.
+  join() {
+    const least = (span, k) => Math.min(...this.symbols.filter(c => !c.rest && c.durations.length === span).map(c => this.candidate(c, k).cost ?? Infinity));
+    this.joins = [];
+    for (let k = 0; k + 1 < this.stems.length; k++) {
+      const all = this.stems, pair = [all[k], all[k + 1]];
+      if (pair.some(s => s.free)) continue;
+      const two = Math.min(least(1, k) + least(1, k + 1), least(2, k)), ink = [...pair[0].ink, ...pair[1].ink];
+      const [best] = pair.map(({ line, len, blobs, ways, note, tried }) => {
+        this.stems = [...all.slice(0, k), { line, len, blobs, ways, note, tried, ink }, ...all.slice(k + 2)]; this.cache = null;
+        return { stems: this.stems, cost: least(1, k) };
+      }).sort((a, b) => a.cost - b.cost);
+      this.stems = all; this.cache = null;
+      if (best.cost >= two) continue;
+      const [a, b] = [this.ahead(all), this.ahead(best.stems)], won = b.rank < a.rank;
+      this.joins.push({ two, one: best.cost, a, b, won, x: pair.map(s => (s.line.x + s.line.tipX) / 2) });
+      if (won) { this.stems = best.stems; k = Math.max(-1, k - 2); }
+    }
+  }
+
+  // Citește măsura până la capăt pe o copie. Locul: 0 = suma e 4 din văzute, 1 = 4 cu ceva dedus, 2 = nu e 4.
+  ahead(stems) {
+    const copy = Object.assign(Object.create(Simulator.prototype), this, { stems: stems.map(s => ({ ...s })), paths: [{ cost: 0, items: [] }], cands: [], program: [], cursor: 0, cache: null, join() {} });
+    while (copy.step());
+    this.tick = copy.tick;
+    const sum = Simulator.sum(copy.program), cost = copy.program.reduce((t, c) => t + c.cost, 0);
+    return { sum, cost, names: copy.program.map(c => c.cmd.name), rank: sum !== 4 ? 2 : copy.deduced?.length ? 1 : 0 };
   }
 
   // Bucățile din care e făcută o pată. Liniile portativului nu o taie.
@@ -1111,7 +1152,7 @@ class Simulator {
     if (!this.rests.length) return [];
     const reach = p => { const x = p % W, y = (p - x) / W; return Math.min(1e9, ...this.stems.map(({ line: n }) => {
       const dx = n.tipX - n.x, dy = n.tipY - n.y, t = Math.max(0, Math.min(1, ((x - n.x) * dx + (y - n.y) * dy) / (dx * dx + dy * dy)));
-      return Math.hypot(x - n.x - t * dx, y - n.y - t * dy); })); };
+      return Math.hypot(x - n.x - t * dx, .5 * (y - n.y - t * dy)); })); };      // în prelungirea tijei caut mai departe: capul poate fi rupt de ea
     for (const px of this.pieces(this.ink)) {
       const xs = px.map(p => p % W), ys = px.map(p => Math.floor(p / W));
       let near = 1e9;
@@ -1190,7 +1231,7 @@ class Simulator {
     if (s.alike) return s.alike;
     const rests = new Map(this.rests.map(c => [c, this.likeness(s.ink, this.outline(c.name, ctx => RESTS[c.rest](Object.assign(ctx, { lineWidth: .14 * sp, lineCap: 'round' }), sp)))]));
     const notes = new Map();
-    if (!s.free) for (const c of this.solos) for (const up of [1, -1]) for (const head of [.8, 1.3]) {
+    if (!s.free) for (const c of this.solos) for (const up of [1, -1]) for (const head of c.head.prim.ring ? [.8, 1.3, 2.6] : [.8, 1.3]) {
       const n = { x: 0, y: up * 1.6 * sp, tipX: 0, tipY: -up * 1.6 * sp, side: -up, head, hx: 0, hy: 0, round: .7, rot: -.35 };
       notes.set(c, Math.min(notes.get(c) ?? Infinity, this.likeness(s.ink, this.outline(`${c.name}${up}${head}`, ctx => engrave(ctx, sp, [n], c.head.prim.ring, c.extras))).far));
     }
@@ -1236,7 +1277,7 @@ class Simulator {
         const d = Math.hypot((a - c) / 2, b), big = 1.7 * Math.sqrt((a + c) / 2 + d) / sp, small = 1.7 * Math.sqrt(Math.max(0, (a + c) / 2 - d)) / sp;
         let rot = Math.atan2(2 * b, a - c) / 2, rx = big, ry = small;
         if (Math.abs(rot) > Math.PI / 4) { rot -= Math.sign(rot) * Math.PI / 2; [rx, ry] = [ry, rx]; }
-        const head = Math.min(2.6, Math.max(.6, rx / .55)), side = up ? -1 : 1, hx = (mx - base.x) / sp - side * .48 * head, hy = (my - base.y) / sp;
+        const head = Math.min(3.6, Math.max(.6, rx / .55)), side = up ? -1 : 1, hx = (mx - base.x) / sp - side * .48 * head, hy = (my - base.y) / sp;
         if (Math.abs(hy) > 2 || -s * hy > far || Math.abs(hx) > 1.4) continue;
         const n = { ...base, up, side, hx, hy, head, round: Math.min(1.6, Math.max(.12, ry / .55 / head)), rot };
         free.push({ n, v: val(n) });
@@ -1245,7 +1286,7 @@ class Simulator {
       for (const { n, v: v0 } of [...first(seeds), ...first(free)]) {
         let v = v0;
         for (const scale of [1, .5])
-          for (const [k, lo, hi, step] of [['hy', up ? -far : -2, up ? 2 : far, .25], ['hx', -1.4, 1.4, .2], ['head', .6, 2.6, .2], ['round', .1, 1.6, .12], ['rot', -1.2, .8, .25]])
+          for (const [k, lo, hi, step] of [['hy', up ? -far : -2, up ? 2 : far, .25], ['hx', -1.4, 1.4, .2], ['head', .6, 3.6, .2], ['round', .1, 1.6, .12], ['rot', -1.2, .8, .25]])
             for (const dir of [1, -1]) {
               let moved = false;
               for (;;) {
@@ -1303,6 +1344,7 @@ class Simulator {
       straight: stem.filter(q => this.target[q]).length / (stem.length || 1),       // tija mea dreaptă chiar cade pe cerneala lui
       left: c.blue / (ink || 1),                                                    // ce rămâne neexplicat după pătrime și chestii
       pieces: more,                                                                 // o pauză e dintr-o singură bucată
+      round: s.fat ??= this.fat(s.ink),                                             // cel mai mare cerc care încape în desen: poate fi capul
     };
     s.proof = { ...p, cmd: c.cmd.name };
     return Object.keys(p).reduce((t, k) => t + STANDS[k] * p[k], STANDS.none + FAITH);
@@ -1355,13 +1397,13 @@ class Simulator {
     notes.forEach((n, k) => {
       const ink = this.stems[i + k].ink, m = this.measure(n, gone.size ? ink.filter(p => !gone.has(p)) : ink);
       for (const q in d) if (q !== 'hole') d[q] += m[q];
-      const [full, open] = this.duel(n, this.stems[i + k]), lead = full - open - RING;       // > 0: inelul se potrivește mai bine
+      const lead = this.ringer(n, this.stems[i + k]);       // > 0: inelul se potrivește mai bine
       d.hole += Math.min(1, Math.max(0, cmd.head.prim.ring ? -lead : lead) * SHARP / HOLE);
     });
     const off = m.pairs.reduce((s, [t, b]) => s + MISS * this.apart(t, b), 0), missing = mineCount - m.pairs.length;
     // O jumătate de pată explicată nu o plătește și pe cealaltă.
     const half = reading.things.reduce((s, t) => s + (t.share && gone.has(t.px[0]) && !m.pairs.some(q => q[0] === t) ? t.px.length / t.share : 0), 0);
-    const hollow = notes.filter((n, k) => { const [full, open] = this.duel(n, this.stems[i + k]); return full - open > RING; }).length;      // capete goale la om
+    const hollow = notes.filter((n, k) => this.ringer(n, this.stems[i + k]) > 0).length;      // capete goale la om
     const loose = reading.things.filter(t => !m.pairs.some(q => q[0] === t)).length;
     return { cmd, at, notes, half, loose, hollow, ...d, err: d.red + d.blue, gone, pairs: m.pairs, missing, off, things: reading.things, doubt: reading.doubt,
       cost: d.red + d.blue + GRAY * d.gray + BALD * d.bald + HOLE * d.hole + off + MISS * missing + COST * mineCount + half };
@@ -1468,11 +1510,13 @@ class Simulator {
     if (!this.rests.length || Simulator.sum(this.program) !== 4) return out;
     this.program = this.program.map(c => {
       const i = c.at[0], s = this.stems[i];
-      if (c.cmd === UNKNOWN || c.at.length > 1 || s.free || !(Math.abs(s.ok) <= ZONE)) return c;
+      if (c.cmd === UNKNOWN || c.at.length > 1 || s.free) return c;
       const { notes, rests } = this.alike(i), one = l => [...l].find(([cmd]) => cmd.total === c.cmd.total), a = one(notes), b = one(rests), all = this.tryAll(i);
       if (!a || !b) return c;
-      const q = PAIR.none + PAIR.shape * Math.log(b[1].far / a[1]) + ['tall', 'straight', 'left', 'pieces'].reduce((t, k) => t + PAIR[k] * s.proof[k], 0);
-      const cmd = q > 0 ? a[0] : b[0], pick = cmd === c.cmd ? c : all.find(o => o.cmd === cmd && !o.skip) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
+      // Adun cât se vede că e notă cu asemănarea. Peste 0: seamănă mai mult cu nota.
+      const w = PAIR[b[0].rest] || PAIR.other, proof = { ...s.proof, shape: Math.log(b[1].far / a[1]), none: 1 };
+      const q = Object.keys(w).reduce((t, k) => t + w[k] * proof[k], 0);
+      const cmd = q + s.ok > 0 ? a[0] : b[0], pick = cmd === c.cmd ? c : all.find(o => o.cmd === cmd && !o.skip) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
       if (!pick) return c;
       s.pair = { q, note: a[0], rest: b[0], far: a[1], other: b[1].far, cmd, was: c.cmd, i };
       out.push(s.pair);
@@ -1834,7 +1878,8 @@ function examine(style, tolerance, symbols) {
         Poziția capului vine din redesenarea bazei (tijă + cap) la ambele capete ale tijei. Tija rămâne fixă.
         Tipul notei nu e decis aici.</p>
         <ul>${r.stems.map(({ note: s, len, tried, free, ink }, i) => free ? `<li>Chestia ${i + 1}: ${px(ink.length)}, fără tijă. Încă nu știu ce e.</li>` : `<li>Bățul ${i + 1}: x = ${Math.round(s.x)}, lungime ${px(len)},
-          cap la y = ${Math.round(s.y + s.hy * sim.sp)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${tried} desene de probă</li>`).join('')}</ul>`
+          cap la y = ${Math.round(s.y + s.hy * sim.sp)} (${pitch(s)}), tija în ${s.up ? 'sus' : 'jos'}, ${tried} desene de probă</li>`).join('')}</ul>
+        ${r.joins.map(j => `<p>La x = ${j.x.map(Math.round).join(' și ')} am văzut două bețe, dar un singur simbol cu o chestie lângă el seamănă mai mult (cost ${Math.round(j.one)} față de ${Math.round(j.two)}). Le-am citit până la capăt în ambele feluri: două simboluri dau ${num(j.a.sum)} timpi, unul singur dă ${num(j.b.sum)}. Rămâne <b>${j.won ? 'un singur simbol' : 'varianta cu două'}</b>.</p>`).join('')}`
         : '<p>Nu am găsit niciun băț. Tijele trebuie să fie înclinate cu cel mult 30° și mai lungi de două spații de portativ.</p>');
       paintSim();
     },

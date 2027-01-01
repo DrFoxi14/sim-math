@@ -174,7 +174,7 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">Amândoi aleg din aceleași 6 simboluri: pătrime, doime, optime, optimi legate și cele două pauze. Măsurile întregi sunt compuse din simboluri scrise de același om, de la autorii 51–100, și sunt corecte doar dacă toate simbolurile sunt corecte. La ultimul rând am șters ultimul simbol din 100 de măsuri, deci suma chiar nu dă 4. La Claude, în celelalte 9 măsuri suma iese 4, dar scrie lângă ea că un simbol e dedus sau nesigur.</p>
+  <p class="lead" style="margin-top:10px">Amândoi aleg din aceleași 6 simboluri: pătrime, doime, optime, optimi legate și cele două pauze. Măsurile întregi sunt compuse din simboluri scrise de același om, de la autorii 51–100, și sunt corecte doar dacă toate simbolurile sunt corecte. La ultimul rând am șters ultimul simbol din 100 de măsuri, deci suma chiar nu dă 4. La Claude, în celelalte 7 măsuri suma iese 4, dar scrie lângă ea că un simbol e dedus sau nesigur.</p>
   <p class="lead">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. La ChatGPT am numărat simbolul ales de el, chiar dacă îl marchează cu „?”. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
@@ -232,21 +232,21 @@
     get done() { return this.sim.phase === 4; }
     read() {
       const s = this.sim;
-      return s.program.map(t => ({ name: this.names[t.k], notes: s.stems.slice(t.first, t.end).map(n => ({ step: Math.round((YS[4] - n.y) / 13), up: n.up })) }));
+      return s.program.map(t => ({ name: this.names[t.k], notes: t.points.map(n => ({ step: n.y === undefined ? 4 : Math.round((YS[4] - n.y) / 13), up: n.up ?? true })) }));
     }
     step() {
       const s = this.sim, r = s.step(), map = r.map || s.map(), n = s.stems.length;
-      const v = { map: map.img, err: map.red + map.blue, marks: s.stems.map(t => t.x), on: [], tries: [] };
+      const v = { map: map.img, err: map.red + map.blue, marks: s.sites.map(t => t.x), on: [], tries: [] };      // locurile lui: tije și pete fără tijă
       v.program = s.program.map(t => ({ name: this.names[t.k], sure: s.phase === 4 || s.phase === 3 && t.first < s.cursor }));
       if (r.type === 'stems') { v.see = `A găsit ${plural(n, 'tijă', 'tije')}.`; v.calc = 'Încă nu are ce aduna.'; }
       if (r.type === 'quarters') { v.see = `După pătrimi rămân ${int(v.err)} px neexplicați.`; v.draw = 'Pune câte o pătrime pe fiecare tijă și o ajustează.'; v.calc = 'Toate sunt pătrimi doar de probă.'; }
       if (r.type === 'resolve') {
         const c = bestTwo(r.candidates.map(t => t.prefixCost));
-        v.on = s.stems.map((_, i) => i).filter(i => i >= r.winner.first && i < r.winner.end);
+        v.on = s.sites.map((_, i) => i).filter(i => i >= r.winner.first && i < r.winner.end);
         v.see = `Tija ${r.i + 1}: ${r.hits.length ? plural(r.hits.length, 'zonă greșită', 'zone greșite') + ' după pătrime' : 'nicio zonă greșită, o verifică oricum'}.`;
         v.tries = r.candidates.map(t => {
           const from = Math.max(0, r.i - 1), [a, b] = s.zone(from, r.i), { img } = s.map([...s.paths[t.first].items, t], a, b);
-          const x0 = Math.max(a, Math.round(s.stems[from].x) - 50), x1 = Math.min(b, Math.round(s.stems[r.i].x) + 50);
+          const x0 = Math.max(a, Math.round(s.sites[from].x) - 50), x1 = Math.min(b, Math.round(s.sites[r.i].x) + 50);
           return { name: this.names[t.k], cost: t.prefixCost, win: t === r.winner, pic: crop(img, x0 - a, x1 - a, 15, 305) };
         });
         v.calc = `Costul e distanța dintre contururi, adunată până aici. Cel mai mic: ${int(c[0])}${c.length > 1 ? `, al doilea: ${int(c[1])}` : ''}.`;
@@ -353,7 +353,7 @@
     const win = part(box, '.win');
     box.scrollLeft = win ? win.offsetLeft - box.offsetLeft - (box.clientWidth - win.offsetWidth) / 2 : 0;
 
-    const beats = part(math, '.beats'), sum = v.program.reduce((s, p) => s + BEATS[p.name].reduce((a, b) => a + b), 0), full = Math.max(4, sum);
+    const beats = part(math, '.beats'), sum = v.program.reduce((s, p) => s + BEATS[p.name].reduce((a, b) => a + b, 0), 0), full = Math.max(4, sum);
     beats.style.setProperty('--four', `${400 / full}%`);
     beats.replaceChildren(...v.program.flatMap(p => BEATS[p.name].map(b => {
       const d = document.createElement('div');
@@ -505,8 +505,8 @@
   }
   addEventListener('hashchange', route);
 
-  const HOMUS = [['Simboluri separate', 2282, 2336, 2400], ['Pătrimi', 773, 783, 801], ['Doimi', 750, 774, 799], ['Optimi cu steag', 759, 779, 800],
-    ['Măsuri întregi, fără pauze', 230, 235, 250], ['Măsuri întregi, cu o pauză', 180, 231, 250], ['Lipsește un simbol și nu zice că suma dă 4', 52, 91, 100]];
+  const HOMUS = [['Simboluri separate', 2324, 2350, 2400], ['Pătrimi', 775, 790, 801], ['Doimi', 763, 776, 799], ['Optimi cu steag', 786, 784, 800],
+    ['Măsuri întregi, fără pauze', 246, 240, 250], ['Măsuri întregi, cu o pauză', 237, 235, 250], ['Lipsește un simbol și nu zice că suma dă 4', 72, 93, 100]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
