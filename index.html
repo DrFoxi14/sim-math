@@ -117,7 +117,7 @@
     <p>Două programe citesc aceeași măsură de 4/4 scrisă de mână. Niciunul nu știe răspunsul: desenează variante și le compară cu ce vede.</p>
   </header>
   <div class="two doors">
-    <a class="door g" href="#chatgpt"><b>ChatGPT</b><p>Îndoaie desenul până seamănă, apoi măsoară cât de departe e cerneala lui de a omului.</p><span>Deschide</span></a>
+    <a class="door g" href="#chatgpt"><b>ChatGPT</b><p>Desenează comenzi MusicXML cu forme fixe, le aliniază la tija omului și măsoară distanța dintre cele două cerneluri.</p><span>Deschide</span></a>
     <a class="door c" href="#claude"><b>Claude</b><p>Primește comenzi MusicXML, le desenează de tipar, scade pătrimea și caută aceeași „chestie” rămasă la om.</p><span>Deschide</span></a>
   </div>
 
@@ -174,7 +174,7 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">Claude are 7 simboluri în plus din 2400, deci sunt aproape egali. ChatGPT și-a reglat programul pe autorii 21–100, iar Claude pe autorii 1–50. Autorii 51–100 sunt examenul lui Claude: nu i-a folosit la reglaj. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
+  <p class="lead" style="margin-top:10px">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. Versiunea lui dinainte, care își îndoia desenele, citea corect 98,3% din total. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
 <script>
@@ -504,8 +504,8 @@
   }
   addEventListener('hashchange', route);
 
-  const HOMUS = [['Toți autorii', 2358, 2365, 2400], ['Autorii 1–50', 1174, 1179, 1200], ['Autorii 51–100', 1184, 1186, 1200],
-    ['Pătrimi', 787, 786, 801], ['Doimi', 773, 785, 799], ['Optimi cu steag', 798, 794, 800]];
+  const HOMUS = [['Toți autorii', 2316, 2365, 2400], ['Autorii 1–50', 1150, 1179, 1200], ['Autorii 51–100', 1166, 1186, 1200],
+    ['Pătrimi', 775, 786, 801], ['Doimi', 765, 785, 799], ['Optimi cu steag', 776, 794, 800]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
