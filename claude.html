@@ -690,7 +690,10 @@ const MISS = 150;     // chestie pe care o are doar simulatorul
 const COST = 40;      // chestie folosită
 const LAYER = .5;     // parte din MISS: atinge tija în alt număr de locuri decât a mea
 const DOUBT = 25;     // citirea unei pete ca două chestii (sau invers), nesusținută de sumă
-const TRUST = 80;     // cu cât poate fi mai scumpă citirea cerută de sumă
+const LIMIT = 80;     // cu cât poate fi mai scumpă citirea cerută de sumă
+const TRUST = 80;     // cât costă, la verificarea cu suma, o chestie lăsată neexplicată
+const PAIR = { shape: 9, tall: 4.2, straight: 9.9, left: -12.7, pieces: 3.7, none: -12 };   // aceleași dovezi, între două simboluri la fel de lungi
+const ZONE = 3;       // până aici nota nu se vede limpede: după sumă, o compar cu pauza la fel de lungă
 const BALD = 150;     // pătrime fără cap: capul desenat nu acoperă cerneală în afara tijei
 const HOLE = 250;     // cel mult atât costă capul greșit (plin în loc de inel sau invers)
 const SHARP = 1.5;    // cât costă un pixel cu care capul celălalt se potrivește mai bine
@@ -1186,12 +1189,12 @@ class Simulator {
     const s = this.stems[i], { sp } = this;
     if (s.alike) return s.alike;
     const rests = new Map(this.rests.map(c => [c, this.likeness(s.ink, this.outline(c.name, ctx => RESTS[c.rest](Object.assign(ctx, { lineWidth: .14 * sp, lineCap: 'round' }), sp)))]));
-    let note = Infinity;
+    const notes = new Map();
     if (!s.free) for (const c of this.solos) for (const up of [1, -1]) for (const head of [.8, 1.3]) {
       const n = { x: 0, y: up * 1.6 * sp, tipX: 0, tipY: -up * 1.6 * sp, side: -up, head, hx: 0, hy: 0, round: .7, rot: -.35 };
-      note = Math.min(note, this.likeness(s.ink, this.outline(`${c.name}${up}${head}`, ctx => engrave(ctx, sp, [n], c.head.prim.ring, c.extras))).far);
+      notes.set(c, Math.min(notes.get(c) ?? Infinity, this.likeness(s.ink, this.outline(`${c.name}${up}${head}`, ctx => engrave(ctx, sp, [n], c.head.prim.ring, c.extras))).far));
     }
-    return s.alike = { rests, note, more: Math.max(0, this.pieces(s.ink).length - 1), rest: Math.min(...[...rests.values()].map(r => r.far)) };
+    return s.alike = { rests, notes, note: Math.min(Infinity, ...notes.values()), more: Math.max(0, this.pieces(s.ink).length - 1), rest: Math.min(...[...rests.values()].map(r => r.far)) };
   }
 
   // Fiecare pixel din țintă ține de un băț: pe coloane, dar o pată întreagă care ține de
@@ -1458,6 +1461,27 @@ class Simulator {
     return cmd ? { cmd } : null;
   }
 
+  // Matematica a spus cât durează fiecare simbol. Unde nota nu se vede limpede, lista are
+  // doar două nume: nota și pauza la fel de lungi. Cu care seamănă mai mult?
+  settleByValue() {
+    const out = [];
+    if (!this.rests.length || Simulator.sum(this.program) !== 4) return out;
+    this.program = this.program.map(c => {
+      const i = c.at[0], s = this.stems[i];
+      if (c.cmd === UNKNOWN || c.at.length > 1 || s.free || !(Math.abs(s.ok) <= ZONE)) return c;
+      const { notes, rests } = this.alike(i), one = l => [...l].find(([cmd]) => cmd.total === c.cmd.total), a = one(notes), b = one(rests), all = this.tryAll(i);
+      if (!a || !b) return c;
+      const q = PAIR.none + PAIR.shape * Math.log(b[1].far / a[1]) + ['tall', 'straight', 'left', 'pieces'].reduce((t, k) => t + PAIR[k] * s.proof[k], 0);
+      const cmd = q > 0 ? a[0] : b[0], pick = cmd === c.cmd ? c : all.find(o => o.cmd === cmd && !o.skip) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
+      if (!pick) return c;
+      s.pair = { q, note: a[0], rest: b[0], far: a[1], other: b[1].far, cmd, was: c.cmd, i };
+      out.push(s.pair);
+      return pick;
+    });
+    this.use(this.program);
+    return out;
+  }
+
   recheck() {
     const sum = Simulator.sum(this.program), old = this.program, n = this.stems.length;
     if (sum === 4 && !old.some(p => p.cmd === UNKNOWN) || !n) return null;
@@ -1475,18 +1499,20 @@ class Simulator {
         if (t.sum < 4.001 && !(to.get(key(t.sum))?.cost <= t.cost)) to.set(key(t.sum), t);
       }
     }
-    const hit = nodes[n].get(key(4)), ok = hit && hit.cost - cost < TRUST;
+    const hit = nodes[n].get(key(4)), ok = hit && hit.cost - cost < LIMIT;
     const same = c => old.some(p => p.cmd === c.cmd && p.at[0] === c.at[0]);
     const changed = ok ? hit.items.filter(c => !same(c)).map(c => ({ ...c, was: old.filter(p => p.at.some(k => c.at.includes(k))) })) : [];
     if (ok) this.use(hit.items);
+    this.deduced = changed.map(c => c.at[0]);         // alese de sumă, nu văzute
     const more = hit ? hit.items.reduce((s, c) => s + c.cost, 0) - old.reduce((s, c) => s + c.cost, 0) : 0;
     return { type: 'recheck', sum, suspects, changed, more, extra: hit ? hit.cost - cost : null };
   }
 
   /* ── Pasul 5: validare, fără nicio decizie ────────────────────────── */
   validate(clean = [], checked = []) {
+    const pairs = this.settleByValue();
     this.phase = 'done';
-    return { type: 'validate', clean, checked, durations: this.program.flatMap(p => p.cmd.durations), sum: Simulator.sum(this.program),
+    return { type: 'validate', pairs, clean, checked, durations: this.program.flatMap(p => p.cmd.durations), sum: Simulator.sum(this.program),
       total: this.totals(), missing: this.program.reduce((s, p) => s + p.missing, 0), leftovers: this.leftovers() };
   }
 
@@ -1670,11 +1696,18 @@ function examine(style, tolerance, symbols) {
 
   function solve(c) {
     const rest = sim.program.filter(p => p !== c).flatMap(p => p.cmd.durations), need = Math.round((4 - rest.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
-    const fits = symbols.filter(x => x.rest && x.total === need);
     const text = `Chestia = 4${rest.map(d => ` − ${num(d)}`).join('')} = <b>${beats(need)}</b>. `;
-    if (need <= 0 || !fits.length) return text + 'Nicio comandă cu o singură chestie nu durează atât.';
-    return text + `${fits.length === 1 ? 'O singură comandă' : `${fits.length} comenzi`} fără pătrime ${fits.length === 1 ? 'durează' : 'durează'} atât: <b>${fits.map(x => x.name).join(', ')}</b>.`
-      + (fits.includes(c.cmd) ? '' : ` Desenul seamănă însă prea tare cu <b>${c.cmd.name}</b>, așa că nu forțez suma.`);
+    const fits = symbols.filter(x => x.durations.length === 1 && x.total === need), names = l => l.map(x => `<b>${x.name}</b>`).join(' sau ');
+    if (need <= 0 || !fits.length) return text + 'Niciun simbol singur nu durează atât.';
+    const s = sim.stems[c.at[0]], part = x => `${(100 * x).toFixed(1).replace('.', ',')}%`, one = fits.length === 1;
+    if (!fits.includes(c.cmd)) return text + `Asta ar fi ${names(fits)}, dar desenul spune <b>${c.cmd.name}</b>. Nu forțez suma.`;
+    const list = `${one ? 'Un singur simbol durează' : 'Singurele simboluri care durează'} atât: ${names(fits)}. `;
+    if (s.free) return text + list + `Băț nu văd, deci e <b>${c.cmd.name}</b>.`;
+    const { notes, rests } = sim.alike(c.at[0]), same = [...notes].find(([x]) => x.total === need), p = s.proof, whole = x => `${Math.round(100 * Math.min(1, x))}%`;
+    if (!same || !p) return text + list + `Aleg <b>${c.cmd.name}</b>.`;
+    const mine = rests.get(c.cmd).far;
+    return text + list + (mine <= same[1] ? `Cu care seamănă mai mult? Cu <b>${c.cmd.name}</b>: rămâne la ${part(mine)} de ea și la ${part(same[1])} de ${same[0].name}.`
+      : `Ca formă s-ar apropia și de ${same[0].name}, dar pătrimea nu stă pe desen: tija ține ${whole(p.tall)} din el, iar ${whole(p.left)} rămâne neexplicat. Deci <b>${c.cmd.name}</b>.`);
   }
 
   function paintSim({ win, leftovers = [] } = {}) {
@@ -1856,8 +1889,8 @@ function examine(style, tolerance, symbols) {
 
     validate(r) {
       const sumOk = r.sum === 4, inkOk = !r.leftovers.length && !r.missing;
-      const doubts = sim.program.filter(c => sim.twin(c)).length;
-      const [cls, text] = !sumOk ? ['bad', 'INVALID ✗'] : inkOk && doubts ? ['warn', `SUMA E CORECTĂ, DAR ${doubts === 1 ? 'UN SIMBOL E NESIGUR' : `${doubts} SIMBOLURI SUNT NESIGURE`} ⚠`] : inkOk ? ['ok', 'VALID ✓']
+      const doubts = sim.program.filter(c => sim.twin(c)).length, deduced = sumOk ? sim.program.filter(c => sim.deduced?.includes(c.at[0])) : [];
+      const [cls, text] = !sumOk ? ['bad', 'INVALID ✗'] : deduced.length ? ['warn', `SUMA E CORECTĂ, DAR ${deduced.length === 1 ? 'UN SIMBOL E DEDUS' : `${deduced.length} SIMBOLURI SUNT DEDUSE`} ⚠`] : inkOk && doubts ? ['warn', `SUMA E CORECTĂ, DAR ${doubts === 1 ? 'UN SIMBOL E NESIGUR' : `${doubts} SIMBOLURI SUNT NESIGURE`} ⚠`] : inkOk ? ['ok', 'VALID ✓']
         : ['warn', 'SUMA E CORECTĂ, DAR DESENUL NU E EXPLICAT ⚠'];
       addEntry('Pasul 4: validare matematică', `
         ${cleanNote(r)}
@@ -1867,6 +1900,8 @@ function examine(style, tolerance, symbols) {
              (${r.leftovers.map(l => px(l.area)).join(', ')}), încadrate pe hartă.`}
         Eroare finală: ${rb(r.total)}, după ${sim.renders} de desene de probă.
         Adun duratele comenzilor alese, fără să schimb nimic.</p>
+        ${deduced.length ? `<p>Din desen suma nu ieșea 4. Am ales eu <b>${deduced.map(c => c.cmd.name).join(', ')}</b> ca să iasă. Dacă omul a scris măsura greșit, aici e greșeala.</p>` : ''}
+        ${r.pairs.map(p => `<p>${what(p.i)} nu se vede limpede. Durează ${beats(p.cmd.total)}, deci e <b>${p.note.name}</b> sau <b>${p.rest.name}</b>. Seamănă mai mult cu <b>${p.cmd.name}</b>.</p>`).join('')}
         ${sim.program.filter(c => c.cmd.rest).length === 1 ? `<p>${solve(sim.program.find(c => c.cmd.rest))}</p>` : ''}
         <p class="verdict ${cls}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4 (${text})</p>`);
       paintSim({ leftovers: r.leftovers });

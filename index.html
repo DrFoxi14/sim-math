@@ -118,7 +118,7 @@
   </header>
   <div class="two doors">
     <a class="door g" href="#chatgpt"><b>ChatGPT</b><p>Desenează comenzi MusicXML cu forme fixe, le aliniază la tija omului și măsoară distanța dintre cele două cerneluri.</p><span>Deschide</span></a>
-    <a class="door c" href="#claude"><b>Claude</b><p>Primește comenzi MusicXML, le desenează de tipar, scade pătrimea și caută aceeași „chestie” rămasă la om. Dacă pătrimea nu stă în picioare, caută ce altceva poate fi și întreabă suma.</p><span>Deschide</span></a>
+    <a class="door c" href="#claude"><b>Claude</b><p>Primește comenzi MusicXML, le desenează de tipar, presupune peste tot o pătrime și caută chestiile în plus sau în minus. Ce nu se vede clar află din sumă.</p><span>Deschide</span></a>
   </div>
 
   <section>
@@ -174,16 +174,16 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">Măsurile întregi sunt compuse din simboluri scrise de același om, câte 5 pentru fiecare autor de la 51 la 100. O măsură e corectă doar dacă toate simbolurile sunt corecte. Fără pauze, ChatGPT citește corect cu 5 măsuri mai multe din 250. La ChatGPT am numărat prima lui citire, chiar dacă o marchează cu „?”.</p>
-  <p class="lead">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
+  <p class="lead" style="margin-top:10px">Amândoi aleg din aceleași 6 simboluri: pătrime, doime, optime, optimi legate și cele două pauze. Măsurile întregi sunt compuse din simboluri scrise de același om, de la autorii 51–100, și sunt corecte doar dacă toate simbolurile sunt corecte. La ultimul rând am șters ultimul simbol din 100 de măsuri, deci suma chiar nu dă 4. La Claude, în celelalte 9 măsuri suma iese 4, dar scrie lângă ea că un simbol e dedus sau nesigur.</p>
+  <p class="lead">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. La ChatGPT am numărat simbolul ales de el, chiar dacă îl marchează cu „?”. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
 <script>
 'use strict';
 (() => {
   const $ = s => document.querySelector(s), W = 960, H = 320, YS = [108, 134, 160, 186, 212];
-  const LABEL = { patrime: 'pătrime', doime: 'doime', optime_cu_steag: 'optime cu steag', optimi_legate_cu_bara: 'optimi legate' };
-  const BEATS = { patrime: [1], doime: [2], optime_cu_steag: [.5], optimi_legate_cu_bara: [.5, .5] };
+  const LABEL = { patrime: 'pătrime', doime: 'doime', optime_cu_steag: 'optime cu steag', optimi_legate_cu_bara: 'optimi legate', pauza_patrime: 'pauză de pătrime', pauza_optime: 'pauză de optime', chestie: 'o chestie necunoscută' };
+  const BEATS = { patrime: [1], doime: [2], optime_cu_steag: [.5], optimi_legate_cu_bara: [.5, .5], pauza_patrime: [1], pauza_optime: [.5], chestie: [] };
   const num = x => (Math.round(x * 100) / 100).toLocaleString('ro-RO'), int = x => Math.round(x).toLocaleString('ro-RO');
   const plural = (n, one, many) => n === 1 ? `1 ${one}` : `${n}${n % 100 > 19 || (n && n % 100 === 0) ? ' de' : ''} ${many}`;
   const newCanvas = (w = W, h = H) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -195,7 +195,7 @@
     g: { name: 'ChatGPT', file: 'chatgpt.html', open: 'window.api={Simulator:InverseSimulator,generate:HandwrittenTarget.generate,paper:drawStaffBackground}',
       // Generatorul lui nu spune ce a desenat; notez lista doar pentru arbitru.
       patch: t => t.replace('const startX = 165;', 'window.lastAnswer=cmds.slice();const startX = 165;') },
-    c: { name: 'Claude', file: 'claude.html', open: 'window.api={Simulator,generate:Copyist.draw,paper:drawPaper,symbols:parseGrammar(GRAMMARS.basic),PX,printMeasure}', patch: t => t },
+    c: { name: 'Claude', file: 'claude.html', open: 'window.api={Simulator,generate:Copyist.draw,paper:drawPaper,symbols:parseGrammar(GRAMMARS.rests),PX,printMeasure}', patch: t => t },
   };
   async function load(side) {
     const r = await fetch(side.file);
@@ -253,7 +253,7 @@
       }
       if (r.type === 'validate') {
         v.see = `La final rămân ${int(v.err)} px neexplicați.`; v.draw = 'A terminat de desenat.';
-        v.calc = r.valid ? 'Suma e bună. O verifică doar la final.' : 'Suma e greșită. O verifică doar la final, deci nu mai schimbă nimic.';
+        v.calc = r.sum !== 4 ? 'Suma nu dă 4.' : r.audit?.applied ? 'Suma nu dădea 4. A reluat desenele și a schimbat citirea ca să iasă.' : 'Suma e bună.';
       }
       return v;
     }
@@ -276,7 +276,7 @@
     step() {
       const s = this.sim, r = s.step(), n = s.stems.length, err = s.totals().err;
       const v = { map: this.paint(s.map()), err, marks: s.stems.map(t => (t.line.x + t.line.tipX) / 2), on: [], tries: [] };
-      v.program = s.program.map(p => ({ name: p.cmd.name, sure: ['validate', 'done'].includes(s.phase) || p.at[0] < s.cursor }));
+      v.program = s.program.map(p => ({ name: BEATS[p.cmd.name] ? p.cmd.name : 'chestie', sure: ['validate', 'done'].includes(s.phase) || p.at[0] < s.cursor }));
       if (r.type === 'stems') { v.see = `A găsit ${plural(n, 'tijă', 'tije')}.`; v.calc = 'Încă nu are ce aduna.'; }
       if (r.type === 'quarters') { v.see = `După ce scade pătrimile rămân ${int(err)} px neexplicați.`; v.draw = 'Pune câte o pătrime pe fiecare tijă și o scade.'; v.calc = 'Toate sunt pătrimi doar de probă.'; }
       if (r.type === 'resolve') {
@@ -298,7 +298,7 @@
       }
       if (r.type === 'validate') {
         v.see = `La final rămân ${int(err)} px neexplicați.`; v.draw = 'A terminat de desenat.';
-        v.calc = r.sum === 4 ? 'Suma e bună.' : 'Suma e greșită și desenul nu confirmă altă citire.';
+        v.calc = r.sum === 4 ? (s.deduced?.length ? 'Suma e bună, dar un simbol e ales de sumă, nu văzut limpede.' : 'Suma e bună.') : 'Suma e greșită și desenul nu confirmă altă citire.';
       }
       return v;
     }
@@ -422,7 +422,7 @@
       stop();
       const api = SIDES.c.api;                       // același tipar pentru amândoi, ca să compari doar citirea
       for (const k of ['g', 'c']) {
-        const read = game.runs[k].engine.read().map(r => ({ ...r, cmd: api.symbols.find(c => c.name === r.name) }));
+        const read = game.runs[k].engine.read().map(r => ({ ...r, cmd: api.symbols.find(c => c.name === r.name) })).filter(r => r.cmd);   // ce n-a recunoscut nu are tipar
         api.printMeasure(pen2d(part(pane[k].print, 'canvas')), YS, read);
       }
       $('#final').hidden = false;
@@ -505,10 +505,9 @@
   }
   addEventListener('hashchange', route);
 
-  const HOMUS = [['Toate simbolurile', 2329, 2365, 2400], ['Autorii 1–50', 1153, 1179, 1200], ['Autorii 51–100', 1176, 1186, 1200],
-    ['Pătrimi', 776, 786, 801], ['Doimi', 765, 785, 799], ['Optimi cu steag', 788, 794, 800],
-    ['Măsuri întregi, fără pauze', 245, 240, 250], ['Măsuri întregi, cu o pauză', null, 229, 250]];
-  $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${a === null ? 'nu citește pauze' : `${(100 * a / all).toFixed(1).replace('.', ',')}%`}</td>`).join('')}</tr>`).join('');
+  const HOMUS = [['Simboluri separate', 2282, 2336, 2400], ['Pătrimi', 773, 783, 801], ['Doimi', 750, 774, 799], ['Optimi cu steag', 759, 779, 800],
+    ['Măsuri întregi, fără pauze', 230, 235, 250], ['Măsuri întregi, cu o pauză', 180, 231, 250], ['Lipsește un simbol și nu zice că suma dă 4', 52, 91, 100]];
+  $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
   route();
