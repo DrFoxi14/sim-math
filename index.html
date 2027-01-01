@@ -174,7 +174,7 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">ChatGPT și-a reglat programul pe autorii 21–100, iar Claude pe autorii 1–20. Fiecare iese mai bine pe grupul lui. Pe grupul pe care nu s-au reglat: ChatGPT 96,5%, Claude 95,5%, o diferență prea mică pentru a fi sigură. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
+  <p class="lead" style="margin-top:10px">Claude are 7 simboluri în plus din 2400, deci sunt aproape egali. ChatGPT și-a reglat programul pe autorii 21–100, iar Claude pe autorii 1–50. Autorii 51–100 sunt examenul lui Claude: nu i-a folosit la reglaj. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
 <script>
@@ -504,8 +504,8 @@
   }
   addEventListener('hashchange', route);
 
-  const HOMUS = [['Toți autorii', 2358, 2302, 2400], ['Autorii 21–100', 1896, 1835, 1921], ['Autorii 1–20', 462, 467, 479],
-    ['Pătrimi', 787, 760, 801], ['Doimi', 773, 763, 799], ['Optimi cu steag', 798, 779, 800]];
+  const HOMUS = [['Toți autorii', 2358, 2365, 2400], ['Autorii 1–50', 1174, 1179, 1200], ['Autorii 51–100', 1184, 1186, 1200],
+    ['Pătrimi', 787, 786, 801], ['Doimi', 773, 785, 799], ['Optimi cu steag', 798, 794, 800]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
