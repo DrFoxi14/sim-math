@@ -650,6 +650,7 @@ details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono
   </details>
   <details><summary>Ce poate ridica un „?”</summary>
     <div>După verificarea sumei, redesenăm comenzile concurente în aceeași fereastră. Măsurăm cerneala în 32 de benzi, pe 16 direcții. Repetăm comparația de patru ori, lăsând deoparte de fiecare dată alte patru direcții. Jurnalul arată cel mai mic avantaj relativ. Mai comparăm și eroarea în pixeli la nouă deplasări de cel mult o optime de spațiu pe fiecare axă, inclusiv poziția inițială. O valoare pozitivă favorizează citirea propusă.</div>
+    <div>Pentru două tije vecine, comparăm separat adaosul comenzii comune cu adaosurile celor nouă combinații de note individuale. Fiecare desen poate fi translatat vertical cu până la două spații de portativ. Cerem un câștig în ambele sensuri luate împreună și dovezi pentru ambele baze.</div>
     <div>Comparăm distribuția, variațiile marginii, concentrarea și întreruperile. Confruntăm rezultatul cu eroarea în pixeli și cu celelalte proiecții. Cerem sprijin vizual și în fața unei alternative de aceeași durată, când aceasta există. Suma de patru timpi nu poate singură ridica un avertisment. Când semnul rămâne neclar, exportul MusicXML rămâne blocat.</div>
   </details>
   <details><summary>Scorul vizual</summary>
@@ -3109,10 +3110,65 @@ function reviewOrder(sim){
   }
 }
 
+// Proba unui desen comun. Scădem aceleași două pătrimi din țintă
+// și din fiecare redare. Pe diferențele pozitive măsurăm cerneala
+// în ambele sensuri, inclusiv după translații verticale rigide.
+// Fiecare concurent primește aceeași libertate de deplasare.
+function jointEvidence(sim,t){
+  const {l,r,points}=t,w=r-l,h=sim.H,R=sim.R;
+  const merge=(a,b)=>a.map((p,i)=>p|b[i]);
+  const render=(p,k)=>sim.plate(k,[p],l,r).full;
+  const base=merge(...points.map(p=>render(p,0)));
+  const dist=edt2d(base,w,h);
+  const target=new Uint8Array(w*h);
+  for(let i=0;i<target.length;i++)if(dist[i]>R)
+    target[i]=sim.clean[Math.floor(i/w)*sim.W+l+i%w];
+  const obs=inkList(target),toTarget=edt2d(target,w,h);
+  const limit=Math.round(2*sim.sp),tol=2*R;
+  function fit(mask){
+    const minus=mask.map((q,i)=>+(q&&dist[i]>R));
+    const ink=inkList(minus);
+    if(!ink.length)return {error:obs.length,red:0,blue:obs.length,dy:0,coverage:0};
+    const toMask=edt2d(minus,w,h);
+    let best=null;
+    for(let d=0;d<=limit;d++)for(const dy of d?[-d,d]:[0]){
+      const offset=dy*w;
+      let red=0,blue=0;
+      for(const i of ink)if(!(toTarget[i+offset]<=tol))red++;
+      for(const i of obs)if(!(toMask[i-offset]<=tol))blue++;
+      const error=red+blue;
+      if(!best||error<best.error)best={error,red,blue,dy,coverage:1-red/ink.length}
+    }
+    return best
+  }
+  const common=fit(sim.plate(t.k,points,l,r).full);
+  const options=points.map(p=>noteKeys.map(k=>({k,ink:render(p,k)})));
+  const apart=[];
+  for(const a of options[0])for(const b of options[1]){
+    const trial=fit(merge(a.ink,b.ink));
+    apart.push({keys:[a.k,b.k],...trial})
+  }
+  apart.sort((a,b)=>a.error-b.error);
+  const gain=apart[0].error-common.error;
+  const bases=points.map((p,i)=>sim.tests[t.first+i]?.proof.find(q=>q.n.up===p.up));
+  const ok=bases.every(b=>b&&b.shaft.match>.45&&b.head.gain>=.10)&&
+    t.details.support>.58&&common.coverage>=.65&&gain>.12*sim.sp**2;
+  return {ok,common,apart,gain,axes:bases.map(b=>b&&[b.shaft.match,b.head.gain])}
+}
+
 function settlePending(sim){
   if(!sim.R||sim.program.reduce((n,t)=>n+unitsOf(t),0)!==8)return;
   for(const [i,z] of sim.reading.entries()){
     if(!z.pending)continue;
+    if(z.events.length===1&&z.events[0].t.points.length===2){
+      const e=z.events[0],joint=e.t.joint||jointEvidence(sim,e.t);
+      z.joint=joint;
+      if(joint.ok&&e.delta>0){
+        const reason='Confirmare comună';
+        sim.reading[i]={...z,reason,pending:false,events:[{...e,pending:false,reason}]}
+      }
+      continue
+    }
     const proof=comparePending(sim,z);
     if(!proof)continue;
     z.check=proof;
@@ -3425,10 +3481,21 @@ class InverseSimulator {
     const candidates=[...(test.rest?test.probes:singles),...jointTrials(this,i)];
     const discarded=test.rest?singles:test.probes;
     const canPair=i>0&&!test.rest&&!this.tests[i-1].rest;
-    if(canPair){
+    // O comandă pe două axe poate explica inclusiv o axă pe care
+    // o redare izolată a favorizat o pauză. Cerem dovada pe grup.
+    const recheck=!canPair&&this.R&&i>0&&this.poses[i].length&&this.poses[i-1].length&&
+      this.gap(this.sites[i-1].x,this.sites[i].x)<=.55*this.sp;
+    if(canPair||recheck){
       const pairs=this.poses[i].map(n=>[this.poses[i-1].find(m=>m.up===n.up),n]);
-      for(const [k,cmd] of Engraver.DB.entries())if(cmd.span===2)
-        candidates.push(this.best(pairs.map(pair=>this.compare(i-1,pair,[k])[0])))
+      for(const [k,cmd] of Engraver.DB.entries())if(cmd.span===2){
+        const group=this.best(pairs.map(pair=>this.compare(i-1,pair,[k])[0]));
+        if(recheck){
+          group.joint=jointEvidence(this,group);
+          test.joint=group.joint;
+          if(!group.joint.ok)continue
+        }
+        candidates.push(group)
+      }
     }
     this.lattice.push(candidates);
     let winner=null;
@@ -3921,7 +3988,15 @@ function readIsolated(img,ys){
     switchView(ready&&(viewPreference??final));
     $("#catalogHint").textContent=unresolved?"MusicXML rămâne blocat cât timp există semne neidentificate.":ready?(final?"Desenul și MusicXML provin din comenzile alese.":"Verifică ipoteza curentă cu „Vezi MusicXML”."):"Alege un simbol pentru a vedea comanda MusicXML."
   }
+  function logJoint(j,i,reason){
+    const row=t=>px(t.red)+' în plus + '+px(t.blue)+' neexplicați = '+px(t.error)+' · deplasare '+t.dy+' px';
+    const list=j.apart.map(t=>t.keys.map(k=>labels[k]).join(' + ')+' · '+row(t));
+    log('Proba pe două axe','Zonele '+(i+1)+'–'+(i+2)+'. După scăderea acelorași pătrimi din ambele imagini, comparăm numai cerneala adăugată.'+
+      '<br>Comandă comună · '+row(j.common)+' · acoperire '+format(j.common.coverage*100)+'%<br>'+
+      list.join('<br>')+'<br>Avantaj față de cea mai bună pereche separată '+j.gain+' px. '+reason)
+  }
   function reportTest(rep){
+    if(rep.test.joint)logJoint(rep.test.joint,rep.i-1,rep.test.joint.ok?'Admit proba comună.':'Păstrez probele separate.');
     const {i,candidates,winner,hits}=rep;
     const desc=winner.end-winner.first>winner.points.length?'O singură redare explică ambele zone.':winner.first<i?"Perechea înlocuiește alegerea provizorie pentru tija "+i+".":"";
     const b=rep.test.proof[0];
@@ -4187,6 +4262,9 @@ function readIsolated(img,ys){
       if(z.contest){
         const {from,to,g,angle}=z.contest;
         log('Durate egale',zone+labels[from.k]+' → '+labels[to.k]+'. Eroare brută '+px(from.raw)+' → '+px(to.raw)+'. Avantaj la segmente '+g.lines.toFixed(4)+', la maxime '+g.peaks.toFixed(4)+', diferență la unghiuri '+angle.toFixed(4)+'.'+(z.pending?' Păstrez „?”.':' Urmează confirmarea prin secțiuni.'))
+      }
+      if(z.joint){
+        logJoint(z.joint,z.first,z.pending?'Rămâne de verificat.':'Redesenarea confirmă gruparea.')
       }
       if(z.order){
         const {from,to}=z.order;
