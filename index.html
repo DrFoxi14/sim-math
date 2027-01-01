@@ -174,7 +174,7 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">Măsurile întregi sunt compuse din simboluri scrise de același om, câte 5 pentru fiecare autor de la 51 la 100. O măsură e corectă doar dacă toate simbolurile sunt corecte. Fără pauze, cele două programe sunt practic la egalitate. La ChatGPT am numărat prima lui citire, chiar dacă o marchează cu „?”.</p>
+  <p class="lead" style="margin-top:10px">Măsurile întregi sunt compuse din simboluri scrise de același om, câte 5 pentru fiecare autor de la 51 la 100. O măsură e corectă doar dacă toate simbolurile sunt corecte. Fără pauze, ChatGPT citește corect cu 5 măsuri mai multe din 250. La ChatGPT am numărat prima lui citire, chiar dacă o marchează cu „?”.</p>
   <p class="lead">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
@@ -507,7 +507,7 @@
 
   const HOMUS = [['Toate simbolurile', 2329, 2365, 2400], ['Autorii 1–50', 1153, 1179, 1200], ['Autorii 51–100', 1176, 1186, 1200],
     ['Pătrimi', 776, 786, 801], ['Doimi', 765, 785, 799], ['Optimi cu steag', 788, 794, 800],
-    ['Măsuri întregi, fără pauze', 241, 240, 250], ['Măsuri întregi, cu o pauză', null, 229, 250]];
+    ['Măsuri întregi, fără pauze', 245, 240, 250], ['Măsuri întregi, cu o pauză', null, 229, 250]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${a === null ? 'nu citește pauze' : `${(100 * a / all).toFixed(1).replace('.', ',')}%`}</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;
