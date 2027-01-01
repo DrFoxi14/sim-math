@@ -118,7 +118,7 @@
   </header>
   <div class="two doors">
     <a class="door g" href="#chatgpt"><b>ChatGPT</b><p>Îndoaie desenul până seamănă, apoi măsoară cât de departe e cerneala lui de a omului.</p><span>Deschide</span></a>
-    <a class="door c" href="#claude"><b>Claude</b><p>Scade pătrimea și întreabă: ce să desenez ca să-mi rămână aceeași „chestie” ca omului?</p><span>Deschide</span></a>
+    <a class="door c" href="#claude"><b>Claude</b><p>Primește comenzi MusicXML, le desenează de tipar, scade pătrimea și caută aceeași „chestie” rămasă la om.</p><span>Deschide</span></a>
   </div>
 
   <section>
@@ -147,6 +147,11 @@
   <div class="two" id="tries"></div>
   <h3>Matematica <small>alege costul cel mai mic și adună duratele</small></h3>
   <div class="two" id="math"></div>
+
+  <div id="final" hidden>
+    <h3>Rezultatul <small>ce a înțeles fiecare, scris de tipar</small></h3>
+    <div class="two" id="printed"></div>
+  </div>
 
   <div class="bar go">
     <button id="step" class="main" disabled>Pasul următor</button>
@@ -189,7 +194,7 @@
     g: { name: 'ChatGPT', file: 'chatgpt.html', open: 'window.api={Simulator:InverseSimulator,generate:HandwrittenTarget.generate,paper:drawStaffBackground}',
       // Generatorul lui nu spune ce a desenat; notez lista doar pentru arbitru.
       patch: t => t.replace('const startX = 165;', 'window.lastAnswer=cmds.slice();const startX = 165;') },
-    c: { name: 'Claude', file: 'claude.html', open: 'window.api={Simulator,generate:Copyist.draw,paper:drawPaper,symbols:parseGrammar(GRAMMARS.basic),PX}', patch: t => t },
+    c: { name: 'Claude', file: 'claude.html', open: 'window.api={Simulator,generate:Copyist.draw,paper:drawPaper,symbols:parseGrammar(GRAMMARS.basic),PX,printMeasure}', patch: t => t },
   };
   async function load(side) {
     const r = await fetch(side.file);
@@ -224,6 +229,10 @@
   class Gpt {
     constructor(img) { this.sim = new SIDES.g.api.Simulator(img, [...YS]); this.names = Object.keys(BEATS); }
     get done() { return this.sim.phase === 4; }
+    read() {
+      const s = this.sim;
+      return s.program.map(t => ({ name: this.names[t.k], notes: s.stems.slice(t.first, t.end).map(n => ({ step: Math.round((YS[4] - n.y) / 13), up: n.up })) }));
+    }
     step() {
       const s = this.sim, r = s.step(), map = r.map || s.map(), n = s.stems.length;
       const v = { map: map.img, err: map.red + map.blue, marks: s.stems.map(t => t.x), on: [], tries: [] };
@@ -252,6 +261,7 @@
   class Claude {
     constructor(img) { this.sim = new SIDES.c.api.Simulator(img, [...YS], 3.3, SIDES.c.api.symbols); }
     get done() { return this.sim.phase === 'done'; }
+    read() { return this.sim.reading(); }
     paint(map) {
       const img = new ImageData(W, H), P = SIDES.c.api.PX;
       const K = { [P.EMPTY]: [255, 255, 255], [P.MATCH]: [20, 24, 29], [P.NEAR]: [139, 151, 157], [P.RED]: [226, 30, 44], [P.BLUE]: [23, 99, 224], [P.PAPER]: [190, 198, 194], [P.THING]: [24, 150, 84] };
@@ -301,6 +311,7 @@
       see: make('#vision', '<div class="stage"><canvas class="sheet" width="960" height="320"></canvas></div><p></p>'),
       draw: make('#tries', '<div class="tries"></div>'),
       math: make('#math', '<div class="beats"></div><p class="sum"></p><p class="say"></p><p class="trail"></p><p class="truth"></p>'),
+      print: make('#printed', '<canvas class="sheet" width="960" height="320"></canvas>'),
     };
   }
   const part = (root, s) => root.querySelector(s);
@@ -384,6 +395,7 @@
     game = { answer: m.answer, runs: { g: { engine: e.g, sums: [], ms: 0 }, c: { engine: e.c, sums: [], ms: 0 } } };
     $('#about').textContent = text;
     blank('g'); blank('c');
+    $('#final').hidden = true;
     buttons();
   }
   const over = () => !game || game.runs.g.engine.done && game.runs.c.engine.done;
@@ -405,7 +417,15 @@
       run.ms += performance.now() - t;
       show(k, v, run);
     }
-    if (over()) stop();
+    if (over()) {
+      stop();
+      const api = SIDES.c.api;                       // același tipar pentru amândoi, ca să compari doar citirea
+      for (const k of ['g', 'c']) {
+        const read = game.runs[k].engine.read().map(r => ({ ...r, cmd: api.symbols.find(c => c.name === r.name) }));
+        api.printMeasure(pen2d(part(pane[k].print, 'canvas')), YS, read);
+      }
+      $('#final').hidden = false;
+    }
     buttons();
   }
   function stop() { clearTimeout(timer); timer = null; }
@@ -484,7 +504,7 @@
   }
   addEventListener('hashchange', route);
 
-  const HOMUS = [['Total', 1583, 1831, 1921], ['Pătrimi', 427, 600, 641], ['Doimi', 585, 606, 640], ['Optimi cu steag', 571, 625, 640]];
+  const HOMUS = [['Total', 1583, 1835, 1921], ['Pătrimi', 427, 606, 641], ['Doimi', 585, 607, 640], ['Optimi cu steag', 571, 622, 640]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;

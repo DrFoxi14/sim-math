@@ -95,6 +95,16 @@
   font: 14px/1.55 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: #f7f9fa; border: 1px solid #c4ccd2; border-radius: 6px; }
 .dim { color: var(--muted); }
 #grammarState.bad { color: #b3202c; }
+  #result { padding: 12px 14px; }
+  #print { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto 10px; border: 1px solid var(--line); background: #fff; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+  #xmlOut { max-height: 340px; overflow: auto; margin: 0; padding: 12px; background: #f6f8fa; font: 13px/1.5 var(--mono); }
+  #grammar { height: 340px; }
+  .glyphs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .glyphs figure { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; text-align: center; }
+  .glyphs canvas { display: block; height: 84px; width: auto; margin: 0 auto; border: 0; }
+  .glyphs figcaption { font: 12px/1.4 var(--mono); }
 </style>
 </head>
 <body>
@@ -150,17 +160,29 @@
   </section>
 </main>
 
-<section class="panel grammar">
-  <div class="head"><h2>Gramatica</h2><span class="note" id="grammarState" role="status"></span></div>
-  <p class="note">Comenzile pe care simulatorul le poate încerca: <code>nume = durate : primitivă + primitivă</code>.
-    <code>bara(1)</code> e o bară scurtă la nota 1, <code>bara(2-3)</code> una între notele 2 și 3.
-    Ce „chestii” lasă fiecare comandă află singur, desenând-o. Primitive: <code id="prims"></code>.</p>
-  <textarea id="grammar" spellcheck="false" aria-label="Gramatica simbolurilor"></textarea>
+<section class="panel" id="result" hidden>
+  <div class="head"><h2>Ce a înțeles, scris de tipar</h2><span class="note" id="resultNote"></span></div>
+  <canvas id="print" width="960" height="320" role="img" aria-label="Măsura citită, redesenată de tipar"></canvas>
   <div class="controls">
-    <button class="small" id="btnApply">Aplică gramatica</button>
+    <button class="small" id="btnSave">Descarcă MusicXML</button>
+    <button class="small" id="btnCopy">Copiază MusicXML</button>
+  </div>
+  <details><summary>Vezi fișierul MusicXML</summary><pre id="xmlOut" tabindex="0"></pre></details>
+</section>
+
+<section class="panel grammar">
+  <div class="head"><h2>Comenzile simulatorului</h2><span class="note" id="grammarState" role="status"></span></div>
+  <p class="note">Simulatorul primește MusicXML, nu exemple de scris. Desenează fiecare comandă cu forma ei de tipar. Din scrisul omului ia doar locul notei, mărimea capului și lungimea tijei.</p>
+  <div class="glyphs" id="glyphs"></div>
+  <div class="controls">
     <button class="small" id="btnBasic">4 simboluri</button>
     <button class="small" id="btnWide">12 simboluri</button>
   </div>
+  <details><summary>Vezi sau schimbă comenzile MusicXML</summary>
+    <p class="note">Etichetele din <code>&lt;note&gt;</code> sunt MusicXML standard. <code>&lt;simbol&gt;</code> doar le dă un nume. Ce „chestii” lasă fiecare comandă află simulatorul singur, desenând-o.</p>
+    <textarea id="grammar" spellcheck="false" aria-label="Comenzile MusicXML"></textarea>
+    <button class="small" id="btnApply">Aplică</button>
+  </details>
 </section>
 
 <section class="panel" id="exam" hidden>
@@ -201,7 +223,7 @@ function drawPaper(ctx, ys) {
 
 /* ════════════════════════════════════════════════════════════════════
    B. COPISTUL: desenează ținta cu geometria LUI, diferită de a simulatorului
-      (capete strâmbe, tije curbe, patru feluri de steag, bare arcuite sau dezlipite). Din gramatică
+      (capete strâmbe, tije curbe, patru feluri de steag, bare arcuite sau dezlipite). Din comenzi
       ia doar ce părți are fiecare simbol, nu și cum le desenează simulatorul.
       Întoarce doar cele 5 coordonate Y. Răspunsurile corecte ies numai prin
       `onAnswers`, folosit exclusiv de examinator (secțiunea E).
@@ -353,34 +375,36 @@ const Copyist = (() => {
 })();
 
 /* ════════════════════════════════════════════════════════════════════
-   C. DESENE RIGIDE ȘI GRAMATICĂ
-      Fiecare primitivă are o singură formă, fixă. Nimic nu se îndoaie ca să
-      semene cu scrisul omului. Un simbol e un rând de gramatică:
-          nume = durate : primitivă + primitivă(k) + primitivă(k-m)
-      Numărul de durate = numărul de note, fiecare cu tija ei. (k) și (k-m) spun la
-      ce note se aplică primitiva; fără paranteză, la toate.
-      Ce „chestii” produce un simbol și unde apar NU scrie nicăieri: simulatorul
+   C. COMENZI MUSICXML ȘI SIMBOLURI DE TIPAR
+      Simulatorul primește note MusicXML, nu exemple de scris. Fiecare <simbol> de mai
+      jos e o comandă: una sau mai multe <note>, cu <type>, <dot/> și <beam>.
+      Din ele rezultă ce se desenează, mereu în aceeași formă de tipar.
+      Ce „chestii” lasă un simbol și unde apar NU scrie nicăieri: simulatorul
       află desenându-l și scăzând pătrimea (secțiunea D).
    ════════════════════════════════════════════════════════════════════ */
 const PRIMITIVES = Object.freeze({
   cap:  { head: true, ring: 0 },
   inel: { head: true, ring: .15 },
+  // Steagul gravat. Când sunt mai multe, fiecare e mai scurt, ca să rămână despărțite.
   steag: {
-    draw(ctx, sp, notes, { level }) {
+    draw(ctx, sp, notes, { level, count }) {
+      const k = count > 1 ? .6 : 1;
       for (const n of notes) {
-        const d = n.tipY < n.y ? 1 : -1, y = n.tipY + d * level * .9 * sp;
-        ctx.beginPath(); ctx.moveTo(n.tipX, y); ctx.lineTo(n.tipX + .9 * sp, y + d * .8 * sp); ctx.stroke();
+        const d = (n.tipY < n.y ? 1 : -1) * sp, x = n.tipX, y = n.tipY + d * level * .9;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x + .2 * sp, y + .75 * k * d, x + 1.3 * sp, y + 1.05 * k * d, x + .85 * sp, y + 2.2 * k * d);
+        ctx.bezierCurveTo(x + 1 * sp, y + 1.5 * k * d, x + .5 * sp, y + .9 * k * d, x, y + .65 * k * d);
+        ctx.fill();
       }
     },
   },
   bara: {
-    group: true,
     // Toate barele unui grup sunt paralele cu dreapta dintre vârful primei și al ultimei tije.
-    draw(ctx, sp, notes, { level, from, to }, all) {
+    draw(ctx, sp, notes, { level, from, to, dir }, all) {
       const a = all[0], b = all[all.length - 1], d = a.tipY < a.y ? 1 : -1;
       const y = x => a.tipY + (b.tipY - a.tipY) * (x - a.tipX) / (b.tipX - a.tipX) + d * (level * .75 + .1) * sp;
-      const x0 = all[from].tipX, next = all[from === to ? from + 1 : to] || all[from - 1];
-      const x1 = x0 + (next.tipX - x0) * (from === to ? .4 : 1);      // o singură notă = bară scurtă, spre interior
+      const x0 = all[from].tipX, next = all[from === to ? from + dir : to];
+      const x1 = x0 + (next.tipX - x0) * (from === to ? .4 : 1);      // „hook” = bară scurtă, spre vecin
       ctx.lineWidth = .34 * sp; ctx.lineCap = 'butt';
       ctx.beginPath(); ctx.moveTo(x0, y(x0)); ctx.lineTo(x1, y(x1)); ctx.stroke();
     },
@@ -389,62 +413,171 @@ const PRIMITIVES = Object.freeze({
     draw(ctx, sp, notes) {
       for (const n of notes) {
         ctx.beginPath();
-        ctx.arc(n.x + (n.side * .48 * n.head + n.hx + .55 * n.head + .6) * sp, n.y + (n.hy - .2) * sp, .18 * sp, 0, Math.PI * 2);
+        ctx.arc(n.x + (n.side * .48 * n.head + n.hx + .55 * n.head + .6) * sp, n.y + (n.hy - (n.dot ?? .2)) * sp, .18 * sp, 0, Math.PI * 2);
         ctx.fill();
       }
     },
   },
 });
 
-const GRAMMARS = {
-  basic: `patrime = 1 : cap
-doime = 2 : inel
-optime_cu_steag = 1/2 : cap + steag
-optimi_legate_cu_bara = 1/2 1/2 : cap + bara`,
-};
-GRAMMARS.wide = GRAMMARS.basic + `
-patrime_cu_punct = 1.5 : cap + punct
-doime_cu_punct = 3 : inel + punct
-saisprezecime = 1/4 : cap + steag + steag
-saisprezecimi_legate = 1/4 1/4 : cap + bara + bara
-saisprezecime_optime = 1/4 1/2 : cap + bara + bara(1)
-optime_punct_saisprezecime = 3/4 1/4 : cap + bara + punct(1) + bara(2)
-optime_doua_saisprezecimi = 1/2 1/4 1/4 : cap + bara + bara(2-3)
-patru_optimi_legate = 1/2 1/2 1/2 1/2 : cap + bara`;
+// Desenul de tipar al unui simbol: tije, capete, apoi restul. Folosit și la probe, și la rezultat.
+function engrave(ctx, sp, notes, ring, extras = []) {
+  ctx.fillStyle = ctx.strokeStyle = '#000';
+  for (const n of notes) {
+    ctx.lineCap = 'round'; ctx.lineWidth = sp * .15;
+    ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.tipX, n.tipY); ctx.stroke();
+    const a = .55 * n.head * sp, w = ring * sp;
+    ctx.beginPath();
+    ctx.ellipse(n.x + (n.side * .48 * n.head + n.hx) * sp, n.y + n.hy * sp, Math.max(1, a - w / 2), Math.max(1, a * n.round - w / 2), n.rot, 0, Math.PI * 2);
+    if (ring) { ctx.lineWidth = w; ctx.stroke(); } else ctx.fill();
+  }
+  for (const p of extras) p.prim.draw(ctx, sp, notes.slice(p.from, p.to + 1), p, notes);
+}
 
+const GRAMMARS = (() => {
+  const note = (type, ...rest) => `  <note><type>${type}</type>${rest.join('')}</note>`;
+  const dot = '<dot/>', beam = (n, v) => `<beam number="${n}">${v}</beam>`;
+  const symbol = (name, ...notes) => `<simbol nume="${name}">\n${notes.join('\n')}\n</simbol>`;
+  const basic = [
+    symbol('patrime', note('quarter')),
+    symbol('doime', note('half')),
+    symbol('optime_cu_steag', note('eighth')),
+    symbol('optimi_legate_cu_bara', note('eighth', beam(1, 'begin')), note('eighth', beam(1, 'end'))),
+  ];
+  const wide = [...basic,
+    symbol('patrime_cu_punct', note('quarter', dot)),
+    symbol('doime_cu_punct', note('half', dot)),
+    symbol('saisprezecime', note('16th')),
+    symbol('saisprezecimi_legate', note('16th', beam(1, 'begin'), beam(2, 'begin')), note('16th', beam(1, 'end'), beam(2, 'end'))),
+    symbol('saisprezecime_optime', note('16th', beam(1, 'begin'), beam(2, 'forward hook')), note('eighth', beam(1, 'end'))),
+    symbol('optime_punct_saisprezecime', note('eighth', dot, beam(1, 'begin')), note('16th', beam(1, 'end'), beam(2, 'backward hook'))),
+    symbol('optime_doua_saisprezecimi', note('eighth', beam(1, 'begin')), note('16th', beam(1, 'continue'), beam(2, 'begin')), note('16th', beam(1, 'end'), beam(2, 'end'))),
+    symbol('patru_optimi_legate', note('eighth', beam(1, 'begin')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'end'))),
+  ];
+  return Object.freeze({ basic: basic.join('\n'), wide: wide.join('\n') });
+})();
+
+const TYPES = Object.freeze({ half: [2, 0], quarter: [1, 0], eighth: [1 / 2, 1], '16th': [1 / 4, 2], '32nd': [1 / 8, 3] });   // durată, steaguri
+
+// MusicXML → simboluri: durate + părțile de desenat.
 function parseGrammar(text) {
-  const symbols = text.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
-    const m = /^([\p{L}\d_]+)\s*=\s*([\d./\s]+):(.+)$/u.exec(line);
-    if (!m) throw Error(`Nu înțeleg rândul „${line}”. Forma este: nume = durate : primitivă + primitivă`);
-    const durations = m[2].trim().split(/\s+/).map(d => { const [a, b = 1] = d.split('/').map(Number); return a / b; });
-    if (!durations.every(d => d > 0 && Number.isFinite(d))) throw Error(`Durată greșită la „${m[1]}”.`);
-    const n = durations.length, parts = [];
-    for (const w of m[3].split('+')) {
-      const q = /^\s*([\p{L}_]+)\s*(?:\((\d+)(?:-(\d+))?\))?\s*$/u.exec(w), name = q ? q[1] : w.trim(), prim = Object.hasOwn(PRIMITIVES, name) && PRIMITIVES[name];
-      if (!prim) throw Error(`„${name}” nu e o primitivă. Există: ${Object.keys(PRIMITIVES).join(', ')}.`);
-      const from = q[2] ? q[2] - 1 : 0, to = q[3] ? q[3] - 1 : q[2] ? from : n - 1;
-      if (from < 0 || to < from || to >= n) throw Error(`„${w.trim()}” cere note pe care „${m[1]}” nu le are.`);
-      const level = parts.filter(p => p.name === name && p.from <= to && p.to >= from).length;
-      parts.push({ name, prim, from, to, level });
+  const doc = new DOMParser().parseFromString(`<comenzi>${text}</comenzi>`, 'application/xml');
+  if (doc.querySelector('parsererror')) throw Error('MusicXML-ul nu e bine format. Verifică dacă fiecare etichetă deschisă e și închisă.');
+  const kids = (el, tag) => [...el.children].filter(c => c.tagName === tag);
+  const symbols = kids(doc.documentElement, 'simbol').map(el => {
+    const name = el.getAttribute('nume') || '', fail = why => { throw Error(`„${name}”: ${why}`); };
+    if (!/^[\p{L}\d_]+$/u.test(name)) throw Error('Fiecare <simbol> are nevoie de un nume făcut din litere, cifre și „_”.');
+    const xml = kids(el, 'note').map(note => {
+      const type = kids(note, 'type')[0]?.textContent.trim(), ratio = kids(note, 'time-modification')[0];
+      if (type === 'whole') fail('nota întreagă nu are tijă, iar simulatorul găsește notele după tije.');
+      if (!Object.hasOwn(TYPES, type)) fail(`<type> trebuie să fie ${Object.keys(TYPES).join(', ')}.`);
+      const times = ratio && ['actual-notes', 'normal-notes'].map(t => Number(kids(ratio, t)[0]?.textContent));
+      if (times && !times.every(t => t > 0)) fail('<time-modification> are nevoie de <actual-notes> și <normal-notes>.');
+      const beams = kids(note, 'beam').map(b => ({ number: Number(b.getAttribute('number') || 1), value: b.textContent.trim() })).sort((a, b) => a.number - b.number);
+      return { type, dots: kids(note, 'dot').length, times, beams };
+    });
+    const n = xml.length, parts = [];
+    if (!n) fail('nu are nicio <note>.');
+    if (xml.some(x => x.dots > 1)) fail('știu să desenez un singur punct.');
+    if (new Set(xml.map(x => x.type === 'half')).size > 1) fail('doimile nu se leagă cu alte note.');
+    const add = (prim, from, to, more) => parts.push({ name: prim, prim: PRIMITIVES[prim], from, to, level: 0, ...more });
+    add(xml[0].type === 'half' ? 'inel' : 'cap', 0, n - 1);
+    xml.forEach((x, k) => {
+      const count = TYPES[x.type][1];
+      if (x.dots) add('punct', k, k);
+      if (!x.beams.length) for (let level = 0; level < count; level++) add('steag', k, k, { level, count });
+      else if (x.beams.length !== count || x.beams.some((b, q) => b.number !== q + 1)) fail(`nota ${k + 1} (${x.type}) are nevoie de ${count} <beam>, numerotate de la 1.`);
+    });
+    for (let level = 0; level < 3; level++) {
+      let open = -1;
+      xml.forEach((x, k) => {
+        const v = x.beams[level]?.value, dir = { 'forward hook': 1, 'backward hook': -1 }[v];
+        if (open >= 0 && !['continue', 'end'].includes(v)) fail(`bara ${level + 1} începe la nota ${open + 1}, dar nu se termină.`);
+        if (v === undefined) return;
+        if (dir) { if (!xml[k + dir]) fail(`bara scurtă de la nota ${k + 1} nu are spre cine să meargă.`); add('bara', k, k, { level, dir }); }
+        else if (v === 'begin') open = k;
+        else if (open < 0 || !['continue', 'end'].includes(v)) fail(`bara ${level + 1} e greșită la nota ${k + 1}.`);
+        else if (v === 'end') { add('bara', open, k, { level }); open = -1; }
+      });
+      if (open >= 0) fail(`bara ${level + 1} începe la nota ${open + 1}, dar nu se termină.`);
     }
-    const heads = parts.filter(p => p.prim.head);
-    if (heads.length !== 1 || heads[0].to - heads[0].from !== n - 1) throw Error(`„${m[1]}” trebuie să aibă exact un cap sau un inel, pentru toate notele.`);
-    if (n < 2 && parts.some(p => p.prim.group)) throw Error(`„${m[1]}” are bară, deci îi trebuie cel puțin două durate.`);
-    return { name: m[1], durations, parts, head: heads[0], extras: parts.filter(p => !p.prim.head), total: durations.reduce((a, b) => a + b) };
+    if (n > 1 && !parts.some(p => p.name === 'bara' && p.level === 0 && p.from === 0 && p.to === n - 1)) fail('notele dintr-un simbol trebuie legate toate cu bara 1. Notele separate se scriu în simboluri separate.');
+    const durations = xml.map(x => TYPES[x.type][0] * (x.dots ? 1.5 : 1) * (x.times ? x.times[1] / x.times[0] : 1));
+    return { name, xml, durations, parts, head: parts[0], extras: parts.slice(1), total: durations.reduce((a, b) => a + b) };
   });
+  if (!symbols.length) throw Error('Nu am găsit niciun <simbol nume="…"> cu <note> în el.');
   if (new Set(symbols.map(c => c.name)).size !== symbols.length) throw Error('Două simboluri au același nume.');
-  const base = symbols.find(c => c.durations.length === 1 && c.parts.length === 1 && c.head.name === 'cap');
-  if (!base) throw Error('Lipsește ipoteza de pornire: un simbol cu o durată și doar „cap”.');
+  const base = symbols.find(c => c.xml.length === 1 && c.xml[0].type === 'quarter' && c.parts.length === 1);
+  if (!base) throw Error('Lipsește ipoteza de pornire: un simbol cu o singură notă <type>quarter</type>.');
   return [base, ...symbols.filter(c => c !== base)];
+}
+
+// Citirea finală → fișier MusicXML. `read` = [{ cmd, notes: [{ step, up }] }], treapta 0 = Mi4.
+function toMusicXML(read) {
+  const DIV = 24, out = [];
+  for (const { cmd, notes } of read) notes.forEach(({ step, up }, k) => {
+    const x = cmd.xml[k], p = step + 30;
+    out.push(`      <note>
+        <pitch><step>${'CDEFGAB'[p % 7]}</step><octave>${Math.floor(p / 7)}</octave></pitch>
+        <duration>${Math.round(cmd.durations[k] * DIV)}</duration>
+        <voice>1</voice>
+        <type>${x.type}</type>${x.dots ? '<dot/>' : ''}${x.times ? `
+        <time-modification><actual-notes>${x.times[0]}</actual-notes><normal-notes>${x.times[1]}</normal-notes></time-modification>` : ''}
+        <stem>${up ? 'up' : 'down'}</stem>${x.beams.map(b => `
+        <beam number="${b.number}">${b.value}</beam>`).join('')}
+      </note>`);
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Măsura citită</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>${DIV}</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+${out.join('\n')}
+    </measure>
+  </part>
+</score-partwise>
+`;
+}
+
+// Aceeași citire, tipărită curat. Ia doar note și înălțimi, nimic din scrisul omului.
+function printMeasure(ctx, ys, read) {
+  const sp = ys[1] - ys[0], widths = read.flatMap(r => r.cmd.durations.map(d => Math.max(.8, Math.sqrt(d))));
+  const unit = (ctx.canvas.width - 190) / Math.max(4, widths.reduce((a, b) => a + b, 0));
+  let x = 138, slot = 0;
+  drawPaper(ctx, ys);
+  for (const { cmd, notes } of read) {
+    const levels = Math.max(1, ...cmd.extras.map(p => p.level + 1)), up = notes[0].up, s = up ? 1 : -1;
+    const drawn = notes.map(({ step }) => {
+      const cx = x + unit * widths[slot] * .4, y = ys[4] - step * sp / 2, sx = cx + s * .48 * sp;
+      x += unit * widths[slot++];
+      for (let l = -2; l >= step; l -= 2) ledger(l, cx);
+      for (let l = 10; l <= step; l += 2) ledger(l, cx);
+      return { x: sx, y, tipX: sx, tipY: y - s * (3.4 + .5 * (levels - 1)) * sp, side: -s, head: 1, hx: 0, hy: 0, round: .71, rot: -.35, dot: step % 2 ? 0 : .5 };
+    });
+    if (drawn.length > 1) {
+      const a = drawn[0], b = drawn[drawn.length - 1], k = (b.y - a.y) * .3 / (b.x - a.x);
+      const tips = drawn.map(n => n.tipY - k * (n.x - a.x)), at = up ? Math.min(...tips) : Math.max(...tips);
+      for (const n of drawn) n.tipY = at + k * (n.x - a.x);
+    }
+    engrave(ctx, sp, drawn, cmd.head.prim.ring, cmd.extras);
+  }
+  function ledger(step, cx) { ctx.fillStyle = '#000'; ctx.fillRect(cx - sp * .85, ys[4] - step * sp / 2 - 1, sp * 1.7, 2); }
 }
 
 /* ════════════════════════════════════════════════════════════════════
    D. SIMULATORUL: „ce să desenez eu ca să-mi apară și mie chestia aia?”
-      Intrare: ImageData, cele 5 coordonate Y, toleranța R și gramatica.
+      Intrare: ImageData, cele 5 coordonate Y, toleranța R și comenzile MusicXML.
 
       1. Găsește pătrimea (tijă + cap) sub fiecare notă. Aici lucrează pixelii.
       2. O scade. Ce rămâne sunt „chestii”: pete fără nume, cu loc și legătură.
-      3. Pentru fiecare simbol din gramatică: îl desenează rigid, o singură dată,
+      3. Pentru fiecare comandă: o desenează de tipar, o singură dată,
          scade propria pătrime și trece restul prin ACELAȘI extractor orb.
          Compară cele două liste: câte chestii sunt, unde și de cine țin.
       4. Alege explicația cea mai ieftină pe toată măsura (drum minim).
@@ -518,25 +651,13 @@ class Simulator {
   /* ── Desenul ──────────────────────────────────────────────────────── */
   // Pixelii de cerneală ai notelor: tijă + cap, plus primitivele `extras`.
   render(notes, ring, extras = []) {
-    const { ctx, W, H, sp } = this, big = extras.length ? 2.2 : 0;
+    const { ctx, W, H, sp } = this, big = extras.length ? 2.6 : 0;
     const pad = 4 + sp * Math.max(big, ...notes.map(n => 1.15 * n.head + Math.max(Math.abs(n.hx), Math.abs(n.hy))));
     const xs = notes.flatMap(n => [n.x, n.tipX]), ys = notes.flatMap(n => [n.y, n.tipY]);
     const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
     const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
     ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = ctx.strokeStyle = '#000';
-    for (const n of notes) {
-      ctx.lineCap = 'round'; ctx.lineWidth = sp * .15;
-      ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.tipX, n.tipY); ctx.stroke();
-      const a = .55 * n.head * sp, w = ring * sp;
-      ctx.beginPath();
-      ctx.ellipse(n.x + (n.side * .48 * n.head + n.hx) * sp, n.y + n.hy * sp, Math.max(1, a - w / 2), Math.max(1, a * n.round - w / 2), n.rot, 0, Math.PI * 2);
-      if (ring) { ctx.lineWidth = w; ctx.stroke(); } else ctx.fill();
-    }
-    for (const p of extras) {
-      ctx.lineCap = 'round'; ctx.lineWidth = sp * .2;
-      p.prim.draw(ctx, sp, notes.slice(p.from, p.to + 1), p, notes);
-    }
+    engrave(ctx, sp, notes, ring, extras);
     const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0), out = [];
     for (let y = y0, a = 3; y < y1; y++)
       for (let x = x0, i = y * W + x0; x < x1; x++, i++, a += 4) if (data[a] > 115 && !this.paper[i]) out.push(i);
@@ -1037,7 +1158,9 @@ class Simulator {
     return out;
   }
 
-  reading() { return this.program.map(p => ({ name: p.cmd.name, steps: p.notes.map(n => this.stepOf(n)) })); }
+  reading() {
+    return this.program.map(p => ({ name: p.cmd.name, cmd: p.cmd, steps: p.notes.map(n => this.stepOf(n)), notes: p.notes.map(n => ({ step: this.stepOf(n), up: n.up })) }));
+  }
 
   totals() {
     if (!this.program.length) return { red: 0, blue: this.ink.length, err: this.ink.length };
@@ -1154,6 +1277,25 @@ function examine(style, tolerance, symbols) {
     $('program').textContent = sim.program.length
       ? sim.program.map(p => `${p.cmd.name}(${p.notes.map(pitch).join(', ')})`).join('  ')
       : 'Nicio comandă desenată încă.';
+  }
+
+  // Simbolul de tipar al unei comenzi, pentru lista de mai jos.
+  function glyph(cmd) {
+    const fig = document.createElement('figure'), cv = document.createElement('canvas'), sp = 20, n = cmd.durations.length;
+    cv.width = 64 + (n - 1) * 46; cv.height = 112;
+    engrave(cv.getContext('2d'), sp, cmd.durations.map((_, k) => ({ x: 32 + k * 46, y: 94, tipX: 32 + k * 46, tipY: 94 - 3.8 * sp, side: -1, head: 1, hx: 0, hy: 0, round: .71, rot: -.35 })), cmd.head.prim.ring, cmd.extras);
+    const cap = document.createElement('figcaption');
+    cap.textContent = cmd.name;
+    fig.append(cv, cap);
+    return fig;
+  }
+
+  function showResult(ok) {
+    const read = sim.reading();
+    $('result').hidden = !read.length;
+    printMeasure($('print').getContext('2d'), sim.ys, read);
+    $('xmlOut').textContent = toMusicXML(read);
+    $('resultNote').textContent = ok ? 'Redesenat numai din MusicXML-ul citit' : 'Atenție: citirea nu a trecut de validare';
   }
 
   function addEntry(title, html) {
@@ -1282,6 +1424,7 @@ function examine(style, tolerance, symbols) {
         Adun duratele comenzilor alese, fără să schimb nimic.</p>
         <p class="verdict ${cls}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4 (${text})</p>`);
       paintSim({ leftovers: r.leftovers });
+      showResult(sumOk && inkOk);
     },
   };
 
@@ -1309,12 +1452,13 @@ function examine(style, tolerance, symbols) {
     step();
   }
 
-  // ── Granița: simulatorul primește pixeli, 5 numere, toleranța și gramatica. ──
+  // ── Granița: simulatorul primește pixeli, 5 numere, toleranța și comenzile. ──
   function restart(message) {
     stopAuto();
     sim = new Simulator(source.pixels, source.ys, Number($('tol').value), symbols);
     $('tolOut').textContent = `${sim.R.toFixed(1).replace('.', ',')} px`;
     log.innerHTML = `<div class="entry"><p>${message}</p></div>`;
+    $('result').hidden = true;
     $('btnStep').disabled = $('btnAuto').disabled = false;
     paintSim();
   }
@@ -1330,7 +1474,7 @@ function examine(style, tolerance, symbols) {
     let ys;
     try { ys = Copyist.draw(targetCanvas, style, symbols); } catch (e) { stopAuto(); say(e.message, true); return; }
     source = { pixels: grab(), ys };
-    $('handoff').textContent = `Simulatorul primește doar ImageData ${source.pixels.width}×${source.pixels.height}, liniile portativului (y = ${ys.join(', ')}) și gramatica.`;
+    $('handoff').textContent = `Simulatorul primește doar ImageData ${source.pixels.width}×${source.pixels.height}, liniile portativului (y = ${ys.join(', ')}) și comenzile MusicXML.`;
     restart('Măsură nouă. Simulatorul știe doar portativul, deci toată cerneala notelor e albastră. Apasă „Pasul următor” sau „Rulează automat”.');
   }
 
@@ -1341,11 +1485,11 @@ function examine(style, tolerance, symbols) {
 
   function applyGrammar(text = $('grammar').value) {
     $('grammar').value = text;
-    $('grammar').rows = text.split('\n').length;
     try { symbols = parseGrammar(text); } catch (e) { say(e.message, true); return; }
     examRun = 0;
     say(`${symbols.length} simboluri active`);
-    if ($('style').value === 'draw') restart('Gramatică schimbată. Simulatorul o ia de la capăt pe desenul tău.');
+    $('glyphs').replaceChildren(...symbols.map(glyph));
+    if ($('style').value === 'draw') restart('Comenzi schimbate. Simulatorul o ia de la capăt pe desenul tău.');
     else newMeasure();
   }
 
@@ -1368,7 +1512,7 @@ function examine(style, tolerance, symbols) {
     function commit() {
       redraw();
       source = { pixels: grab(), ys: [...Copyist.YS] };
-      $('handoff').textContent = 'Desenează orice simbol din gramatică, cu tije cât de cât verticale. Creionul gros e bun pentru capete pline și bare.';
+      $('handoff').textContent = 'Desenează orice simbol dintre cele de mai jos, cu tije cât de cât verticale. Creionul gros e bun pentru capete pline și bare.';
       restart(strokes.length ? 'Desenul tău e ținta. Apasă „Pasul următor” sau „Rulează automat”.'
         : 'Desenează o măsură în stânga, cu mouse-ul sau cu degetul.');
     }
@@ -1459,7 +1603,17 @@ function examine(style, tolerance, symbols) {
   $('btnAuto').onclick = toggleAuto;
   $('btnExam').onclick = runExam;
   $('tol').oninput = () => restart('Toleranță schimbată. Simulatorul o ia de la capăt pe aceeași țintă.');
-  $('prims').textContent = Object.keys(PRIMITIVES).join(', ');
+  $('btnSave').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('xmlOut').textContent], { type: 'application/vnd.recordare.musicxml+xml' }));
+    a.download = 'masura.musicxml'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('btnCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('xmlOut').textContent); $('btnCopy').textContent = 'Copiat ✓'; }
+    catch { $('btnCopy').textContent = 'Nu pot copia, folosește descărcarea'; }
+    setTimeout(() => { $('btnCopy').textContent = 'Copiază MusicXML'; }, 1800);
+  };
   $('btnApply').onclick = () => applyGrammar();
   $('btnBasic').onclick = () => applyGrammar(GRAMMARS.basic);
   $('btnWide').onclick = () => applyGrammar(GRAMMARS.wide);
