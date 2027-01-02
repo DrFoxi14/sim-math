@@ -2226,9 +2226,19 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
   // Citirea rândului, în date simple: măsuri, simboluri, trepte.
   result() {
     const base = this.head.clef?.base ?? 0, step = m => base + Math.round((this.ys[4] - m.y - (m.hy || 0) * this.sp) / (this.sp / 2));
+    // Fiecare arc leagă nota de la un capăt al lui cu nota de la celălalt. Un capăt fără notă = arcul trece pe alt rând.
+    const spot = (c, k) => { const m = c.notes[k]; return m?.x === undefined ? this.stems[c.at[0]].line.x : m.x + (m.side * .48 * m.head + m.hx) * this.sp; };
+    const all = this.bars.flatMap(b => b.items.filter(c => !c.cmd.rest).flatMap(c => c.cmd.xml.map((_, k) => ({ c, k, x: spot(c, k) })))), tied = new Map();
+    const near = x => { const q = all.reduce((a, b) => !a || Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a, null); return q && Math.abs(q.x - x) < 1.4 * this.sp ? q : null; };
+    const note = (q, word) => { if (!tied.has(q.c)) tied.set(q.c, {}); (tied.get(q.c)[q.k] ??= []).push(word); };
+    this.arcs.forEach((p, id) => {
+      const a = near(p[0][0]), z = near(p.at(-1)[0]); if (a === z && a) return;
+      // 'next' = continuă pe rândul următor; 'prev' = vine de pe cel dinainte
+      if (a && z) { note(a, { id, type: 'start' }); note(z, { id, type: 'stop' }); } else if (a && a.x > all.at(-1).x - 5 * this.sp) note(a, { id: 'next', type: 'start' }); else if (z && z.x < all[0].x + 5 * this.sp) note(z, { id: 'prev', type: 'stop' });
+    });
     return { cost: this.cost, bars: this.bars.map(b => ({ broken: !!b.broken, short: !!b.short, open: !!b.open, sum: b.items.reduce((t, c) => t + c.cmd.total, 0),
       items: b.items.map(c => ({ name: c.cmd.name, cost: c.cost, at: c.at, rest: !!c.cmd.rest, x: this.stems[c.at[0]].line.x,
-        notes: c.cmd.xml.map((x, k) => ({ type: x.type, dots: x.dots, beams: x.beams, beats: c.cmd.durations[k], step: c.cmd.rest ? null : step(c.notes[k]), up: c.notes[k]?.up ?? true })) })) })) };
+        notes: c.cmd.xml.map((x, k) => ({ type: x.type, dots: x.dots, beams: x.beams, beats: c.cmd.durations[k], arcs: tied.get(c)?.[k] ?? [], step: c.cmd.rest ? null : step(c.notes[k]), up: c.notes[k]?.up ?? true })) })) })) };
   }
 
   // Ce am desenat eu peste ce e pe foaie.
@@ -2308,6 +2318,18 @@ const Score = (() => {
   const sharpened = (letter, fifths) => fifths > 0 && 'FCGDAEB'.indexOf(letter) < fifths ? 1 : fifths < 0 && 'BEADGCF'.indexOf(letter) < -fifths ? -1 : 0;
   function toMusicXML({ rows, meter, clef, fifths = 0 }, title = 'Partitură') {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), out = [];
+    // Arcele: un capăt fără pereche nu se scrie. Între două note vecine de aceeași înălțime e legătură de durată, altfel e legato.
+    const notes = rows.flatMap(r => r.bars.flatMap(b => b.items.flatMap(it => it.notes))), marks = new Map(); let id = 0;
+    const mark = (x, t) => { if (!marks.has(x)) marks.set(x, []); marks.get(x).push(t); };
+    let k = -1; const open = new Map();
+    rows.forEach((row, q) => row.bars.forEach(b => b.items.forEach(it => it.notes.forEach(x => {
+      k++; const key = w => w.id === 'next' ? 'r' + (q + 1) : w.id === 'prev' ? 'r' + q : q + ':' + w.id;
+      for (const w of x.arcs || []) if (w.type === 'stop' && open.has(key(w))) {
+        const from = open.get(key(w)), same = k === from + 1 && notes[from].step === x.step, n = id++ % 6 + 1;
+        mark(notes[from], { same, type: 'start', n }); mark(x, { same, type: 'stop', n });
+      }
+      for (const w of x.arcs || []) if (w.type === 'start') open.set(key(w), k);
+    }))));
     let n = 0; const total = rows.reduce((t, r) => t + r.bars.length, 0);
     rows.forEach((row, q) => row.bars.forEach((bar, b) => {
       const half = bar.short && n === 0; if (!half || total === 1) n++;
@@ -2317,8 +2339,8 @@ const Score = (() => {
       if (first) out.push(`      <attributes><divisions>16</divisions><key><fifths>${fifths}</fifths></key><time${meter.symbol ? ` symbol="${meter.symbol}"` : ''}><beats>${meter.top}</beats><beat-type>${meter.bottom}</beat-type></time><clef><sign>${clef.sign}</sign><line>${clef.line}</line></clef></attributes>`);
       for (const it of bar.items) for (const x of it.notes) {
         const p = it.rest ? null : pitch(x.step), alter = p && sharpened(p.step, fifths);
-        out.push('      <note>' + (it.rest ? `<rest${whole ? ' measure="yes"' : ''}/>` : `<pitch><step>${p.step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${p.octave}</octave></pitch>`) + `<duration>${Math.round((whole ? meter.beats : x.beats) * 16)}</duration><voice>1</voice>` +
-          (whole ? '' : `<type>${x.type}</type>${'<dot/>'.repeat(x.dots)}`) + (it.rest || x.type === 'whole' ? '' : `<stem>${x.up ? 'up' : 'down'}</stem>`) + x.beams.map(b => `<beam number="${b.number}">${b.value}</beam>`).join('') + '</note>');
+        out.push('      <note>' + (it.rest ? `<rest${whole ? ' measure="yes"' : ''}/>` : `<pitch><step>${p.step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${p.octave}</octave></pitch>`) + `<duration>${Math.round((whole ? meter.beats : x.beats) * 16)}</duration>${(marks.get(x) || []).filter(t => t.same).map(t => `<tie type="${t.type}"/>`).join('')}<voice>1</voice>` +
+          (whole ? '' : `<type>${x.type}</type>${'<dot/>'.repeat(x.dots)}`) + (it.rest || x.type === 'whole' ? '' : `<stem>${x.up ? 'up' : 'down'}</stem>`) + x.beams.map(b => `<beam number="${b.number}">${b.value}</beam>`).join('') + (marks.has(x) ? `<notations>${marks.get(x).map(t => t.same ? `<tied type="${t.type}"/>` : `<slur number="${t.n}" type="${t.type}"/>`).join('')}</notations>` : '') + '</note>');
       }
       if (last) out.push('      <barline location="right"><bar-style>light-heavy</bar-style></barline>');
       out.push('    </measure>');
