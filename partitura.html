@@ -2357,7 +2357,7 @@ class Hand extends Simulator {
     const ends = []; let x = 0;
     while (x < W && ends.length < 4) { while (x < W && !col[x]) x++; let z = x, gap = 0; while (z < W && gap < .3 * sp) { gap = col[z] ? 0 : gap + 1; z++; } 
       let ink = 0; for (let c = x; c < z; c++) ink += col[c];
-      if (x < W && ends.length && ink < .4 * sp * sp) ends.pop();      // punctele cheii fa țin de cheie
+      if (x < W && ends.length === 1 && x - ends[0] < sp && z - gap - x < .6 * sp && ink < .4 * sp * sp) ends.pop();      // punctele cheii fa țin de cheie
       if (x < W) ends.push(z - gap); x = z; }
     // Ce cheie e? O desenez pe fiecare și văd cât seamănă. Hotărăște toată foaia, nu un singur rând.
     const sign = this.all.filter(i => i % W < ends[0]), flat = [-2, -1, 0, 1, 2].map(k => k * sp);
