@@ -882,14 +882,14 @@ class Simulator {
   }
 
   // Bucățile din care e făcută o pată. Liniile portativului nu o taie.
-  pieces(ink) {
+  pieces(ink, hop = 4) {
     const { W, paper } = this, left = new Set(ink), out = [];
     for (const s of ink) {
       if (!left.delete(s)) continue;
       const px = [s];
       for (let h = 0; h < px.length; h++) for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
         let p = px[h] + o;
-        for (let n = 0; paper[p] && n < 4 && Math.abs(o) > 1; n++) p += o > 0 ? W : -W;
+        for (let n = 0; paper[p] && n < hop && Math.abs(o) > 1; n++) p += o > 0 ? W : -W;
         if (left.delete(p)) px.push(p);
       }
       if (px.length >= SPECK) out.push(px);
@@ -1565,6 +1565,7 @@ const BEAM = .5, STEP = .75;   // grosimea grinzii și distanța dintre grinzi, 
 // Steagul, de la vârful tijei, în spații: cel de tipar și cel tras dintr-o linie, de mână.
 const FLAGS = [
   c => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(.12, .75, 1.02, 1.15, 1.02, 2.15); c.bezierCurveTo(1.02, 2.6, .92, 2.95, .78, 3.2); c.bezierCurveTo(.84, 2.9, .88, 2.6, .86, 2.25); c.bezierCurveTo(.82, 1.55, .35, 1.2, 0, 1); c.fill(); },
+  c => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(.1, .5, .35, .75, .5, .95); c.bezierCurveTo(.95, 1.5, 1.1, 2.3, .97, 3.18); c.arc(.88, 3.2, .09, 0, 3); c.bezierCurveTo(.95, 2.5, .85, 1.95, .55, 1.5); c.bezierCurveTo(.35, 1.2, .2, 1.1, 0, 1.03); c.fill(); },
   c => { c.beginPath(); c.moveTo(0, 0); c.lineTo(1, 1.15); c.lineWidth = .16; c.lineCap = 'round'; c.stroke(); },
 ];
 const FLAG = 10;
@@ -1639,6 +1640,8 @@ class Line extends Simulator {
     super(pixels, ys, tolerance, Kit.solos);
     Object.assign(this, { beats, first, last, fifths });
     this.head = this.furniture();
+    this.arcs = this.slurs();
+    this.outside();
     this.cols = Array.from({ length: this.W }, () => []);
     for (const i of this.ink) this.cols[i % this.W].push(i);
   }
@@ -1699,8 +1702,61 @@ class Line extends Simulator {
     out.meters = meters.map(({ name, beats, top, bottom, symbol, v }) => ({ name, beats, top, bottom, symbol, v }));
     if (meters[0]?.v > .5) { out.meter = meters[0]; from = meters[0].b + 2; }
     out.end = from;
-    this.ink = this.ink.filter(i => i % W >= from || (target[i] = 0));
+    // ce e lipit de antet și stă mai mult în el decât afară ține tot de antet
+    for (const px of this.pieces(this.ink.filter(i => i % W < from + 1.5 * sp))) { const left = px.filter(i => i % W < from).length; if (left < px.length && left > px.length / 2) for (const i of px) target[i] = 0; }
+    this.ink = this.ink.filter(i => target[i] && (i % W >= from || (target[i] = 0)));
     return out;
+  }
+
+  /* Legato-urile: fire subțiri și lungi, puțin îndoite. Urmăresc firul coloană cu coloană, desenez curba care trece prin el
+     și, dacă firul stă pe curbă, îl scot: nu are durată. */
+  slurs() {
+    const { W, H, sp, ys, target, paper } = this, thin = .42 * sp, live = [], done = [];
+    for (let x = 0; x < W; x++) {
+      const runs = [];
+      for (let y = 0; y < H; y++) {
+        if (!target[y * W + x]) continue;
+        let b = y, e = y; while (e + 1 < H && (target[(e + 1) * W + x] || paper[(e + 1) * W + x] && e - b < 2 * sp)) { e++; if (target[e * W + x]) b = e; }
+        runs.push([y, b]); y = e;
+      }
+      for (const [a, b] of runs) {
+        if (b - a + 1 > thin) continue;
+        const y = (a + b) / 2; let best = null, gap = 3;
+        for (const t of live) { const dx = x - t.x, d = Math.abs(t.y + t.m * dx - y); if (dx > 0 && d < gap) { gap = d; best = t; } }
+        if (best) { const m = (y - best.y) / (x - best.x); best.m += (Math.max(-1.5, Math.min(1.5, m)) - best.m) * .2; best.x = x; best.y = y; best.p.push([x, y, a, b]); }
+        else live.push({ x, y, m: 0, p: [[x, y, a, b]] });
+      }
+      for (let k = live.length; k--;) if (x - live[k].x > 8 || x === W - 1) done.push(...live.splice(k, 1));
+    }
+    const arcs = [];
+    for (const { p } of done) {
+      const wide = p.at(-1)[0] - p[0][0]; if (wide < 1.5 * sp || p.length < .75 * wide) continue;
+      const c = this.curve(p), f = x => c[0] + x * (c[1] + x * (c[2] + x * c[3])), mid = (p[0][0] + p.at(-1)[0]) / 2, half = wide / 2;
+      const off = Math.sqrt(p.reduce((t, [x, y]) => t + (f((x - mid) / half) - y) ** 2, 0) / p.length), bend = Math.abs(f(0) - (f(-1) + f(1)) / 2);
+      // drept și culcat = linie ajutătoare sau rest de portativ, nu arc
+      if (off > .1 * sp || bend < .12 * sp) continue;
+      arcs.push(p); for (const [x, , a, b] of p) for (let y = a; y <= b; y++) target[y * W + x] = 0;
+    }
+    if (arcs.length) this.ink = this.ink.filter(i => target[i]);
+    return arcs;
+  }
+  // Curba de gradul trei cea mai apropiată de puncte (cele mai mici pătrate).
+  curve(p) {
+    const mid = (p[0][0] + p.at(-1)[0]) / 2, half = (p.at(-1)[0] - p[0][0]) / 2, M = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0]);
+    for (const [x, y] of p) { const t = (x - mid) / half, v = [1, t, t * t, t * t * t]; for (let a = 0; a < 4; a++) { for (let b = 0; b < 4; b++) M[a][b] += v[a] * v[b]; M[a][4] += v[a] * y; } }
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (b !== a) { const q = M[b][a] / (M[a][a] || 1e-9); for (let k = a; k < 5; k++) M[b][k] -= q * M[a][k]; }
+    return M.map((row, a) => row[4] / (row[a] || 1e-9));
+  }
+
+  /* Muzica se ține de portativ: un cap scris pe linii ajutătoare are tija care intră în portativ.
+     Ce stă cu totul pe dinafară (versuri, titlu, nuanțe) nu trebuie explicat. Rămâne pe foaie, doar nu se plătește. */
+  outside() {
+    const { W, sp, ys } = this, kept = new Set(), top = ys[0] + .6 * sp, low = ys[4] - .6 * sp;
+    for (const px of this.pieces(this.ink, .5 * sp)) {
+      let a = 1e9, b = -1; for (const i of px) { const y = Math.floor(i / W); if (y < a) a = y; if (y > b) b = y; }
+      if (b >= top && a <= low) for (const i of px) kept.add(i);
+    }
+    this.ink = this.ink.filter(i => kept.has(i));
   }
 
   // Din toată cerneala rândului mă uit doar la cea din jur.
@@ -1752,6 +1808,13 @@ class Line extends Simulator {
     const { stems } = this, owner = new Int16Array(this.target.length).fill(-1);
     stems.forEach((s, k) => { for (const i of s.ink) owner[i] = k; });
     stems.forEach((s, k) => { if (!s.free) for (const t of this.extract(this.ink, [s.note], k, k)) if (t.gap === null && t.touch < 1) for (const i of t.px) owner[i] = k; });
+    // Linia care se potrivește ca bară mai bine decât ca notă nu are chestii: ce e lângă ea e al notei vecine.
+    const { W, sp, ys } = this, missed = m => { const q = this.measure(m, []); return q.red + GRAY * q.gray; };
+    stems.forEach((s, k) => {
+      if (s.free || !s.note || missed(this.rod(s)) + 3 * (Math.abs(s.line.y - ys[4]) + Math.abs(s.line.tipY - ys[0])) >= Math.min(...s.ways.map(missed))) return;
+      const by = [stems[k - 1], stems[k + 1]].filter(z => z && !z.free);
+      for (const i of this.ink) if (owner[i] === k && Math.abs(i % W - xOf(s.line, Math.floor(i / W))) > .35 * sp && by.length) owner[i] = stems.indexOf(by.map(z => [this.toNote(z.note, i), z]).sort((a, b) => a[0] - b[0])[0][1]);
+    });
     for (const s of stems) if (!s.free) s.ink = [];
     for (const i of this.ink) if (owner[i] >= 0 && !stems[owner[i]].free) stems[owner[i]].ink.push(i);
   }
@@ -1831,9 +1894,9 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
     ctx.clearRect(q.x0, q.y0, q.w, q.h); ctx.save(); ctx.fillStyle = '#000'; ctx.translate(q.x, q.y); ctx.scale(sp * (q.kx || 1), sp * (q.ky || 1)); SIGNS[q.name](ctx); ctx.restore();
     const { data } = ctx.getImageData(q.x0, q.y0, q.w, q.h), sign = [];
     for (let b = 0, k = 3; b < q.h; b++) for (let a = 0, c = (q.y0 + b) * W + q.x0; a < q.w; a++, c++, k += 4) if (data[k] > 115 && !paper[c]) sign.push(c);
-    const notes = rival.flatMap(s => s.ways.filter(w => w.strict === 1).map(w => ({ px: this.render([w], 0), top: w.up ? w.tipY - .6 * sp : w.tipY - 1.5 * sp, low: w.up ? w.tipY + 1.5 * sp : w.tipY + .6 * sp })));
+    const notes = rival.flatMap(s => s.ways.filter(w => w.strict === 1).map(w => ({ px: this.render([w], 0), top: w.up ? w.tipY - .6 * sp : w.tipY - 1.8 * sp, low: w.up ? w.tipY + 1.8 * sp : w.tipY + .6 * sp })));
     // capetele vecinilor sunt deja ale lor: nu le mai poate folosi și altcineva
-    const before = this.stems.filter(s => !s.free && !rival.includes(s) && s.note && s.line.x < q.x).at(-1), taken = new Set([mine.note, before?.note].filter(Boolean).flatMap(n => this.render([n], 0)));
+    const before = this.stems.filter(s => !s.free && !rival.includes(s) && s.note && s.line.x < q.x).at(-1), taken = new Set([mine.note, before?.note].filter(Boolean).map(n => this.render([n], 0)).filter(px => px.filter(c => target[c] || near[c]).length > .9 * px.length).flat());
     // amândouă se judecă pe aceeași bucată de hârtie: locul semnului, tija notei și capul ei, dacă e în dreptul semnului
     const sticks = new Set(rival.flatMap(s => this.render([{ ...s.ways[0], head: .01 }], 0)));
     const miss = (drawn, { px: other, top, low }) => {
@@ -1902,10 +1965,10 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
   }
 
   /* ── 2. Ce să desenez ca să-mi rămână aceleași chestii ── */
+  // Bara de măsură: un băț gol, exact cât portativul.
+  rod({ line }) { const { ys } = this; return { x: xOf(line, ys[4]), y: ys[4], tipX: xOf(line, ys[0]), tipY: ys[0], head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 }; }
   barline(i) {
-    const s = this.stems[i], { ys, sp, near, target } = this, x = y => s.line.x + (s.line.tipX - s.line.x) * (y - s.line.y) / (s.line.tipY - s.line.y);
-    const n = { x: x(ys[4]), y: ys[4], tipX: x(ys[0]), tipY: ys[0], head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 };
-    const m = this.measure({ ...n }, s.ink);
+    const s = this.stems[i], m = this.measure(this.rod(s), s.ink);
     return { cmd: Kit.bar, at: [i], notes: [], cost: m.red + m.blue + GRAY * m.gray, red: m.red, blue: m.blue };
   }
 
@@ -2030,7 +2093,7 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
   alone(i) {
     const { stems, sp, W } = this, a = stems[i], b = stems[i + 1], mid = s => (s.line.x + s.line.tipX) / 2, out = [];
     const tries = [[[i], a.ink, i + 1]];
-    if (b && !b.free && mid(b) - mid(a) < 1.6 * sp) tries.push([[i, i + 1], [...a.ink, ...b.ink], i + 2]);
+    if (b && !b.free && mid(b) - mid(a) < 1.9 * sp) tries.push([[i, i + 1], [...a.ink, ...b.ink], i + 2]);
     for (const [at, ink, next] of tries) for (const up of [true, false]) {
       const m = a.ways.filter(w => w.up === up).sort((p, q) => p.fit - q.fit)[0]; if (!m) continue;
       const mark = (this.tick += 2) - 1, { stamp } = this;
