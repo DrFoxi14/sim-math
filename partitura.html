@@ -1419,8 +1419,8 @@ const Sheet = (() => {
   const pen = c => c.getContext('2d', { willReadFrequently: true });
 
   // Poză → cenușiu, cu lumina îndreptată: 255 = hârtie, oricât de umbrită.
-  function flatten(img, limit = 2600) {
-    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height, k = Math.min(1, limit / Math.max(w0, h0));
+  function flatten(img, limit = 2600, grow = 1) {
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height, k = Math.min(1, limit / Math.max(w0, h0)) * grow;
     const c = canvas(w0 * k, h0 * k), ctx = pen(c), { width: W, height: H } = c;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, W, H);
     const px = ctx.getImageData(0, 0, W, H), d = px.data, g = new Uint8ClampedArray(W * H);
@@ -1438,6 +1438,10 @@ const Sheet = (() => {
       const l = Math.max(.35 * top, (light[i] * (1 - p) + light[i + 1] * p) * (1 - q) + (light[i + cw] * (1 - p) + light[i + cw + 1] * p) * q);
       g[y * W + x] = Math.min(255, 255 * g[y * W + x] / l);
     }
+    // Cerneala devine neagră, oricât de ștearsă e: cel mai închis procent din pixeli = 0.
+    const h = new Uint32Array(256); for (const v of g) h[v]++;
+    let black = 0; for (let n = 0; black < 255 && (n += h[black]) < .01 * g.length; black++);
+    if (black < 200) for (let i = 0; i < g.length; i++) g[i] = Math.max(0, 255 * (g[i] - black) / (255 - black));
     return { g, W, H };
   }
 
@@ -1461,7 +1465,7 @@ const Sheet = (() => {
   // Cât de strâmbă e foaia: unghiul la care rândurile de cerneală sunt cele mai adunate.
   function skew(page) {
     const k = Math.max(1, Math.round(page.W / 900)), pts = [];
-    for (let y = 0; y < page.H; y++) for (let x = (y * 7) % k; x < page.W; x += k) if (page.g[y * page.W + x] < 150) pts.push(x - page.W / 2, y);
+    for (let y = 0; y < page.H; y++) for (let x = (y * 7) % k; x < page.W; x += k) if (page.g[y * page.W + x] < 190) pts.push(x - page.W / 2, y);
     const val = deg => { const t = Math.tan(deg * Math.PI / 180), h = new Float32Array(page.H + 1); for (let i = 0; i < pts.length; i += 2) { const y = Math.round(pts[i + 1] - t * pts[i]); if (y >= 0 && y < page.H) h[y]++; } let s = 0; for (const v of h) s += v * v; return s; };
     let best = 0, top = val(0);
     for (const [span, step] of [[6, .5], [.5, .1], [.1, .025]]) { const mid = best; for (let d = mid - span; d <= mid + span + 1e-9; d += step) { const v = val(d); if (v > top * 1.0005) { top = v; best = d; } } }
@@ -1473,7 +1477,7 @@ const Sheet = (() => {
     // Rândul scurt de la sfârșit contează și el: mă uit pe fâșii și o iau pe cea mai bună.
     const { W, H } = page, part = rows(page, 6), at = part.map(p => p.map((v, y) => Math.max(v, p[y - 1] || 0, p[y + 1] || 0)));
     const fit = (y, s) => { let best = -1e9; for (let q = 0; q < 6; q++) best = Math.max(best, strip(part[q], at[q], y, s)); return best; };
-    const strip = (p, P, y, s) => { let low = 1e9, sum = 0; for (let k = 0; k < 5; k++) { const v = P[Math.round(y + k * s)] || 0; low = Math.min(low, v); sum += v; } let gap = 0; for (let k = 0; k < 4; k++) gap += p[Math.round(y + (k + .5) * s)] || 0; return low + .2 * sum - .5 * gap; };
+    const strip = (p, P, y, s) => { let low = 1e9, sum = 0; for (let k = 0; k < 5; k++) { const v = P[Math.round(y + k * s)] || 0; low = Math.min(low, v); sum += v; } let gap = 0; for (let k = 0; k < 4; k++) gap += p[Math.round(y + (k + .5) * s)] || 0; gap += .6 * ((P[Math.round(y - s)] || 0) + (P[Math.round(y + 5 * s)] || 0)); return low + .2 * sum - .5 * gap; };
     let best = { v: 0 };
     for (let s = 5; s <= Math.min(60, H / 5); s += .25) {
       const l = []; for (let y = 0; y + 4 * s < H; y++) l.push(fit(y, s));
@@ -1497,11 +1501,20 @@ const Sheet = (() => {
     return out.sort((a, b) => a.y - b.y);
   }
 
+  // Ascute: ce e mai închis decât vecinii se închide și mai tare. Liniile subțiri neclare redevin linii.
+  function sharpen(im, R) {
+    const { width: W, height: H, data: d } = im, g = new Float32Array(W * H), a = new Float32Array(W * H), b = new Float32Array(W * H), n = 2 * R + 1;
+    for (let i = 0; i < g.length; i++) g[i] = d[4 * i];
+    const blur = (from, to, step, len, lines, hop) => { for (let l = 0; l < lines; l++) { const o = l * hop; let s = 0; for (let k = -R; k <= R; k++) s += from[o + Math.max(0, Math.min(len - 1, k)) * step]; for (let k = 0; k < len; k++) { to[o + k * step] = s / n; s += from[o + Math.min(len - 1, k + R + 1) * step] - from[o + Math.max(0, k - R) * step]; } } };
+    blur(g, a, 1, W, H, W); blur(a, b, W, H, W, 1); blur(b, a, 1, W, H, W); blur(a, b, W, H, W, 1);
+    for (let i = 0; i < g.length; i++) d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = Math.max(0, Math.min(255, g[i] + 1.5 * (g[i] - b[i])));
+  }
+
   // Un rând, adus la spațiul de 26 px și îndreptat după liniile lui, pe bucăți.
   function line(page, staff, prev, next) {
     const { g, W, H } = page, { y, s } = staff, k = SP / s;
     // unde începe și unde se termină portativul: coloane în care se văd cele cinci linii
-    const dark = (x, v) => { const q = Math.round(v); return Math.min(g[q * W + x] ?? 255, g[(q - 1) * W + x] ?? 255, g[(q + 1) * W + x] ?? 255) < 160; };
+    const dark = (x, v) => { const q = Math.round(v); return Math.min(g[q * W + x] ?? 255, g[(q - 1) * W + x] ?? 255, g[(q + 1) * W + x] ?? 255) < 205; };
     const on = new Uint8Array(W); for (let x = 0; x < W; x++) { let n = 0; for (let l = 0; l < 5; l++) if (dark(x, y + l * s)) n++; on[x] = n >= 4 ? 1 : 0; }
     const sum = [0]; for (let x = 0; x < W; x++) sum.push(sum[x] + on[x]);
     const run = Math.round(2 * s), full = x => (sum[Math.min(W, x + run)] - sum[x]) / run > .7;
@@ -1509,7 +1522,7 @@ const Sheet = (() => {
     if (x1 - x0 < 8 * s) return null;
     // mica unduire a hârtiei: cât urc sau cobor, din loc în loc
     const step = Math.round(3 * s), off = [];
-    for (let x = x0; x < x1 + step; x += step) { let b = 0, v0 = -1; for (let d = -.45 * s; d <= .45 * s; d += .5) { let v = -.02 * Math.abs(d - (off.at(-1) ?? 0)) * step; for (let a = Math.max(0, x - step / 2 | 0); a < Math.min(W, x + step); a += 2) for (let l = 0; l < 5; l++) if ((g[Math.round(y + l * s + d) * W + a] ?? 255) < 150) v++; if (v > v0) { v0 = v; b = d; } } off.push(b); }
+    for (let x = x0; x < x1 + step; x += step) { let b = 0, v0 = -1; for (let d = -.45 * s; d <= .45 * s; d += .5) { let v = -.02 * Math.abs(d - (off.at(-1) ?? 0)) * step; for (let a = Math.max(0, x - step / 2 | 0); a < Math.min(W, x + step); a += 2) for (let l = 0; l < 5; l++) if ((g[Math.round(y + l * s + d) * W + a] ?? 255) < 190) v++; if (v > v0) { v0 = v; b = d; } } off.push(b); }
     const flat = off.map((_, i) => { const w = off.slice(Math.max(0, i - 1), i + 2).sort((a, b) => a - b); return w[w.length >> 1]; });
     const up = Math.min(TOP, prev ? (y - prev.y - 4 * prev.s) / s / 2 + .5 : TOP), dn = Math.min(BOTTOM, next ? (next.y - y - 4 * s) / s / 2 + .5 : BOTTOM);
     const pad = Math.round(.5 * SP), w = Math.round((x1 - x0) * k) + 2 * pad, h = Math.round((TOP + 4 + BOTTOM) * SP), out = new ImageData(w, h);
@@ -1523,11 +1536,14 @@ const Sheet = (() => {
       }
       const o = 4 * (b * w + a); out.data[o] = out.data[o + 1] = out.data[o + 2] = c; out.data[o + 3] = 255;
     }
+    sharpen(out, Math.max(1, Math.round(k * .9)));
     return { pixels: out, ys, x0, x1, y, s };
   }
 
   function read(img) {
-    const flat = flatten(img), deg = skew(flat), page = turn(flat, deg), list = staves(page);
+    let flat = flatten(img), deg = skew(flat), page = turn(flat, deg), list = staves(page);
+    const small = list.length && Math.min(...list.map(t => t.s));
+    if (small && small < 15) { flat = flatten(img, 2600, 20 / small); page = turn(flat, deg); list = staves(page); }     // poză mică: o măresc întâi
     return { page, deg, lines: list.map((t, i) => line(page, t, list[i - 1], list[i + 1])).filter(Boolean) };
   }
   return Object.freeze({ read, flatten, skew, staves });
@@ -1545,6 +1561,14 @@ const BROKEN = 900;    // o măsură care nu dă 4: se poate numai dacă altfel 
 const CHEAP = 32;      // pe o partitură chestiile (grinzi, puncte) sunt ceva obișnuit: nu le mai taxez ca pe o excepție
 const SPLIT = 100;     // o bară desenată în mijlocul unei măsuri (repriză): cele două bucăți trebuie să dea împreună una întreagă
 const PICKUP = 100;    // ...în afară de prima măsură a piesei și de ultima: acelea au voie să fie scurte (anacruză)
+const BEAM = .5, STEP = .75;   // grosimea grinzii și distanța dintre grinzi, în spații
+// Steagul, de la vârful tijei, în spații: cel de tipar și cel tras dintr-o linie, de mână.
+const FLAGS = [
+  c => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(.12, .75, 1.02, 1.15, 1.02, 2.15); c.bezierCurveTo(1.02, 2.6, .92, 2.95, .78, 3.2); c.bezierCurveTo(.84, 2.9, .88, 2.6, .86, 2.25); c.bezierCurveTo(.82, 1.55, .35, 1.2, 0, 1); c.fill(); },
+  c => { c.beginPath(); c.moveTo(0, 0); c.lineTo(1, 1.15); c.lineWidth = .16; c.lineCap = 'round'; c.stroke(); },
+];
+const FLAG = 10;
+const DOTTED = 15;    // un punct e o chestie în plus
 const LEFT = 60;       // o chestie a lui pe care desenul meu n-o are
 const SHAPE = 5000;    // cât costă depărtarea de forma de tipar, la simbolurile fără tijă
 const PLACE = 120;     // ...și depărtarea de locul lor pe portativ, pentru fiecare spațiu
@@ -1552,20 +1576,19 @@ const PLACE = 120;     // ...și depărtarea de locul lor pe portativ, pentru fi
 const Kit = (() => {
   const TYPE = { 8: 'eighth', 16: '16th', 32: '32nd' }, LEVEL = { 8: 1, 16: 2, 32: 3 }, cache = new Map();
   // Un grup legat, scris ca MusicXML: ['8.', '16'] → optime cu punct și șaisprezecime.
-  function group(list) {
-    const key = list.join(' ');
+  // `form` spune, pentru fiecare pereche de vecine, ce grinzi trec de la una la alta și ce cârlige sunt între ele.
+  function group(list, form) {
+    const key = list.join(' ') + JSON.stringify(form);
     if (cache.has(key)) return cache.get(key);
-    const lv = list.map(x => LEVEL[parseInt(x)]), n = list.length;
     const xml = list.map((x, k) => {
-      const beams = [];
-      for (let l = 1; l <= lv[k]; l++) {
-        const a = k > 0 && lv[k - 1] >= l, b = k < n - 1 && lv[k + 1] >= l;
-        const v = a && b ? 'continue' : a ? 'end' : b ? 'begin' : k === n - 1 || k > 0 && list[k - 1].endsWith('.') ? 'backward hook' : 'forward hook';
-        beams.push(`<beam number="${l}">${v}</beam>`);
+      const beams = [], before = form[k - 1], after = form[k];
+      for (let l = 0; l < LEVEL[parseInt(x)]; l++) {
+        const a = before && (!l || before[0].includes(l)), b = after && (!l || after[0].includes(l));
+        beams.push(`<beam number="${l + 1}">${a && b ? 'continue' : a ? 'end' : b ? 'begin' : before?.[2].includes(l) ? 'backward hook' : 'forward hook'}</beam>`);
       }
       return `<note><type>${TYPE[parseInt(x)]}</type>${x.endsWith('.') ? '<dot/>' : ''}${beams.join('')}</note>`;
     }).join('');
-    const cmd = parseGrammar(`<simbol nume="p"><note><type>quarter</type></note></simbol><simbol nume="grup_${key.replace(/ /g, '_').replace(/\./g, 'p')}">${xml}</simbol>`)[1];
+    const cmd = parseGrammar(`<simbol nume="p"><note><type>quarter</type></note></simbol><simbol nume="grup_${list.join('_').replace(/\./g, 'p')}">${xml}</simbol>`)[1];
     cache.set(key, cmd);
     return cmd;
   }
@@ -1573,6 +1596,7 @@ const Kit = (() => {
   const solos = [parseGrammar('<simbol nume="patrime"><note><type>quarter</type></note></simbol>')[0],
     one('doime', '<type>half</type>'), one('optime', '<type>eighth</type>'), one('saisprezecime', '<type>16th</type>'),
     one('patrime_cu_punct', '<type>quarter</type><dot/>'), one('doime_cu_punct', '<type>half</type><dot/>'), one('optime_cu_punct', '<type>eighth</type><dot/>')];
+  const single = {}; for (const [type, name] of [['quarter', 'patrime'], ['half', 'doime'], ['eighth', 'optime'], ['16th', 'saisprezecime']]) for (const d of [0, 1]) single[type + d] = one(name + (d ? '_cu_punct' : ''), `<type>${type}</type>${d ? '<dot/>' : ''}`);
   const bare = (name, type, total, draw, at, more) => ({ name, free: draw, total, durations: [total], xml: [{ type, dots: 0, times: null, beams: [], rest: !more?.pitch }], at, parts: [], extras: [], head: { prim: { ring: 0 } }, ...more, rest: more?.pitch ? undefined : type });
   const ring = (c, s) => { c.beginPath(); c.ellipse(0, 0, .82 * s, .52 * s, 0, 0, 7); c.ellipse(0, 0, .4 * s, .36 * s, .9, 0, 7); c.fill('evenodd'); };
   const block = (c, s) => c.fillRect(-.6 * s, -.25 * s, 1.2 * s, .5 * s);
@@ -1584,7 +1608,7 @@ const Kit = (() => {
   ];
   const bar = { name: 'bara', bar: true, total: 0, durations: [], xml: [], extras: [], parts: [], head: { prim: { ring: 0 } } };
   const junk = { name: 'altceva', junk: true, total: 0, durations: [], xml: [], extras: [], parts: [], head: { prim: { ring: 0 } } };
-  return { group, solos, free, bar, junk };
+  return { group, single, solos, free, bar, junk };
 })();
 
 // Cheile: unde cade linia de jos a portativului (în trepte de la Do4 = -2 față de Mi4).
@@ -1618,7 +1642,7 @@ class Line extends Simulator {
     const run = (x, y) => { let a = y, b = y; while (a > 0 && dark[(a - 1) * W + x]) a--; while (b < H - 1 && dark[(b + 1) * W + x]) b++; return [a, b]; };
     for (const y of ys) for (let x = 0; x < W; x += 3) if (dark[y * W + x]) { const [a, b] = run(x, y); runs.push(b - a + 1); }
     runs.sort((a, b) => a - b);
-    const t = this.thick = Math.min(8, runs[runs.length >> 1] || 2), up = Math.floor((t - 1) / 2), dn = t - 1 - up;
+    const t = this.thick = Math.min(6, runs[runs.length * .3 | 0] || 2), up = Math.floor((t - 1) / 2), dn = t - 1 - up;
     const all = [...ys, ...[1, 2, 3, 4, 5].flatMap(k => [ys[0] - k * sp, ys[4] + k * sp])].map(Math.round).filter(y => y > 3 && y < H - 4);
     for (const y of all) for (let x = 0; x < W; x++) {
       if (ys.includes(y)) for (let q = y - up; q <= y + dn; q++) out[q * W + x] = 1;
@@ -1778,32 +1802,164 @@ class Line extends Simulator {
 
   evaluate(cmd, i) { const c = this.candidate(cmd, i); if (c.skip) return null; c.cost += LEFT * c.loose - CHEAP * c.cmd.extras.length; return c; }
 
-  // Un grup legat: încep cu optimi și cu șaisprezecimi, apoi schimb câte o notă cât timp desenul se apropie.
+  /* Un grup legat, desenat cu totul: grinzi, cârlige, puncte, fiecare la locul ei.
+     O chestie desenată costă pixelii care lipsesc de pe foaie; una nedesenată costă pixelii ei, rămași neexplicați. */
   grouped(i) {
-    let n = 1; while (this.linked[i + n - 1] && n < 12) n++;
+    let n = 1; while (this.linked[i + n - 1] && n < 16) n++;
     if (n < 2 || this.linked[i - 1]) return [];
-    const seen = new Map(), val = list => { const key = list.join(' '); if (!seen.has(key)) seen.set(key, this.evaluate(Kit.group(list), i)); return seen.get(key)?.cost ?? Infinity; };
-    for (const start of ['8', '16']) {
-      const list = Array(n).fill(start); let v = val(list);
-      for (let round = 0; round < 2; round++) { let moved = false;
-        for (let k = 0; k < n; k++) for (const x of ['8', '16', '8.', '32']) { const old = list[k]; if (x === old) continue; list[k] = x; const w = val(list); if (w < v) { v = w; moved = true; } else list[k] = old; }
-        if (!moved) break;
+    const best = new Map();
+    for (const up of [true, false]) {
+      const g = this.board(i, n, up); if (!g) continue;
+      for (const { list, form, cost } of this.spell(g, n)) {
+        const cmd = Kit.group(list, form), total = cmd.total, old = best.get(total);
+        if (old && old.cost <= cost) continue;
+        best.set(total, { cmd, at: g.at, notes: g.notes, cost, list, g });
+      }
+    }
+    return [...best.values()].map(c => ({ ...c, gone: this.inked(c) }));
+  }
+
+  // Tot ce trebuie măsurat o singură dată pentru grupul i..i+n-1, cu tijele în sus sau în jos.
+  board(i, n, up) {
+    const { W, H, sp, target, near, paper, stems } = this, at = Array.from({ length: n }, (_, k) => i + k), dir = up ? 1 : -1;
+    const notes = at.map(k => stems[k].ways.filter(w => w.up === up).sort((a, b) => a.fit - b.fit)[0]);
+    if (notes.some(m => !m)) return null;
+    const T = BEAM * sp, G = STEP * sp, hook = 1.15 * sp, mark = ++this.tick, { stamp } = this;
+    const X = notes.map(m => m.tipX), a = notes[0], z = notes[n - 1], xa = X[0], xz = X[n - 1];
+    // pixelii unei fâșii de grindă: nivelul l, între x0 și x1, cu marginea de afară pe dreapta (ya, yz)
+    const band = (ya, yz, l, x0, x1, f) => {
+      for (let x = Math.max(1, Math.ceil(x0)); x <= Math.min(W - 2, x1); x++) {
+        const y = ya + (yz - ya) * (x - xa) / (xz - xa || 1) + dir * l * G, p = Math.round(up ? y : y - T), q = Math.round(up ? y + T : y);
+        for (let Y = Math.max(1, p); Y < Math.min(H - 1, q); Y++) { const c = Y * W + x; if (!paper[c]) f(c); }
+      }
+    };
+    const count = (ya, yz, l, x0, x1) => { let hit = 0, miss = 0; band(ya, yz, l, x0, x1, c => { if (target[c]) hit++; else miss += near[c] ? .3 : 1; }); return [hit, miss]; };
+    const rim = .12 * sp;
+    let line = null;
+    for (const step of [.16 * sp, 1]) {
+      const c = line ?? { ya: a.tipY, yz: z.tipY }, r = line ? .12 * sp : .5 * sp;
+      for (let p = -r; p <= r + .01; p += step) for (let q = -r; q <= r + .01; q += step) {
+        const ya = c.ya + p, yz = c.yz + q, [hit, miss] = count(ya, yz, 0, xa + rim, xz - rim), v = hit - miss - .5 * count(ya - dir * G * .55, yz - dir * G * .55, 0, xa + rim, xz - rim)[0] * .2;
+        if (!line || v > line.v) line = { ya, yz, v };
+      }
+    }
+    const { ya, yz } = line, seg = [];
+    for (let k = 0; k + 1 < n; k++) {
+      const x0 = X[k] + rim, x1 = X[k + 1] - rim, h = Math.min(hook, (x1 - x0) / 2);
+      seg.push([0, 1, 2].map(l => [[x0, x0 + h], [x0 + h, x1 - h], [x1 - h, x1]].map(([p, q]) => count(ya, yz, l, p + (p > x0 ? .5 : 0), q))));
+    }
+    // ce rămâne după capete, tije și toate locurile de grindă: aici caut punctele
+    for (const p of this.render(notes, 0)) for (const o of this.wide) stamp[p + o] = mark;
+    for (let k = i - 1; k <= i + n; k++) if (stems[k] && !stems[k].free && (k < i || k >= i + n) && stems[k].note) for (const p of this.render([stems[k].note], 0)) for (const o of this.wide) stamp[p + o] = mark;
+    const beamed = new Set(); for (let l = 0; l < 3; l++) band(ya, yz, l, xa, xz, c => { beamed.add(c); });
+    const dots = notes.map((m, k) => this.dotAt(m, c => stamp[c] === mark || beamed.has(c)));
+    const ink = at.map(k => stems[k].ink.filter(c => !beamed.has(c))), dotInk = new Set(dots.flatMap(d => d.px));
+    let base = 0;
+    notes.forEach((m, k) => { const q = this.measure(m, ink[k].filter(c => !dotInk.has(c))); base += q.red + q.blue + GRAY * q.gray + BALD * q.bald + HOLE * Math.min(1, Math.max(0, this.ringer(m, stems[i + k])) * SHARP / HOLE); });
+    return { at, notes, up, seg, dots, base, band, ya, yz, X, rim, hook };
+  }
+
+  // Punctul: un disc mic în dreapta capului, în spațiul de lângă. Îi caut locul cel mai bun.
+  dotAt(m, busy) {
+    const { W, sp, target, ys } = this, cx = m.x + (m.side * .48 * m.head + m.hx) * sp, cy = m.y + m.hy * sp, edge = cx + .6 * m.head * sp, r = .21 * sp;
+    const step = Math.round((ys[4] - cy) / (sp / 2)), y0 = ys[4] - step * sp / 2 - (step % 2 === 0 ? sp / 2 : 0);
+    let best = { hit: 0, miss: 1e9, px: [], v: -1e9 };
+    for (let y = y0 - .2 * sp; y <= y0 + .21 * sp; y += .1 * sp) for (let x = edge + .25 * sp; x <= edge + 1.1 * sp; x += .1 * sp) {
+      let hit = 0, miss = 0, out = 0; const px = [];
+      for (let Y = Math.floor(y - 1.9 * r); Y <= y + 1.9 * r; Y++) for (let Xx = Math.floor(x - 1.9 * r); Xx <= x + 1.9 * r; Xx++) {
+        const d = Math.hypot(Xx - x, Y - y), c = Y * W + Xx; if (d > 1.9 * r) continue;
+        const on = target[c] && !busy(c);
+        if (d <= r) { if (on) { hit++; px.push(c); } else miss++; } else if (on) { if (d <= 1.35 * r) px.push(c); else out++; }
+      }
+      const v = hit - miss - out; if (v > best.v) best = { hit, miss: miss + out, px, v };
+    }
+    return best;
+  }
+
+  // Cele mai ieftine scrieri ale grupului, câte una pentru fiecare durată. Costul se adună de la stânga la dreapta.
+  spell(g, n) {
+    const LV = { 8: 1, 16: 2, 32: 3 }, KIND = ['8', '16', '8.', '16.', '32'], lv = x => LV[parseInt(x)], part = ([hit, miss], on) => on ? miss : hit;
+    const dot = (k, on) => on ? DOTTED + 1.2 * g.dots[k].miss : 1.2 * g.dots[k].hit;
+    const levels = x => Array.from({ length: lv(x) - 1 }, (_, q) => q + 1), value = x => 4 / parseInt(x) * (x.endsWith('.') ? 1.5 : 1);
+    // Ce se vede între două note: nivelurile care trec întregi, plus cârligele de o parte și de alta.
+    const between = (k, full, ha, hb) => { let c = 0; for (let l = 0; l < 3; l++) { const f = l === 0 || full.includes(l), [x, y, z] = g.seg[k][l]; c += part(x, f || ha.includes(l)) + part(y, f) + part(z, f || hb.includes(l)); } return c; };
+    // `owed` = nivelurile pe care ultima notă încă n-are unde să le arate; le arată în dreapta ei.
+    let states = new Map();
+    for (const x of KIND) states.set(x, { list: [x], form: [], cost: g.base + dot(0, x.endsWith('.')), total: value(x), owed: levels(x) });
+    for (let k = 1; k < n; k++) {
+      const next = new Map();
+      for (const s of states.values()) for (const x of KIND) {
+        const a = s.list[k - 1], cost = s.cost + dot(k, x.endsWith('.')), total = s.total + value(x), both = levels(x).filter(l => lv(a) > l);
+        for (const full of both.length ? [both, []] : [[]]) {
+          const ha = s.owed.filter(l => !full.includes(l)), rest = levels(x).filter(l => !full.includes(l));
+          for (const [hb, owed] of rest.length && k < n - 1 ? [[rest, []], [[], rest]] : [[rest, []]]) {
+            const c = cost + between(k - 1, full, ha, hb), key = [total.toFixed(3), x, owed.join('')].join();
+            if (!(next.get(key)?.cost <= c)) next.set(key, { list: [...s.list, x], form: [...s.form, [full, ha, hb]], cost: c, total, owed });
+          }
+        }
+      }
+      states = next;
+    }
+    const by = new Map(); for (const s of states.values()) if (!(by.get(s.total)?.cost <= s.cost)) by.set(s.total, s);
+    return [...by.values()].filter(s => s.cost < g.base + 4000).sort((a, b) => a.cost - b.cost).slice(0, 14);
+  }
+
+  // Cerneala pe care o explică grinzile și punctele desenate (pentru imagine).
+  inked({ cmd, list, g }) {
+    const out = new Set(), LV = { 8: 1, 16: 2, 32: 3 }, add = c => { if (this.target[c]) out.add(c); };
+    cmd.xml.forEach((x, k) => x.beams.forEach((b, l) => {
+      if (b.value === 'begin' || b.value === 'continue') g.band(g.ya, g.yz, l, g.X[k], g.X[k + 1], add);
+      if (b.value === 'forward hook') g.band(g.ya, g.yz, l, g.X[k], g.X[k] + g.hook, add);
+      if (b.value === 'backward hook') g.band(g.ya, g.yz, l, g.X[k] - g.hook, g.X[k], add);
+    }));
+    list.forEach((x, k) => { if (x.endsWith('.')) g.dots[k].px.forEach(c => out.add(c)); });
+    return out;
+  }
+
+  /* O notă singură: cap plin sau gol, steaguri, punct. Aceeași socoteală ca la grupuri.
+     Al doilea băț, dacă e lipit de ea, poate fi chiar steagul ei: o citesc și așa. */
+  alone(i) {
+    const { stems, sp, W } = this, a = stems[i], b = stems[i + 1], mid = s => (s.line.x + s.line.tipX) / 2, out = [];
+    const tries = [[[i], a.ink, i + 1]];
+    if (b && !b.free && mid(b) - mid(a) < 1.6 * sp) tries.push([[i, i + 1], [...a.ink, ...b.ink], i + 2]);
+    for (const [at, ink, next] of tries) for (const up of [true, false]) {
+      const m = a.ways.filter(w => w.up === up).sort((p, q) => p.fit - q.fit)[0]; if (!m) continue;
+      const mark = this.tick += 2, { stamp } = this;
+      for (const p of this.render([m], 0)) for (const o of this.wide) stamp[p + o] = mark;
+      for (const k of [i - 1, next]) { const s = stems[k]; if (s && !s.free && s.note) for (const p of this.render([s.note], 0)) for (const o of this.wide) if (stamp[p + o] !== mark) stamp[p + o] = mark + 1; }
+      const dot = this.dotAt(m, c => stamp[c] === mark || stamp[c] === mark + 1), dotInk = new Set(dot.px);
+      const clean = ink.filter(c => !dotInk.has(c)), extra = clean.filter(c => stamp[c] !== mark), body = this.measure(m, []), head = body.red + GRAY * body.gray + BALD * this.measure(m, clean).bald;
+      const swap = Math.min(1, Math.abs(this.ringer(m, { ...a, ink })) * SHARP / HOLE) * HOLE, open = this.ringer(m, { ...a, ink }) > 0;
+      const flags = [0, 1, 2].map(k => this.flagged(m, k, extra));
+      for (const [type, k, ring] of [['quarter', 0, 0], ['half', 0, 1], ['eighth', 1, 0], ['16th', 2, 0]]) for (const d of [0, 1]) {
+        if (type === '16th' && d) continue;
+        const cost = head + (ring === (open ? 1 : 0) ? 0 : swap) + flags[k].cost + (d ? DOTTED + 1.2 * dot.miss : 1.2 * dot.hit);
+        out.push({ cmd: Kit.single[type + d], at, notes: at.map(() => m), cost, gone: new Set([...flags[k].px, ...(d ? dot.px : [])]), parts: [head, flags.map(f => Math.round(f.cost)), dot.hit, dot.miss, open, swap] });
       }
     }
     const best = new Map();
-    for (const c of seen.values()) if (c && !(best.get(c.cmd.total)?.cost <= c.cost)) best.set(c.cmd.total, c);
+    for (const c of out) { const key = c.cmd.name + c.at.length; if (!(best.get(key)?.cost <= c.cost)) best.set(key, c); }
     return [...best.values()];
   }
 
-  // Două bețe foarte apropiate pot fi o singură notă: al doilea e steagul ei. O citesc și așa.
-  merged(i) {
-    const { stems, sp } = this, a = stems[i], b = stems[i + 1], mid = s => (s.line.x + s.line.tipX) / 2;
-    if (!b || b.free || mid(b) - mid(a) > 1.5 * sp) return [];
-    const kept = this.cache;
-    this.stems = stems.slice(); this.stems.splice(i, 2, { ...a, ink: [...a.ink, ...b.ink] }); this.cache = new Map();
-    const out = Kit.solos.map(c => this.evaluate(c, i)).filter(Boolean).map(c => ({ ...c, at: [i, i + 1] }));
-    this.stems = stems; this.cache = kept;
-    return out;
+  // Desenez k steaguri la vârful tijei și le caut mărimea. Întoarce cât nu se potrivește.
+  flagged(m, k, extra) {
+    if (!k) return { cost: extra.length, px: [] };
+    const { ctx, W, H, sp, target, near, paper, stamp } = this, dir = m.up ? 1 : -1;
+    let best = null;
+    if (extra.length < 40 * k) return { cost: 400 * k, px: [] };
+    for (const shape of FLAGS) for (const sx of [.85, 1.1, 1.35]) for (const sy of [.75, 1, 1.2]) for (const dy of [-.2, .05]) {
+      const x0 = Math.max(0, Math.floor(m.tipX - 4)), x1 = Math.min(W, Math.ceil(m.tipX + 2.2 * sp)), yA = m.tipY - dir * .6 * sp, yB = m.tipY + dir * 4.8 * sp, y0 = Math.max(0, Math.floor(Math.min(yA, yB))), y1 = Math.min(H, Math.ceil(Math.max(yA, yB)));
+      if (x1 <= x0 || y1 <= y0) continue;
+      ctx.clearRect(x0, y0, x1 - x0, y1 - y0); ctx.save(); ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.translate(m.tipX, m.tipY + dir * dy * sp); ctx.scale(sp * sx, dir * sp * sy);
+      for (let q = 0; q < k; q++) { ctx.save(); ctx.translate(0, .78 * q / sy); if (k > 1) ctx.scale(1, .8); shape(ctx); ctx.restore(); }
+      ctx.restore();
+      const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0), mark = this.tick += 2, px = []; let miss = 0;
+      for (let y = y0, q = 3; y < y1; y++) for (let x = x0, c = y * W + x0; x < x1; x++, c++, q += 4) if (data[q] > 115 && !paper[c]) { if (target[c]) px.push(c); else miss += near[c] ? .2 : 1; stamp[c] = mark; for (const o of this.wide) if (stamp[c + o] !== mark) stamp[c + o] = mark + 1; }
+      let blue = 0; for (const c of extra) if (stamp[c] !== mark) blue += stamp[c] === mark + 1 ? .2 : 1;
+      if (!best || miss + blue < best.cost) best = { cost: miss + blue, px: extra.filter(c => stamp[c] === mark || stamp[c] === mark + 1) };
+    }
+    return { ...best, cost: best.cost + FLAG };
   }
 
   // O pată fără tijă: cu ce simbol fără tijă seamănă și cât de la locul lui e.
@@ -1820,7 +1976,7 @@ class Line extends Simulator {
   options(i) {
     const s = this.stems[i], out = [{ cmd: Kit.junk, at: [i], notes: [], cost: s.free ? JUNK : JUNKSTEM }];
     if (s.free) return [...out, ...this.loner(i)];
-    out.push(this.barline(i), ...Kit.solos.map(c => this.evaluate(c, i)).filter(Boolean), ...this.grouped(i), ...this.merged(i));
+    out.push(this.barline(i), ...this.alone(i), ...this.grouped(i));
     // Nota nu stă: poate fi o pauză în care am văzut un băț.
     if (Math.min(...out.slice(1).map(c => c.cost / c.at.length)) > 120) out.push(...this.loner(i));
     return out;
