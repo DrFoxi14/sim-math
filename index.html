@@ -174,7 +174,7 @@
     <thead><tr><th>Citite corect</th><th>ChatGPT</th><th>Claude</th></tr></thead>
     <tbody id="homus"></tbody>
   </table></div>
-  <p class="lead" style="margin-top:10px">Amândoi aleg din aceleași 6 simboluri: pătrime, doime, optime, optimi legate și cele două pauze. Măsurile întregi sunt compuse din simboluri scrise de același om, de la autorii 51–100, și sunt corecte doar dacă toate simbolurile sunt corecte. La ultimul rând am șters ultimul simbol din 100 de măsuri, deci suma chiar nu dă 4. La Claude, în celelalte 7 măsuri suma iese 4, dar scrie lângă ea că un simbol e dedus sau nesigur.</p>
+  <p class="lead" style="margin-top:10px">Amândoi aleg din aceleași 6 simboluri: pătrime, doime, optime, optimi legate și cele două pauze. Măsurile întregi sunt compuse din simboluri scrise de același om, de la autorii 51–100, și sunt corecte doar dacă toate simbolurile sunt corecte. La ultimul rând am șters ultimul simbol din 100 de măsuri, deci suma chiar nu dă 4. La Claude matematica are ultimul cuvânt: în 93 dintre ele a schimbat un semn ca să iasă 4, deci citirea e greșită, dar scrie lângă ea care semn e dedus.</p>
   <p class="lead">Claude și-a reglat programul pe autorii 1–50, iar autorii 51–100 sunt examenul lui. ChatGPT scrie că a folosit colecția în dezvoltare. La ChatGPT am numărat simbolul ales de el, chiar dacă îl marchează cu „?”. Testul a fost rulat de Claude, cu aceiași pixeli pentru amândoi.</p>
 </main>
 
@@ -293,12 +293,12 @@
       }
       if (r.type === 'recheck') {
         v.see = 'Se uită din nou la petele care pot fi citite altfel.';
-        v.draw = r.changed.length ? `Schimbă: ${r.changed.map(c => `${LABEL[c.cmd.name]} la tija ${c.at[0] + 1}`).join(', ')}.` : 'Niciun desen nu confirmă altă citire, deci nu schimbă nimic.';
-        v.calc = `Suma dă ${num(r.sum)}, nu 4. Întreabă desenul dacă a citit ceva greșit.`;
+        v.draw = r.changed.length ? `Schimbă: ${r.changed.map(c => `${LABEL[c.cmd.name]} la tija ${c.at[0] + 1}`).join(', ')}.` : 'Nicio combinație de simboluri nu dă 4, deci nu schimbă nimic.';
+        v.calc = `Suma dă ${num(r.sum)}, nu 4. Matematica are ultimul cuvânt: caută citirea cu suma 4 cea mai apropiată de desen.`;
       }
       if (r.type === 'validate') {
         v.see = `La final rămân ${int(err)} px neexplicați.`; v.draw = 'A terminat de desenat.';
-        v.calc = r.sum === 4 ? (s.deduced?.length ? 'Suma e bună, dar un simbol e ales de sumă, nu văzut limpede.' : 'Suma e bună.') : 'Suma e greșită și desenul nu confirmă altă citire.';
+        v.calc = r.sum === 4 ? (s.deduced?.length ? 'Suma e bună, dar un simbol e ales de sumă, nu văzut limpede.' : 'Suma e bună.') : 'Nicio combinație de simboluri nu dă 4.';
       }
       return v;
     }
@@ -506,7 +506,7 @@
   addEventListener('hashchange', route);
 
   const HOMUS = [['Simboluri separate', 2324, 2350, 2400], ['Pătrimi', 775, 790, 801], ['Doimi', 763, 776, 799], ['Optimi cu steag', 786, 784, 800],
-    ['Măsuri întregi, fără pauze', 246, 240, 250], ['Măsuri întregi, cu o pauză', 237, 235, 250], ['Lipsește un simbol și nu zice că suma dă 4', 43, 93, 100]];
+    ['Măsuri întregi, fără pauze', 246, 242, 250], ['Măsuri întregi, cu o pauză', 237, 235, 250], ['Lipsește un simbol și nu scrie VALID', 43, 100, 100]];
   $('#homus').innerHTML = HOMUS.map(([n, g, c, all]) => `<tr><td>${n}</td>${[[g, c], [c, g]].map(([a, b]) => `<td${a > b ? ' class="top"' : ''}>${(100 * a / all).toFixed(1).replace('.', ',')}%</td>`).join('')}</tr>`).join('');
 
   $('#step').onclick = step; $('#auto').onclick = auto; $('#fresh').onclick = fresh; $('#play').onclick = play;

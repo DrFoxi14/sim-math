@@ -690,7 +690,6 @@ const MISS = 150;     // chestie pe care o are doar simulatorul
 const COST = 40;      // chestie folosită
 const LAYER = .5;     // parte din MISS: atinge tija în alt număr de locuri decât a mea
 const DOUBT = 25;     // citirea unei pete ca două chestii (sau invers), nesusținută de sumă
-const LIMIT = 80;     // cu cât poate fi mai scumpă citirea cerută de sumă
 const TRUST = 80;     // cât costă, la verificarea cu suma, o chestie lăsată neexplicată
 // Aceleași dovezi, când matematica a lăsat doar nota și pauza la fel de lungi. Pauza de optime are
 // și ea un cap mic și o tijă, deci la ea contează aproape numai asemănarea.
@@ -1492,9 +1491,8 @@ class Simulator {
   /* ── Pasul 4: suma întreabă, desenul confirmă ─────────────────────── */
   static sum(program) { return Math.round(program.flatMap(p => p.cmd.durations).reduce((a, b) => a + b, 0) * 1e6) / 1e6; }
 
-  // Cea mai ieftină citire cu suma exact 4. O accept doar dacă explică desenul aproape la
-  // fel de bine ca prima (cel mult TRUST în plus; o chestie lăsată neexplicată costă și ea
-  // TRUST). Altfel rămâne prima, cu suma greșită la vedere.
+  // Matematica are ultimul cuvânt: dintre citirile cu suma exact 4 o iau pe cea mai apropiată
+  // de desen, oricât ar costa. Ce a ales suma, și nu ochiul, rămâne scris în `deduced`.
   // Notă sau pauză la fel de lungă: dacă nu e clar că pătrimea stă, suma nu le poate deosebi.
   twin(c) {
     const s = this.stems[c.at[0]];
@@ -1543,7 +1541,7 @@ class Simulator {
         if (t.sum < 4.001 && !(to.get(key(t.sum))?.cost <= t.cost)) to.set(key(t.sum), t);
       }
     }
-    const hit = nodes[n].get(key(4)), ok = hit && hit.cost - cost < LIMIT;
+    const hit = nodes[n].get(key(4)), ok = !!hit;
     const same = c => old.some(p => p.cmd === c.cmd && p.at[0] === c.at[0]);
     const changed = ok ? hit.items.filter(c => !same(c)).map(c => ({ ...c, was: old.filter(p => p.at.some(k => c.at.includes(k))) })) : [];
     if (ok) this.use(hit.items);
@@ -1927,8 +1925,8 @@ function examine(style, tolerance, symbols) {
         <p>${r.suspects.length ? `Pete care pot fi citite și altfel: ${[...new Set(r.suspects.map(d => `${d.kind === 'lipite' ? 'două chestii lipite' : 'o chestie ruptă'} la bățul ${d.at + 1}`))].join(', ')}.`
           : 'Nicio pată nu arată ca două chestii lipite sau ca una ruptă.'}</p>
         <p>${r.changed.length ? `${r.changed.map(c => `${what(c.at[0])}: citesc <code>${c.cmd.name}</code> în loc de <code>${c.was.map(p => p.cmd.name).join(' + ')}</code>`).join('. ')}.
-          ${r.changed.some(c => c.cmd.rest) ? 'Suma a ales între desene apropiate' : 'Desenul confirmă'}: explicația ${r.more < 1 ? 'nu e mai scumpă' : `e cu doar ${Math.round(r.more)} mai scumpă`} (limita e ${TRUST}).`
-          : `${r.extra === null ? 'Nicio combinație nu dă 4' : `Ca să iasă 4 aș plăti cu ${Math.round(r.extra)} mai mult pe desen, peste limita de ${TRUST}`}. Nu schimb nimic doar ca să iasă suma.`}</p>`);
+Asta o cere suma: din ochi aș fi pus altceva. Dacă pe foaie chiar e scris ce am văzut întâi, atunci ${r.sum < 4 ? `lipsesc ${beats(4 - r.sum)}` : `sunt ${beats(r.sum - 4)} în plus`}.`
+          : 'Nicio combinație din simbolurile pe care le știu nu dă 4, deci nu am ce alege.'}</p>`);
       paintSim();
     },
 
@@ -1945,7 +1943,7 @@ function examine(style, tolerance, symbols) {
              (${r.leftovers.map(l => px(l.area)).join(', ')}), încadrate pe hartă.`}
         Eroare finală: ${rb(r.total)}, după ${sim.renders} de desene de probă.
         Adun duratele comenzilor alese, fără să schimb nimic.</p>
-        ${deduced.length ? `<p>Din desen suma nu ieșea 4. Am ales eu <b>${deduced.map(c => c.cmd.name).join(', ')}</b> ca să iasă. Dacă omul a scris măsura greșit, aici e greșeala.</p>` : ''}
+        ${deduced.length ? `<p>Din ochi suma nu ieșea 4. Matematica a cerut <b>${deduced.map(c => c.cmd.name).join(', ')}</b>. Dacă din măsură lipsește un semn, aici e locul de verificat.</p>` : ''}
         ${r.pairs.map(p => `<p>${what(p.i)} nu se vede limpede. Durează ${beats(p.cmd.total)}, deci e <b>${p.note.name}</b> sau <b>${p.rest.name}</b>. Seamănă mai mult cu <b>${p.cmd.name}</b>.</p>`).join('')}
         ${sim.program.filter(c => c.cmd.rest).length === 1 ? `<p>${solve(sim.program.find(c => c.cmd.rest))}</p>` : ''}
         <p class="verdict ${cls}">Validare matematică: ${r.durations.join(' + ') || '0'} = ${r.sum} / 4 (${text})</p>`);
