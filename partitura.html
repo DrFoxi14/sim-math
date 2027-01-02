@@ -2257,6 +2257,17 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
    ════════════════════════════════════════════════════════════════════ */
 const DEAR = 4;       // cerneala omului tremură și costă mai mult decât tiparul, deci și abaterile de la matematică
 const ANTET = 400;      // cât costă să cred că rândul începe altfel decât de obicei (fără cheie, fără cifre...)
+// Cât de des e chiar așa, când costurile desenului și cerneala steagului arată astfel. Măsurat pe scrisul oamenilor, nu ales din ochi.
+const SEEN = Object.freeze({
+  patrime: [2.0776, -0.0217, 0.0134, 0.0008, 0.0017, -0.0025, 0.0048, 0.0004, 1.651, -0.6067, -0.745, 0.0311, 0.9641, -0.2234, 0.003, 5.7464, -4.2875, 1.9805, 1.6277, -0.2134, 0.7949, -1.7819, 0.8935, 0.8784, -0.1014, -0.5764],
+  doime: [8.6438, 0.0154, -0.0254, 0.0055, -0.0027, 0.0019, 0.0023, 0.0008, 1.3432, -0.0816, -0.5893, 0.4201, -1.3992, 0.1303, -0.0041, -0.2583, -1.7088, 1.049, 0.349, 0.507, 3.3579, 0.6655, 2.017, 0.2281, -0.0994, 4.4096],
+  optime_cu_steag: [3.8643, 0.003, 0.0091, -0.0161, 0.0003, 0.0043, -0.0059, 0.0025, -3.3376, 1.4723, 0.9858, 0.1079, -0.0962, 0.1416, -0.0009, 7.9183, 2.2829, -4.3122, -0.3767, 3.9767, -1.4784, -3.7632, -1.2367, -2.8098, 0.0381, -1.2952],
+  saisprezecime: [-8.3746, 0.0077, 0.0007, 0.0003, -0.0137, -0.0033, 0.0009, 0.005, 0.4115, 0.1436, 0.4303, -0.1044, -0.644, 0.2253, 0.0045, -0.1024, 2.5489, 0.1104, -2.8189, -1.3105, -1.0451, -0.8705, 0.8994, -3.3693, 0.542, 1.9559],
+  pauza_patrime: [8.3137, -0.0069, -0.0009, 0.0009, 0.0053, -0.0024, -0.0017, 0.0024, 0.2647, 0.8203, 0.4603, -0.13, 1.4207, -1.6104, -0.0007, -8.6874, 1.2943, 0.1305, 0.0837, -3.1688, 1.0051, -1.8055, -5.8047, 4.9401, -0.208, -2.5013],
+  pauza_optime: [-1.1265, 0.0002, -0.0015, 0.0053, 0.0059, 0.0028, -0.0015, 0.0002, -0.3996, -0.1732, -0.1533, -0.2051, -0.3017, -1.647, 0.0041, -4.7628, 0.0165, 1.059, 1.2303, 1.4801, -3.2714, 6.3446, -0.6947, -2.3675, 0.1811, 3.5037],
+  bara: [-13.3982, 0.0023, 0.0046, 0.0033, 0.0033, -0.0009, 0.001, -0.0112, 0.0668, -1.5747, -0.3887, -0.1196, 0.0564, 2.9835, -0.0059, 0.1463, -0.1464, -0.0172, -0.0951, -1.2712, 0.637, 1.211, 3.9262, 2.5, -0.3524, -5.4964],
+});
+const NAT = 41;        // logaritmul unei șanse → pixeli
 const HAND = parseGrammar(GRAMMARS.wide);
 
 class Hand extends Simulator {
@@ -2265,6 +2276,14 @@ class Hand extends Simulator {
     Object.assign(this, { reach: .7, dear: DEAR, beats, first, last, arcs: [], head: { clef: null, fifths: 0, meters: METERS.map(({ name, beats, top, bottom, symbol }) => ({ name, beats, top, bottom, symbol, v: 0 })) } });
     this.raw = this.ink; this.outside();
     this.all = this.ink;
+  }
+
+  // Punctul meu cade uneori exact pe o linie a portativului și nu se mai vede. Tot l-am desenat, deci tot trebuie găsit.
+  candidate(cmd, i) {
+    const c = super.candidate(cmd, i); if (c.skip || !cmd.xml.some(x => x.dots)) return c;
+    const own = new Set(cmd.extras.map(e => e.name + e.from)).size;
+    for (const o of [c, c.doubted]) if (o && o.mine.length < own) { o.cost += (MISS + COST) * (own - o.mine.length); o.missing += own - o.mine.length; }
+    return c;
   }
 
   // Două bețe pot fi unul singur, cu o chestie scrisă ca un băț. Le țin minte pe amândouă; alege suma.
@@ -2313,8 +2332,23 @@ class Hand extends Simulator {
       out.push({ cmd: Kit.junk, at: [i], notes: [], cost: Math.max(JUNK * s.ink.length, 2 * CAP) });
       return out;
     });
+    this.weigh();
     this.header();
     return null;
+  }
+
+  // Costurile unui băț devin șanse: numele cu șansă mare costă puțin. Ce n-am putut măsura rămâne la distanța dată de desen.
+  weigh() {
+    const names = Object.keys(SEEN), all = this.stems.map((s, i) => {
+      const q = s.traits = this.traits(i), old = q.cost, low = Math.min(...names.map(n => old[n] ?? 1e9));
+      const x = [...names.map(n => old[n] === undefined ? 400 : Math.min(400, old[n] - low)), Math.min(3, q.flag), q.layers, Math.min(4, q.things), q.ok ?? -6, Math.min(5, q.ink), Math.min(5, q.len), Math.min(400, low), q.free, ...q.like, ...q.look];
+      const z = names.map(n => SEEN[n].reduce((t, w, k) => t + w * (k ? x[k - 1] : 1), 0)), top = Math.max(...z), sum = z.reduce((t, v) => t + Math.exp(v - top), 0);
+      const now = Object.fromEntries(names.map((n, k) => [n, NAT * (Math.log(sum) + top - z[k])])), least = Math.min(...Object.values(now));
+      const like = { patrime_cu_punct: 'patrime', doime_cu_punct: 'doime', pauza_saisprezecime: 'pauza_optime' };
+      const price = c => { const n = c.cmd.name, a = like[n]; return now[n] !== undefined ? now[n] + c.cost - old[n] : a && old[a] !== undefined ? now[a] + Math.max(20, c.cost - old[a]) : least + 20 + c.cost - low; };
+      return { low, least, price };
+    });
+    this.cands = this.cands.map((list, i) => list.map(c => c.cmd.junk ? c : { ...c, cost: c.at.length === 1 ? all[i].price(c) : c.at.reduce((t, k) => t + all[k].least - all[k].low, c.cost) }));
   }
 
   // Rândul începe cu o cheie, iar primul rând și cu cifrele măsurii. Petele de la început, despărțite de alb, pot fi antetul.
@@ -2331,27 +2365,24 @@ class Hand extends Simulator {
   }
 
   validate() { this.phase = 'done'; return { type: 'validate' }; }
-  // Suma a spus cât durează. Unde nu e clar dacă e notă sau pauză la fel de lungă: cu care seamănă mai mult?
-  solve(entry = 0, exit = 0) {
-    Line.prototype.solve.call(this, entry, exit);
-    for (const step of this.path) {
-      const c = step.c, i = c.at[0], s = this.stems[i];
-      if (c.cmd.junk || c.cmd.bar || c.at.length > 1 || s.free) continue;
-      const { notes, rests } = this.alike(i), one = l => [...l].find(([cmd]) => cmd.total === c.cmd.total), a = one(notes), b = one(rests);
-      if (!a || !b || !s.proof) continue;
-      const w = PAIR[b[0].rest] || PAIR.other, proof = { ...s.proof, shape: Math.log(b[1].far / a[1]), none: 1 };
-      const cmd = Object.keys(w).reduce((t, k) => t + w[k] * proof[k], 0) + s.ok > 0 ? a[0] : b[0];
-      const pick = cmd === c.cmd ? c : this.cands[i].find(o => o.cmd === cmd) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
-      if (!pick) continue;
-      for (const bar of this.bars) { const k = bar.items.indexOf(c); if (k >= 0) bar.items[k] = pick; }
-      step.c = pick;
+  // Ce se vede la bățul i, în cifre: cât costă fiecare nume și câtă cerneală are steagul.
+  traits(i) {
+    const s = this.stems[i], cost = {}, { sp } = this; let flag = null;
+    for (const c of this.cands[i]) {
+      if (c.at.length > 1 || c.cmd.junk) continue;
+      if (!(cost[c.cmd.name] <= c.cost)) { cost[c.cmd.name] = c.cost; if (c.cmd.name === 'optime_cu_steag') flag = c; }
     }
-    return this.bars;
+    const px = new Set((flag?.things || []).flatMap(t => t.px));
+    // cât seamănă cu fiecare notă și cu fiecare pauză, desenate întregi
+    const { notes, rests } = this.alike(i), far = l => c => { const v = [...l].find(([cmd]) => cmd.name === c); const n = v && (v[1].far ?? v[1]); return n > 0 ? Math.max(-6, Math.min(0, Math.log(n))) : 0; };
+    const like = [...['patrime', 'optime_cu_steag', 'saisprezecime'].map(far(notes)), ...['pauza_patrime', 'pauza_optime'].map(far(rests))];
+    const p = s.proof || {}, look = ['tall', 'straight', 'left', 'pieces', 'round'].map(k => Number.isFinite(p[k]) ? Math.max(-5, Math.min(5, p[k])) : 0);
+    return { free: s.free ? 1 : 0, like, look, cost, flag: px.size / sp / sp, layers: Math.max(0, ...(flag?.things || []).map(t => t.layers.length)), things: new Set((flag?.things || []).map(t => t.px[0])).size, ok: s.ok ?? null, ink: s.ink.length / sp / sp, len: s.len / sp };
   }
 
   look() { while (this.step()); return this; }
 }
-for (const k of ['walk', 'clash', 'table', 'result', 'overlay', 'rod', 'barline', 'outside', 'blank']) Hand.prototype[k] = Line.prototype[k];
+for (const k of ['walk', 'clash', 'table', 'solve', 'result', 'overlay', 'rod', 'barline', 'outside', 'blank']) Hand.prototype[k] = Line.prototype[k];
 
 
 /* ════════════════════════════════════════════════════════════════════
