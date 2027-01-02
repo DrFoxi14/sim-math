@@ -2353,9 +2353,15 @@ class Hand extends Simulator {
 
   // Rândul începe cu o cheie, iar primul rând și cu cifrele măsurii. Petele de la început, despărțite de alb, pot fi antetul.
   header() {
-    const { W, sp } = this, col = new Uint8Array(W); for (const i of this.all) col[i % W] = 1;
+    const { W, sp } = this, col = new Uint16Array(W); for (const i of this.all) col[i % W]++;
     const ends = []; let x = 0;
-    while (x < W && ends.length < 4) { while (x < W && !col[x]) x++; let z = x, gap = 0; while (z < W && gap < .3 * sp) { gap = col[z] ? 0 : gap + 1; z++; } if (x < W) ends.push(z - gap); x = z; }
+    while (x < W && ends.length < 4) { while (x < W && !col[x]) x++; let z = x, gap = 0; while (z < W && gap < .3 * sp) { gap = col[z] ? 0 : gap + 1; z++; } 
+      let ink = 0; for (let c = x; c < z; c++) ink += col[c];
+      if (x < W && ends.length && ink < .4 * sp * sp) ends.pop();      // punctele cheii fa țin de cheie
+      if (x < W) ends.push(z - gap); x = z; }
+    // Ce cheie e? O desenez pe fiecare și văd cât seamănă. Hotărăște toată foaia, nu un singur rând.
+    const sign = this.all.filter(i => i % W < ends[0]), flat = [-2, -1, 0, 1, 2].map(k => k * sp);
+    this.clefs = ends.length ? CLEFS.map(c => ({ name: c.name, sign: c.sign, line: c.line, base: c.base, v: 0, far: this.likeness(sign, this.outline('cheia' + c.name, g => c.draw(g, 0, flat, sp))).far })) : [];
     const usual = this.first ? 2 : 1, mid = s => (s.line.x + s.line.tipX) / 2;
     ends.forEach((e, k) => {
       const n = this.stems.findIndex(s => mid(s) > e); if (n < 1) return;
@@ -2400,9 +2406,9 @@ const Score = (() => {
     if (job === 'look') {
       const s = new (data.hand ? Hand : Line)(data.pixels, data.ys, data).look(); lines.set(id, s);
       const by = {}; for (const b of BEATS) { s.beats = b; by[b] = s.table(); }
-      return { by, fifths: s.head.fifths, clef: s.head.clef && { name: s.head.clef.name, sign: s.head.clef.sign, line: s.head.clef.line, v: s.head.clef.v }, meters: s.head.meters, stems: s.stems.length };
+      return { by, clefs: s.clefs, fifths: s.head.fifths, clef: s.head.clef && { name: s.head.clef.name, sign: s.head.clef.sign, line: s.head.clef.line, v: s.head.clef.v }, meters: s.head.meters, stems: s.stems.length };
     }
-    const s = lines.get(id); s.beats = data.beats; s.solve(data.entry, data.exit);
+    const s = lines.get(id); s.beats = data.beats; if (data.clef) s.head.clef = data.clef; s.solve(data.entry, data.exit);
     // Cât rămâne neexplicat: ce e pe foaie și n-am desenat, plus ce am desenat și nu e pe foaie.
     const map = s.overlay(), bad = s.bars.filter(b => b.broken).length; let left = 0;
     for (const i of s.raw) if (![PX.MATCH, PX.NEAR, PX.THING].includes(map[i])) left++;
@@ -2457,8 +2463,10 @@ const Score = (() => {
       const shown = seen[0].meters, top = shown[0].v > .5 ? shown[0].v : 0;
       const chains = Object.fromEntries(BEATS.map(b => [b, chain(seen.map(o => o.by[b]), dear)])), price = m => chains[m.beats].cost + (top ? DIGITS * (top - m.v) : m.name === '4/4' ? 0 : 50);
       const meter = shown.map(m => ({ ...m, price: price(m) })).sort((a, b) => a.price - b.price)[0];
-      const rows = await Promise.all(sheet.lines.map((_, id) => team.ask(id, { id, job: 'solve', data: { beats: meter.beats, entry: chains[meter.beats].way[id][0], exit: chains[meter.beats].way[id][1] } })));
-      return { sheet, fifths, meter: { ...meter, drawn: top > 0 }, clef: seen[0].clef ?? { name: 'sol', sign: 'G', line: 2, v: 0 }, rows, hand, drawn: seen.some(o => o.clef), left: rows.reduce((t, r) => t + r.left, 0) };
+      const far = name => seen.reduce((t, o) => t + (o.clefs?.find(c => c.name === name)?.far ?? 0), 0);
+      const clef = hand ? [...seen[0].clefs || []].sort((a, b) => far(a.name) - far(b.name))[0] : null;
+      const rows = await Promise.all(sheet.lines.map((_, id) => team.ask(id, { id, job: 'solve', data: { clef, beats: meter.beats, entry: chains[meter.beats].way[id][0], exit: chains[meter.beats].way[id][1] } })));
+      return { sheet, fifths, meter: { ...meter, drawn: top > 0 }, clef: clef ?? seen[0].clef ?? { name: 'sol', sign: 'G', line: 2, v: 0 }, rows, hand, drawn: seen.some(o => o.clef), left: rows.reduce((t, r) => t + r.left, 0) };
       }
     } finally { team.close(); }
   }
