@@ -1638,7 +1638,7 @@ for (const cut of [false, true]) METERS.push({ name: cut ? 'C tăiat' : 'C', sym
 class Line extends Simulator {
   constructor(pixels, ys, { beats = 4, tolerance = 3.3, first = true, last = true, fifths } = {}) {
     super(pixels, ys, tolerance, Kit.solos);
-    Object.assign(this, { beats, first, last, fifths });
+    Object.assign(this, { dear: 1, beats, first, last, fifths, raw: this.ink });
     this.head = this.furniture();
     this.arcs = this.slurs();
     this.outside();
@@ -1751,10 +1751,16 @@ class Line extends Simulator {
   /* Muzica se ține de portativ: un cap scris pe linii ajutătoare are tija care intră în portativ.
      Ce stă cu totul pe dinafară (versuri, titlu, nuanțe) nu trebuie explicat. Rămâne pe foaie, doar nu se plătește. */
   outside() {
-    const { W, sp, ys } = this, kept = new Set(), top = ys[0] + .6 * sp, low = ys[4] - .6 * sp;
+    const { W, sp, ys } = this, kept = new Set(), away = [], top = ys[0] + .6 * sp, low = ys[4] - .6 * sp;
     for (const px of this.pieces(this.ink, .5 * sp)) {
       let a = 1e9, b = -1; for (const i of px) { const y = Math.floor(i / W); if (y < a) a = y; if (y > b) b = y; }
-      if (b >= top && a <= low) for (const i of px) kept.add(i);
+      if (b >= top && a <= low) for (const i of px) kept.add(i); else away.push(px);
+    }
+    // La scrisul de mână capul poate fi rupt de tijă: ce e foarte aproape de ceva din portativ rămâne.
+    if (this.reach) {
+      const q = 4, far = Math.ceil(this.reach * sp / q), cells = new Set(), cell = (i, a = 0, b = 0) => (Math.floor(i / W / q) + a) * 4096 + Math.floor(i % W / q) + b;
+      for (const c of new Set([...kept].map(i => cell(i)))) for (let a = -far; a <= far; a++) for (let b = -far; b <= far; b++) cells.add(c + a * 4096 + b);
+      for (const px of away) if (px.some(i => cells.has(cell(i)))) for (const i of px) kept.add(i);
     }
     this.ink = this.ink.filter(i => kept.has(i));
   }
@@ -2176,17 +2182,17 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
       const k = i + c.at.length, go = (pos, cost, more) => put(k, { pos, head: false, cost: s.cost + cost, prev: s, c, ...more });
       if (c.cmd.junk) { go(s.pos, c.cost, { head: s.head }); continue; }
       if (c.cmd.bar) {
-        if (s.head) go(s.pos, c.cost); else if (s.pos < EPS || s.pos > B - EPS) go(0, c.cost); else { go(0, c.cost + BROKEN, { broken: true }); go(s.pos, c.cost + (this.last && k === n ? 0 : SPLIT), { short: true, split: true }); }
+        if (s.head) go(s.pos, c.cost); else if (s.pos < EPS || s.pos > B - EPS) go(0, c.cost); else { go(0, c.cost + BROKEN * this.dear, { broken: true }); go(s.pos, c.cost + (this.last && k === n ? 0 : SPLIT * this.dear), { short: true, split: true }); }
         continue;
       }
       const full = s.pos > B - EPS, from = full ? 0 : s.pos, to = from + (c.cmd.name === 'pauza_intreaga' ? B : c.cmd.total);
-      if (to < B + EPS) go(Math.min(B, to), c.cost + (full ? FORGOT : 0) + this.clash(s.c, c), { forgot: full });
+      if (to < B + EPS) go(Math.min(B, to), c.cost + (full ? FORGOT * this.dear : 0) + this.clash(s.c, c), { forgot: full });
     }
     const ends = new Map(), close = (q, t) => { const k = q.toFixed(3); if (!(ends.get(k)?.cost <= t.cost)) ends.set(k, t); };
     for (const s of nodes[n].values()) {
       if (s.pos < EPS || s.pos > B - EPS) { close(0, { cost: s.cost, last: s }); continue; }
-      close(0, { cost: s.cost + BROKEN, broken: true, last: s });
-      close(s.pos, { cost: s.cost + (s.split || this.last ? 0 : SPLIT), short: true, last: s });
+      close(0, { cost: s.cost + BROKEN * this.dear, broken: true, last: s });
+      close(s.pos, { cost: s.cost + (s.split || this.last ? 0 : SPLIT * this.dear), short: true, last: s });
     }
     return ends;
   }
@@ -2246,6 +2252,109 @@ if (best.v > .5 && this.signOrNote(best, s)) out.push(best);
 }
 
 /* ════════════════════════════════════════════════════════════════════
+   RÂNDUL SCRIS DE MÂNĂ: simulatorul de la „o măsură”, neschimbat, pus pe un rând întreg.
+   El spune tot ce ar putea fi fiecare băț și cât costă; barele și sumele le pune matematica rândului.
+   ════════════════════════════════════════════════════════════════════ */
+const DEAR = 4;       // cerneala omului tremură și costă mai mult decât tiparul, deci și abaterile de la matematică
+const ANTET = 400;      // cât costă să cred că rândul începe altfel decât de obicei (fără cheie, fără cifre...)
+const HAND = parseGrammar(GRAMMARS.wide);
+
+class Hand extends Simulator {
+  constructor(pixels, ys, { beats = 4, tolerance = 3.3, first = true, last = true } = {}) {
+    super(pixels, ys, tolerance, HAND);
+    Object.assign(this, { reach: .7, dear: DEAR, beats, first, last, arcs: [], head: { clef: null, fifths: 0, meters: METERS.map(({ name, beats, top, bottom, symbol }) => ({ name, beats, top, bottom, symbol, v: 0 })) } });
+    this.raw = this.ink; this.outside();
+    this.all = this.ink;
+  }
+
+  // Două bețe pot fi unul singur, cu o chestie scrisă ca un băț. Le țin minte pe amândouă; alege suma.
+  join() {
+    this.joins = []; this.merged = new Map();
+    this.barsGive();
+    const all = this.stems, solos = this.symbols.filter(c => !c.rest && c.durations.length === 1);
+    for (let k = 0; k + 1 < all.length; k++) {
+      const pair = [all[k], all[k + 1]], mid = s => (s.line.x + s.line.tipX) / 2;
+      if (pair.some(s => s.free) || mid(pair[1]) - mid(pair[0]) > 3 * this.sp) continue;
+      const ink = [...pair[0].ink, ...pair[1].ink], out = [];
+      for (const { line, len, blobs, ways, note, tried } of pair) {
+        this.stems = [...all.slice(0, k), { line, len, blobs, ways, note, tried, ink }, ...all.slice(k + 2)]; this.cache = null;
+        for (const cmd of solos) { const c = this.candidate(cmd, k); if (!c.skip) out.push({ ...c, at: [k, k + 1] }); }
+      }
+      this.merged.set(k, out);
+    }
+    this.stems = all; this.cache = null;
+  }
+
+  // Ce stă lângă o bară de măsură nu e al ei, ci al notei vecine.
+  barsGive() {
+    const { W, sp, ys, stems } = this, missed = m => { const q = this.measure(m, []); return q.red + GRAY * q.gray; }, touched = new Set();
+    stems.forEach((s, k) => {
+      // un băț cât portativul poate fi bară: bucățile care nu-l ating nu sunt ale lui
+      const ends = Math.max(0, Math.abs(s.line.y - ys[4]) - .5 * sp, Math.abs(s.line.tipY - ys[0]) - .5 * sp); if (s.free || ends || missed(this.rod(s)) > sp) return;
+      const by = [stems[k - 1], stems[k + 1]].filter(z => z && !z.free), mine = []; if (!by.length) return;
+      for (const px of this.pieces(s.ink)) {
+        if (px.some(i => Math.abs(i % W - xOf(s.line, Math.floor(i / W))) <= .3 * sp)) { mine.push(...px); continue; }
+        const far = z => Math.min(...px.map(i => this.toNote(z.note, i))), z = by.map(z => [far(z), z]).sort((a, b) => a[0] - b[0])[0][1]; z.ink.push(...px); touched.add(z);
+      }
+      if (mine.length < s.ink.length) { s.ink = mine; touched.add(s); }
+    });
+    for (const s of touched) { s.ink.sort((a, b) => a - b); s.ways = [true, false].flatMap(up => this.locate(s, up)); s.note = s.ways.slice().sort((a, b) => a.fit - b.fit)[0]; }
+    this.cache = null;
+  }
+
+  recheck() {
+    const old = this.program, price = c => c.cost + TRUST * c.loose;
+    const single = old.flatMap(p => p.pairs.filter(([t]) => t.gap === null && t.layers.length === 1 && t.tu > .5).map(([t]) => t.size / (t.share || 1))).sort((a, b) => a - b);
+    if (single.length) this.big = 1.5 * single[single.length - 1 >> 1];
+    this.cands = this.stems.map((s, i) => {
+      const again = this.tryAll(i).filter(c => !c.skip), list = [...old.filter(p => p.at[0] === i && p.cmd !== UNKNOWN), ...again, ...again.map(c => c.doubted).filter(Boolean), ...(this.merged.get(i) || [])];
+      const out = list.map(c => ({ ...c, cost: price(c) })); s.proof = { ...s.proof };
+      if (!s.free) out.push(this.barline(i));
+      out.push({ cmd: Kit.junk, at: [i], notes: [], cost: Math.max(JUNK * s.ink.length, 2 * CAP) });
+      return out;
+    });
+    this.header();
+    return null;
+  }
+
+  // Rândul începe cu o cheie, iar primul rând și cu cifrele măsurii. Petele de la început, despărțite de alb, pot fi antetul.
+  header() {
+    const { W, sp } = this, col = new Uint8Array(W); for (const i of this.all) col[i % W] = 1;
+    const ends = []; let x = 0;
+    while (x < W && ends.length < 4) { while (x < W && !col[x]) x++; let z = x, gap = 0; while (z < W && gap < .3 * sp) { gap = col[z] ? 0 : gap + 1; z++; } if (x < W) ends.push(z - gap); x = z; }
+    const usual = this.first ? 2 : 1, mid = s => (s.line.x + s.line.tipX) / 2;
+    ends.forEach((e, k) => {
+      const n = this.stems.findIndex(s => mid(s) > e); if (n < 1) return;
+      this.cands[0].push({ cmd: Kit.junk, at: Array.from({ length: n }, (_, q) => q), notes: [], cost: ANTET * Math.abs(k + 1 - usual), antet: k + 1 });
+    });
+    for (const c of this.cands[0]) if (!c.antet) c.cost += ANTET * usual;
+  }
+
+  validate() { this.phase = 'done'; return { type: 'validate' }; }
+  // Suma a spus cât durează. Unde nu e clar dacă e notă sau pauză la fel de lungă: cu care seamănă mai mult?
+  solve(entry = 0, exit = 0) {
+    Line.prototype.solve.call(this, entry, exit);
+    for (const step of this.path) {
+      const c = step.c, i = c.at[0], s = this.stems[i];
+      if (c.cmd.junk || c.cmd.bar || c.at.length > 1 || s.free) continue;
+      const { notes, rests } = this.alike(i), one = l => [...l].find(([cmd]) => cmd.total === c.cmd.total), a = one(notes), b = one(rests);
+      if (!a || !b || !s.proof) continue;
+      const w = PAIR[b[0].rest] || PAIR.other, proof = { ...s.proof, shape: Math.log(b[1].far / a[1]), none: 1 };
+      const cmd = Object.keys(w).reduce((t, k) => t + w[k] * proof[k], 0) + s.ok > 0 ? a[0] : b[0];
+      const pick = cmd === c.cmd ? c : this.cands[i].find(o => o.cmd === cmd) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
+      if (!pick) continue;
+      for (const bar of this.bars) { const k = bar.items.indexOf(c); if (k >= 0) bar.items[k] = pick; }
+      step.c = pick;
+    }
+    return this.bars;
+  }
+
+  look() { while (this.step()); return this; }
+}
+for (const k of ['walk', 'clash', 'table', 'result', 'overlay', 'rod', 'barline', 'outside', 'blank']) Hand.prototype[k] = Line.prototype[k];
+
+
+/* ════════════════════════════════════════════════════════════════════
    PARTITURA: toate rândurile la un loc. Rândurile se citesc în paralel.
    Măsura (4/4, 3/4...) o hotărăște toată foaia: o încerc pe fiecare și rămâne cea cu care
    iese cel mai ieftin și desenul notelor, și desenul cifrelor.
@@ -2258,12 +2367,16 @@ const Score = (() => {
   const lines = new Map();
   function work({ id, job, data }) {
     if (job === 'look') {
-      const s = new Line(data.pixels, data.ys, data).look(); lines.set(id, s);
+      const s = new (data.hand ? Hand : Line)(data.pixels, data.ys, data).look(); lines.set(id, s);
       const by = {}; for (const b of BEATS) { s.beats = b; by[b] = s.table(); }
       return { by, fifths: s.head.fifths, clef: s.head.clef && { name: s.head.clef.name, sign: s.head.clef.sign, line: s.head.clef.line, v: s.head.clef.v }, meters: s.head.meters, stems: s.stems.length };
     }
     const s = lines.get(id); s.beats = data.beats; s.solve(data.entry, data.exit);
-    return { ...s.result(), map: s.overlay(), W: s.W, H: s.H };
+    // Cât rămâne neexplicat: ce e pe foaie și n-am desenat, plus ce am desenat și nu e pe foaie.
+    const map = s.overlay(), bad = s.bars.filter(b => b.broken).length; let left = 0;
+    for (const i of s.raw) if (![PX.MATCH, PX.NEAR, PX.THING].includes(map[i])) left++;
+    for (const v of map) if (v === PX.RED) left++;
+    return { ...s.result(), map, left: left + bad * BROKEN, W: s.W, H: s.H };
   }
   function pool(src, n) {
     const url = URL.createObjectURL(new Blob([src + ';onmessage=e=>{try{postMessage({key:e.data.key,out:Score.work(e.data)})}catch(x){postMessage({key:e.data.key,err:String(x&&x.stack||x)})}}'], { type: 'text/javascript' }));
@@ -2274,32 +2387,36 @@ const Score = (() => {
 
   /* Lipesc rândurile: unde se oprește unul, de acolo începe următorul. Rămâne lanțul cel mai ieftin.
      Cântecul e un cerc: ce lipsește din prima măsură (auftaktul) se găsește de obicei în ultima. */
-  function chain(tables) {
+  function chain(tables, dear = 1) {
     let best = { cost: 1e9, way: tables.map(() => ['0.000', '0.000']) };
     for (const start of Object.keys(tables[0] || {})) {
-      let now = new Map([[start, { cost: +start ? PICKUP : 0, way: [] }]]);
+      let now = new Map([[start, { cost: +start ? PICKUP * dear : 0, way: [] }]]);
       for (const t of tables) {
         const next = new Map();
         for (const [e, s] of now) for (const [x, c] of Object.entries(t[e] || {})) { const cost = s.cost + c; if (!(next.get(x)?.cost <= cost)) next.set(x, { cost, way: [...s.way, [e, x]] }); }
         now = next;
       }
-      for (const [x, s] of now) { const cost = s.cost + (+x && x !== start ? PICKUP : 0); if (cost < best.cost) best = { cost, way: s.way }; }
+      for (const [x, s] of now) { const cost = s.cost + (+x && x !== start ? PICKUP * dear : 0); if (cost < best.cost) best = { cost, way: s.way }; }
     }
     return best;
   }
 
-  async function read(img, { src, workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), onLines, onProgress } = {}) {
+  async function read(img, { src, hand, workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), onLines, onProgress } = {}) {
     const sheet = Sheet.read(img), n = sheet.lines.length;
     onLines?.(sheet);
     if (!n) return { sheet, rows: [], meter: null, clef: null };
     const team = pool(src, Math.min(workers, n));
     try {
       let done = 0;
-      const look = (l, id, fifths) => team.ask(id, { id, job: 'look', data: { pixels: l.pixels, ys: l.ys, first: !id, last: id === n - 1, fifths } });
-      let seen = await Promise.all(sheet.lines.map((l, id) => look(l, id).then(o => { onProgress?.(++done, n); return o; })));
+      const print = hand ? null : await way(false); if (hand === false || print?.drawn) return print;
+      // Cheia desenată cu litere de tipar nu se potrivește pe niciun rând: poate e scris de mână. Citesc și așa, și rămâne citirea care lasă mai puțin neexplicat.
+      const own = await way(true); return !print || own.left < print.left ? own : print;
+      async function way(hand) {
+      const dear = hand ? DEAR : 1, look = (l, id, fifths) => team.ask(id, { id, job: 'look', data: { hand, pixels: l.pixels, ys: l.ys, first: !id, last: id === n - 1, fifths } });
+      let seen = await Promise.all(sheet.lines.map((l, id) => look(l, id).then(o => { onProgress?.(Math.min(++done, n), n); return o; })));
       // Armura e aceeași pe toate rândurile. Dacă unul zice altceva, îl citesc încă o dată cu armura celorlalte.
       const votes = new Map(); for (const o of seen) votes.set(o.fifths, (votes.get(o.fifths) || 0) + 1);
-      const most = Math.max(...votes.values()), cheapest = list => Math.min(...BEATS.map(b => chain(list.map(o => o.by[b])).cost));
+      const most = Math.max(...votes.values()), cheapest = list => Math.min(...BEATS.map(b => chain(list.map(o => o.by[b]), dear).cost));
       const again = [];
       if (votes.size > 1) for (const f of [...votes.keys()].filter(f => votes.get(f) === most)) again.push({ f, list: await Promise.all(sheet.lines.map((l, id) => seen[id].fifths === f ? seen[id] : look(l, id, f))) });
       const agreed = again.sort((a, b) => cheapest(a.list) - cheapest(b.list))[0], fifths = agreed ? agreed.f : seen[0].fifths;
@@ -2307,10 +2424,11 @@ const Score = (() => {
       if (again.length > 1) await Promise.all(sheet.lines.map((l, id) => look(l, id, fifths)));
       if (agreed) seen = agreed.list;
       const shown = seen[0].meters, top = shown[0].v > .5 ? shown[0].v : 0;
-      const chains = Object.fromEntries(BEATS.map(b => [b, chain(seen.map(o => o.by[b]))])), price = m => chains[m.beats].cost + (top ? DIGITS * (top - m.v) : m.name === '4/4' ? 0 : 50);
+      const chains = Object.fromEntries(BEATS.map(b => [b, chain(seen.map(o => o.by[b]), dear)])), price = m => chains[m.beats].cost + (top ? DIGITS * (top - m.v) : m.name === '4/4' ? 0 : 50);
       const meter = shown.map(m => ({ ...m, price: price(m) })).sort((a, b) => a.price - b.price)[0];
       const rows = await Promise.all(sheet.lines.map((_, id) => team.ask(id, { id, job: 'solve', data: { beats: meter.beats, entry: chains[meter.beats].way[id][0], exit: chains[meter.beats].way[id][1] } })));
-      return { sheet, fifths, meter: { ...meter, drawn: top > 0 }, clef: seen[0].clef ?? { name: 'sol', sign: 'G', line: 2, v: 0 }, rows };
+      return { sheet, fifths, meter: { ...meter, drawn: top > 0 }, clef: seen[0].clef ?? { name: 'sol', sign: 'G', line: 2, v: 0 }, rows, hand, drawn: seen.some(o => o.clef), left: rows.reduce((t, r) => t + r.left, 0) };
+      }
     } finally { team.close(); }
   }
 
