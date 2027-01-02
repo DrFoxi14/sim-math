@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partitură în MusicXML, prin simulator invers</title>
+<meta name="description" content="Pui poza unei partituri. Simulatorul o redesenează simbol cu simbol, matematica verifică fiecare măsură, iar tu descarci MusicXML-ul.">
+<style>
+  :root { --ink: #16211d; --dim: #5a6862; --page: #eef1ef; --card: #fff; --line: #cfd8d3; --cla: #b64a22; --ok: #14713d; --bad: #b3202c; --warn: #8a5a00; --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--sans); }
+  button, .pick { display: inline-flex; align-items: center; justify-content: center; font: 600 15px/1.2 var(--sans); color: var(--ink); background: #fff; border: 1px solid #93a19a; border-radius: 8px; min-height: 44px; padding: 0 18px; cursor: pointer; }
+  button:hover:enabled, .pick:hover { background: #f3f6f4; }
+  button:disabled { opacity: .5; cursor: default; }
+  .main { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button.main:hover:enabled, .pick.main:hover { background: #2c3a34; }
+  :focus-visible, .pick:focus-within { outline: 3px solid #2b6fd6; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  nav { position: sticky; top: 0; z-index: 5; display: flex; background: var(--ink); }
+  nav a { flex: 1; padding: 13px 6px; text-align: center; color: #c9d3ce; text-decoration: none; font-weight: 600; border-bottom: 4px solid transparent; }
+  nav a[aria-current] { color: #fff; border-color: #f08a5d; }
+  main { max-width: 1240px; margin: 0 auto; padding: 0 20px 60px; }
+  header { padding: 36px 0 20px; }
+  h1 { margin: 0; font-size: clamp(32px, 6vw, 56px); line-height: 1.05; letter-spacing: -.035em; font-weight: 800; text-wrap: balance; }
+  header p { max-width: 62ch; margin: 14px 0 0; color: var(--dim); font-size: 18px; }
+  h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  #drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 26px; border: 2px dashed #93a19a; border-radius: 14px; background: #fff; }
+  #drop.over { border-color: var(--cla); background: #fdf5f1; }
+  #drop p { margin: 0; flex: 1 1 260px; color: var(--dim); }
+  #drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  #status { margin: 20px 0 0; padding: 16px 18px; border-radius: 10px; background: #fff; border-left: 5px solid var(--dim); }
+  #status.ok { border-color: var(--ok); } #status.warn { border-color: var(--warn); } #status.bad { border-color: var(--bad); }
+  #status b { display: block; font-size: 19px; }
+  #status progress { width: 100%; height: 8px; margin-top: 10px; accent-color: var(--cla); }
+  #tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+  .row { margin-top: 18px; padding: 14px 16px 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .row h2 { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
+  .row h2 span { font-weight: 500; color: var(--dim); }
+  .wide { overflow-x: auto; margin: 8px -4px 0; padding: 0 4px; }
+  .wide canvas { display: block; width: 100%; min-width: 760px; height: auto; }
+  .wide canvas + canvas { border-top: 1px solid var(--line); }
+  .bars { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .bars li { padding: 5px 10px; border-radius: 7px; background: #eaf4ee; color: #0d4a28; }
+  .bars li.short { background: #f0f2f1; color: var(--ink); } .bars li.broken { background: #fbe6e8; color: #85131d; font-weight: 600; }
+  .bars li b { margin-right: 6px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 16px 0 0; color: var(--dim); font-size: 14px; }
+  .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
+  details { margin-top: 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+  pre { overflow: auto; max-height: 420px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .how { margin-top: 44px; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 32px; }
+  .how h2 { grid-column: 1 / -1; font-size: 24px; } .how p { margin: 0; color: var(--dim); } .how b { color: var(--ink); }
+  @media (max-width: 560px) { nav a { font-size: 14px; } main { padding: 0 14px 40px; } #drop { padding: 18px; } #drop .pick, #drop button, #tools button { flex: 1 1 100%; } }
+</style>
+</head>
+<body>
+<nav aria-label="Pagini">
+  <a href="./#duel">Comparație</a><a href="./#chatgpt">ChatGPT</a><a href="./#claude">Claude</a><a href="partitura.html" aria-current="page">Partitură</a>
+</nav>
+<main>
+  <header>
+    <h1>Pui partitura, iese MusicXML</h1>
+    <p>Simulatorul primește doar poza. Redesenează fiecare simbol până iese la fel, iar suma din fiecare măsură are ultimul cuvânt.</p>
+  </header>
+  <section id="drop" aria-label="Alege partitura">
+    <label class="pick main">Alege o poză<input type="file" id="file" accept="image/*"></label>
+    <button id="sample">Arată-mi pe un exemplu</button>
+    <p>PNG sau JPG, o singură voce pe portativ. Poți și să o tragi aici sau să o lipești cu Ctrl+V.</p>
+  </section>
+  <section id="status" role="status" hidden></section>
+  <div id="tools" hidden>
+    <button class="main" id="save">Descarcă MusicXML</button>
+    <button id="play">Ascultă</button>
+    <button id="copy">Copiază MusicXML</button>
+  </div>
+  <div id="key" class="key" hidden>
+    <span><i style="background:#14181d"></i>pătrimea (tijă + cap)</span><span><i style="background:#18aa5a"></i>chestie explicată</span><span><i style="background:#1763e0"></i>nefolosit: cheie, bare, ce n-am citit</span><span><i style="background:#e21e2c"></i>desenat în plus</span>
+  </div>
+  <div id="rows"></div>
+  <details id="xml" hidden><summary>MusicXML-ul</summary><pre></pre></details>
+  <section class="how">
+    <h2>Cum citește</h2>
+    <p><b>Simulatorul.</b> Presupune că orice băț e o pătrime. O desenează, o scade și se uită ce chestii rămân: puncte, steaguri, grinzi, goluri. Apoi caută comanda MusicXML care, desenată, lasă aceleași chestii.</p>
+    <p><b>Matematica.</b> Alege citirea cea mai ieftină în care fiecare măsură dă exact cât trebuie. Nici măsura (4/4, 3/4, 6/8) nu o crede pe cuvânt: o probează pe toată foaia.</p>
+    <p><b>Ce nu face încă.</b> Diezii, bemolii și nuanțele sunt ignorate: notele ies fără ele. Merge o singură voce, fără acorduri și fără două portative legate.</p>
+  </section>
+</main>
+<script id="motor">
+// În muncitorii din fundal nu există nici document, nici cititor de XML. Le ajunge atât:
+if (typeof document === 'undefined') {
+  self.document = { createElement: () => new OffscreenCanvas(1, 1) };
+  self.DOMParser = class {
+    parseFromString(text) {
+      const node = (tagName, raw = '') => ({ tagName, children: [], textContent: '', attrs: Object.fromEntries([...raw.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]])), getAttribute(k) { return this.attrs[k] ?? null; } });
+      const root = node('#'), open = [root];
+      for (const [, close, tag, raw, empty, words] of text.matchAll(/<(\/?)([\w-]+)((?:\s[^>]*?)?)(\/?)>|([^<]+)/g)) {
+        if (words !== undefined) { for (const e of open) e.textContent += words; continue; }
+        if (close) { open.pop(); continue; }
+        const e = node(tag, raw); open.at(-1).children.push(e); if (!empty) open.push(e);
+      }
+      return { documentElement: root.children[0], querySelector: () => null };
+    }
+  };
+}
+
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════════
+   A. HÂRTIA: portativ, cheie, bară finală. Fundal cunoscut de ambele părți.
+   ════════════════════════════════════════════════════════════════════ */
+const CLEF = new Path2D(
+  'M-51 58C-136-23-40-166 70-117C205-57 131 131-18 109C-130 93-204-41-121-168C-64-256 105-339 25-466' +
+  'C-65-408-22-254 5-118L55 154C82 291-92 291-99 206C-104 144-23 144-25 197C-26 220-48 238-72 224' +
+  'C-32 267 59 243 41 157L-10-115C-35-244-106-441 24-540C39-551 91-458 65-354C36-232-112-164-127-64' +
+  'C-155 115 79 153 85 1C89-109-86-93-42 50Z');
+
+function drawPaper(ctx, ys) {
+  const { width: W, height: H } = ctx.canvas, sp = (ys[4] - ys[0]) / 4;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000';
+  for (const y of ys) ctx.fillRect(20, y - 1, W - 40, 2);
+  ctx.fillRect(W - 24, ys[0] - 1, 4, ys[4] - ys[0] + 2);
+  ctx.save();
+  ctx.translate(68, ys[3]);
+  ctx.scale(sp / 96, sp / 96);
+  ctx.fill(CLEF);
+  ctx.restore();
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   C. COMENZI MUSICXML ȘI SIMBOLURI DE TIPAR
+      Simulatorul primește note MusicXML, nu exemple de scris. Fiecare <simbol> de mai
+      jos e o comandă: una sau mai multe <note>, cu <type>, <dot/> și <beam>.
+      Din ele rezultă ce se desenează, mereu în aceeași formă de tipar.
+      Ce „chestii” lasă un simbol și unde apar NU scrie nicăieri: simulatorul
+      află desenându-l și scăzând pătrimea (secțiunea D).
+   ════════════════════════════════════════════════════════════════════ */
+const SHORT = 3;      // sub atâtea spații de tijă, steagul se scurtează odată cu ea
+const PRIMITIVES = Object.freeze({
+  cap:  { head: true, ring: 0 },
+  inel: { head: true, ring: .15 },
+  // Steagul gravat. Când sunt mai multe, fiecare e mai scurt, ca să rămână despărțite.
+  steag: {
+    draw(ctx, sp, notes, { level, count }) {
+      for (const n of notes) {
+        const k = (count > 1 ? .6 : 1) * Math.min(1, Math.abs(n.tipY - n.y) / sp / SHORT);
+        const d = (n.tipY < n.y ? 1 : -1) * sp, y = n.tipY + d * level * .9, x = xOf(n, y);
+        const lean = (n.tipX - n.x) / (n.tipY - n.y), at = (a, b) => [x + a * sp + lean * b * k * d, y + b * k * d];      // se înclină odată cu tija
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.bezierCurveTo(...at(.2, .75), ...at(1.3, 1.05), ...at(.85, 2.2));
+        ctx.bezierCurveTo(...at(1, 1.5), ...at(.5, .9), ...at(0, .65));
+        ctx.fill();
+      }
+    },
+  },
+  bara: {
+    // Toate barele unui grup sunt paralele cu dreapta dintre vârful primei și al ultimei tije.
+    draw(ctx, sp, notes, { level, from, to, dir }, all) {
+      const a = all[0], b = all[all.length - 1], d = a.tipY < a.y ? 1 : -1;
+      const y = x => a.tipY + (b.tipY - a.tipY) * (x - a.tipX) / (b.tipX - a.tipX) + d * (level * .75 + .1) * sp;
+      const x0 = all[from].tipX, next = all[from === to ? from + dir : to];
+      const x1 = x0 + (next.tipX - x0) * (from === to ? .4 : 1);      // „hook” = bară scurtă, spre vecin
+      ctx.lineWidth = .34 * sp; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(x0, y(x0)); ctx.lineTo(x1, y(x1)); ctx.stroke();
+    },
+  },
+  punct: {
+    draw(ctx, sp, notes) {
+      for (const n of notes) {
+        ctx.beginPath();
+        ctx.arc(n.x + (n.side * .48 * n.head + n.hx + .55 * n.head + .6) * sp, n.y + (n.hy - (n.dot ?? .2)) * sp, .18 * sp, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+  },
+});
+
+// Simbolurile fără tijă, tot de tipar. Centrate în (0, 0), măsurate în spații de portativ.
+const bulb = (c, s, x, y) => { c.beginPath(); c.arc(x * s, y * s, .21 * s, 0, Math.PI * 2); c.fill(); };
+const hook = (c, s, x, y) => { bulb(c, s, x - .33, y); c.beginPath(); c.moveTo((x - .4) * s, (y + .12) * s); c.quadraticCurveTo((x + .05) * s, (y + .37) * s, (x + .48) * s, (y - .16) * s); c.stroke(); };
+const RESTS = Object.freeze({
+  half(c, s) { c.fillRect(-.6 * s, -.25 * s, 1.2 * s, .5 * s); },
+  quarter(c, s) {
+    c.beginPath(); c.moveTo(-.3 * s, -1.45 * s); c.lineTo(.4 * s, -.6 * s);
+    c.quadraticCurveTo(-.05 * s, -.1 * s, .48 * s, .75 * s); c.quadraticCurveTo(-.3 * s, .5 * s, .12 * s, 1.45 * s);
+    c.quadraticCurveTo(-.85 * s, .75 * s, -.02 * s, .48 * s); c.lineTo(-.45 * s, -.08 * s); c.quadraticCurveTo(.12 * s, -.6 * s, -.3 * s, -1.45 * s); c.fill();
+  },
+  eighth(c, s) { hook(c, s, 0, -.62); c.beginPath(); c.moveTo(.48 * s, -.78 * s); c.lineTo(0, .95 * s); c.stroke(); },
+  '16th'(c, s) { hook(c, s, .1, -1.1); hook(c, s, -.17, -.1); c.beginPath(); c.moveTo(.58 * s, -1.26 * s); c.lineTo(-.1 * s, 1.45 * s); c.stroke(); },
+});
+
+// O pauză la locul (x, y), cu mărimea k, lățimea a și înclinarea l.
+function engraveRest(ctx, sp, type, { x, y, k = 1, a = 1, l = 0 }) {
+  ctx.save();
+  ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineWidth = .14 * sp; ctx.lineCap = 'round';
+  ctx.transform(a * k, 0, l * k, k, x, y);
+  RESTS[type](ctx, sp);
+  ctx.restore();
+}
+
+// Desenul de tipar al unui simbol: tije, capete, apoi restul. Folosit și la probe, și la rezultat.
+function engrave(ctx, sp, notes, ring, extras = []) {
+  ctx.fillStyle = ctx.strokeStyle = '#000';
+  for (const n of notes) {
+    ctx.lineCap = 'round'; ctx.lineWidth = sp * .15;
+    ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(n.tipX, n.tipY); ctx.stroke();
+    const a = .55 * n.head * sp, w = ring * sp;
+    ctx.beginPath();
+    ctx.ellipse(n.x + (n.side * .48 * n.head + n.hx) * sp, n.y + n.hy * sp, Math.max(1, a - w / 2), Math.max(1, a * n.round - w / 2), n.rot, 0, Math.PI * 2);
+    if (ring) { ctx.lineWidth = w; ctx.stroke(); } else ctx.fill();
+  }
+  for (const p of extras) p.prim.draw(ctx, sp, notes.slice(p.from, p.to + 1), p, notes);
+}
+
+const GRAMMARS = (() => {
+  const note = (type, ...rest) => `  <note><type>${type}</type>${rest.join('')}</note>`;
+  const dot = '<dot/>', beam = (n, v) => `<beam number="${n}">${v}</beam>`;
+  const symbol = (name, ...notes) => `<simbol nume="${name}">\n${notes.join('\n')}\n</simbol>`;
+  const basic = [
+    symbol('patrime', note('quarter')),
+    symbol('doime', note('half')),
+    symbol('optime_cu_steag', note('eighth')),
+    symbol('optimi_legate_cu_bara', note('eighth', beam(1, 'begin')), note('eighth', beam(1, 'end'))),
+  ];
+  const wide = [...basic,
+    symbol('patrime_cu_punct', note('quarter', dot)),
+    symbol('doime_cu_punct', note('half', dot)),
+    symbol('saisprezecime', note('16th')),
+    symbol('saisprezecimi_legate', note('16th', beam(1, 'begin'), beam(2, 'begin')), note('16th', beam(1, 'end'), beam(2, 'end'))),
+    symbol('saisprezecime_optime', note('16th', beam(1, 'begin'), beam(2, 'forward hook')), note('eighth', beam(1, 'end'))),
+    symbol('optime_punct_saisprezecime', note('eighth', dot, beam(1, 'begin')), note('16th', beam(1, 'end'), beam(2, 'backward hook'))),
+    symbol('optime_doua_saisprezecimi', note('eighth', beam(1, 'begin')), note('16th', beam(1, 'continue'), beam(2, 'begin')), note('16th', beam(1, 'end'), beam(2, 'end'))),
+    symbol('patru_optimi_legate', note('eighth', beam(1, 'begin')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'continue')), note('eighth', beam(1, 'end'))),
+  ];
+  const pause = type => `  <note><rest/><type>${type}</type></note>`;
+  const rests = [...basic, symbol('pauza_patrime', pause('quarter')), symbol('pauza_optime', pause('eighth'))];
+  wide.push(symbol('pauza_doime', pause('half')), symbol('pauza_patrime', pause('quarter')), symbol('pauza_optime', pause('eighth')), symbol('pauza_saisprezecime', pause('16th')));
+  return Object.freeze({ basic: basic.join('\n'), rests: rests.join('\n'), wide: wide.join('\n') });
+})();
+
+const TYPES = Object.freeze({ half: [2, 0], quarter: [1, 0], eighth: [1 / 2, 1], '16th': [1 / 4, 2], '32nd': [1 / 8, 3] });   // durată, steaguri
+
+// MusicXML → simboluri: durate + părțile de desenat.
+function parseGrammar(text) {
+  const doc = new DOMParser().parseFromString(`<comenzi>${text}</comenzi>`, 'application/xml');
+  if (doc.querySelector('parsererror')) throw Error('MusicXML-ul nu e bine format. Verifică dacă fiecare etichetă deschisă e și închisă.');
+  const kids = (el, tag) => [...el.children].filter(c => c.tagName === tag);
+  const symbols = kids(doc.documentElement, 'simbol').map(el => {
+    const name = el.getAttribute('nume') || '', fail = why => { throw Error(`„${name}”: ${why}`); };
+    if (!/^[\p{L}\d_]+$/u.test(name)) throw Error('Fiecare <simbol> are nevoie de un nume făcut din litere, cifre și „_”.');
+    const xml = kids(el, 'note').map(note => {
+      const type = kids(note, 'type')[0]?.textContent.trim(), ratio = kids(note, 'time-modification')[0];
+      const rest = kids(note, 'rest').length > 0;
+      if (type === 'whole') fail('nota întreagă nu are tijă, iar simulatorul găsește notele după tije.');
+      if (!Object.hasOwn(TYPES, type)) fail(`<type> trebuie să fie ${Object.keys(TYPES).join(', ')}.`);
+      const times = ratio && ['actual-notes', 'normal-notes'].map(t => Number(kids(ratio, t)[0]?.textContent));
+      if (times && !times.every(t => t > 0)) fail('<time-modification> are nevoie de <actual-notes> și <normal-notes>.');
+      const beams = kids(note, 'beam').map(b => ({ number: Number(b.getAttribute('number') || 1), value: b.textContent.trim() })).sort((a, b) => a.number - b.number);
+      return { type, dots: kids(note, 'dot').length, times, beams, rest };
+    });
+    const n = xml.length, parts = [];
+    if (!n) fail('nu are nicio <note>.');
+    if (xml.some(x => x.dots > 1)) fail('știu să desenez un singur punct.');
+    if (new Set(xml.map(x => x.type === 'half')).size > 1) fail('doimile nu se leagă cu alte note.');
+    if (xml.some(x => x.rest)) {
+      if (n > 1 || xml[0].dots || xml[0].beams.length) fail('o pauză stă singură, fără punct și fără bară.');
+      if (!Object.hasOwn(RESTS, xml[0].type)) fail(`pot desena pauze de ${Object.keys(RESTS).join(', ')}.`);
+      const total = TYPES[xml[0].type][0] * (xml[0].times ? xml[0].times[1] / xml[0].times[0] : 1), head = { name: 'pauza', prim: { ring: 0 }, from: 0, to: 0, level: 0 };
+      return { name, xml, rest: xml[0].type, durations: [total], parts: [head], head, extras: [], total };
+    }
+    const add = (prim, from, to, more) => parts.push({ name: prim, prim: PRIMITIVES[prim], from, to, level: 0, ...more });
+    add(xml[0].type === 'half' ? 'inel' : 'cap', 0, n - 1);
+    xml.forEach((x, k) => {
+      const count = TYPES[x.type][1];
+      if (x.dots) add('punct', k, k);
+      if (!x.beams.length) for (let level = 0; level < count; level++) add('steag', k, k, { level, count });
+      else if (x.beams.length !== count || x.beams.some((b, q) => b.number !== q + 1)) fail(`nota ${k + 1} (${x.type}) are nevoie de ${count} <beam>, numerotate de la 1.`);
+    });
+    for (let level = 0; level < 3; level++) {
+      let open = -1;
+      xml.forEach((x, k) => {
+        const v = x.beams[level]?.value, dir = { 'forward hook': 1, 'backward hook': -1 }[v];
+        if (open >= 0 && !['continue', 'end'].includes(v)) fail(`bara ${level + 1} începe la nota ${open + 1}, dar nu se termină.`);
+        if (v === undefined) return;
+        if (dir) { if (!xml[k + dir]) fail(`bara scurtă de la nota ${k + 1} nu are spre cine să meargă.`); add('bara', k, k, { level, dir }); }
+        else if (v === 'begin') open = k;
+        else if (open < 0 || !['continue', 'end'].includes(v)) fail(`bara ${level + 1} e greșită la nota ${k + 1}.`);
+        else if (v === 'end') { add('bara', open, k, { level }); open = -1; }
+      });
+      if (open >= 0) fail(`bara ${level + 1} începe la nota ${open + 1}, dar nu se termină.`);
+    }
+    if (n > 1 && !parts.some(p => p.name === 'bara' && p.level === 0 && p.from === 0 && p.to === n - 1)) fail('notele dintr-un simbol trebuie legate toate cu bara 1. Notele separate se scriu în simboluri separate.');
+    const durations = xml.map(x => TYPES[x.type][0] * (x.dots ? 1.5 : 1) * (x.times ? x.times[1] / x.times[0] : 1));
+    return { name, xml, durations, parts, head: parts[0], extras: parts.slice(1), total: durations.reduce((a, b) => a + b) };
+  });
+  if (!symbols.length) throw Error('Nu am găsit niciun <simbol nume="…"> cu <note> în el.');
+  if (new Set(symbols.map(c => c.name)).size !== symbols.length) throw Error('Două simboluri au același nume.');
+  const base = symbols.find(c => !c.rest && c.xml.length === 1 && c.xml[0].type === 'quarter' && c.parts.length === 1);
+  if (!base) throw Error('Lipsește ipoteza de pornire: un simbol cu o singură notă <type>quarter</type>.');
+  return [base, ...symbols.filter(c => c !== base)];
+}
+
+// Citirea finală → fișier MusicXML. `read` = [{ cmd, notes: [{ step, up }] }], treapta 0 = Mi4.
+// Barele de măsură le pune suma. Dacă suma nu iese, totul rămâne într-o singură măsură.
+function toMusicXML(read) {
+  const DIV = 24, bars = Simulator.bars(read) || [read];
+  const note = ({ cmd, notes }) => notes.map(({ step, up }, k) => {
+    const x = cmd.xml[k], p = step + 30;
+    const time = x.times ? `
+        <time-modification><actual-notes>${x.times[0]}</actual-notes><normal-notes>${x.times[1]}</normal-notes></time-modification>` : '';
+    return cmd.rest ? `      <note>
+        <rest/>
+        <duration>${Math.round(cmd.total * DIV)}</duration>
+        <voice>1</voice>
+        <type>${x.type}</type>${time}
+      </note>` : `      <note>
+        <pitch><step>${'CDEFGAB'[p % 7]}</step><octave>${Math.floor(p / 7)}</octave></pitch>
+        <duration>${Math.round(cmd.durations[k] * DIV)}</duration>
+        <voice>1</voice>
+        <type>${x.type}</type>${x.dots ? '<dot/>' : ''}${time}
+        <stem>${up ? 'up' : 'down'}</stem>${x.beams.map(b => `
+        <beam number="${b.number}">${b.value}</beam>`).join('')}
+      </note>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Muzica citită</part-name></score-part></part-list>
+  <part id="P1">
+${bars.map((bar, b) => `    <measure number="${b + 1}">${b ? '' : `
+      <attributes>
+        <divisions>${DIV}</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>${BAR}</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>`}
+${bar.map(note).join('\n')}
+    </measure>`).join('\n')}
+  </part>
+</score-partwise>
+`;
+}
+
+// Aceeași citire, tipărită curat. Ia doar note și înălțimi, nimic din scrisul omului.
+// Bara dintre măsuri apare aici, deși pe foaie nu era: o pune suma.
+function printMeasure(ctx, ys, read) {
+  const sp = ys[1] - ys[0], widths = read.flatMap(r => r.cmd.durations.map(d => Math.max(.8, Math.sqrt(d))));
+  const unit = (ctx.canvas.width - 190) / Math.max(4, widths.reduce((a, b) => a + b, 0));
+  let x = 138, slot = 0;
+  drawPaper(ctx, ys);
+  const edges = new Set((Simulator.bars(read) || []).slice(1).map(bar => bar[0]));
+  for (const item of read) {
+    const { cmd, notes } = item;
+    if (edges.has(item)) { ctx.fillStyle = '#000'; ctx.fillRect(x - .12 * unit * widths[slot] - 1, ys[0] - 1, 3, ys[4] - ys[0] + 2); }
+    if (cmd.rest) {
+      engraveRest(ctx, sp, cmd.rest, { x: x + unit * widths[slot] * .4, y: cmd.rest === 'half' ? ys[2] - .25 * sp : ys[2] });
+      x += unit * widths[slot++];
+      continue;
+    }
+    const levels = Math.max(1, ...cmd.extras.map(p => p.level + 1)), up = notes[0].up, s = up ? 1 : -1;
+    const drawn = notes.map(({ step }) => {
+      const cx = x + unit * widths[slot] * .4, y = ys[4] - step * sp / 2, sx = cx + s * .48 * sp;
+      x += unit * widths[slot++];
+      for (let l = -2; l >= step; l -= 2) ledger(l, cx);
+      for (let l = 10; l <= step; l += 2) ledger(l, cx);
+      return { x: sx, y, tipX: sx, tipY: y - s * (3.4 + .5 * (levels - 1)) * sp, side: -s, head: 1, hx: 0, hy: 0, round: .71, rot: -.35, dot: step % 2 ? 0 : .5 };
+    });
+    if (drawn.length > 1) {
+      const a = drawn[0], b = drawn[drawn.length - 1], k = (b.y - a.y) * .3 / (b.x - a.x);
+      const tips = drawn.map(n => n.tipY - k * (n.x - a.x)), at = up ? Math.min(...tips) : Math.max(...tips);
+      for (const n of drawn) n.tipY = at + k * (n.x - a.x);
+    }
+    engrave(ctx, sp, drawn, cmd.head.prim.ring, cmd.extras);
+  }
+  function ledger(step, cx) { ctx.fillStyle = '#000'; ctx.fillRect(cx - sp * .85, ys[4] - step * sp / 2 - 1, sp * 1.7, 2); }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   D. SIMULATORUL: „ce să desenez eu ca să-mi apară și mie chestia aia?”
+      Intrare: ImageData, cele 5 coordonate Y, toleranța R și comenzile MusicXML.
+
+      1. Găsește pătrimea (tijă + cap) sub fiecare notă. Aici lucrează pixelii.
+      2. O scade. Ce rămâne sunt „chestii”: pete fără nume, cu loc și legătură.
+      3. Pentru fiecare comandă: o desenează de tipar, o singură dată,
+         scade propria pătrime și trece restul prin ACELAȘI extractor orb.
+         Compară cele două liste: câte chestii sunt, unde și de cine țin.
+      4. Alege explicația cea mai ieftină pe toată măsura (drum minim).
+      5. Dacă suma nu dă 4, caută o pată care poate fi două chestii lipite sau
+         două pete care pot fi una ruptă. Suma doar întreabă; desenul confirmă.
+
+      Costul, în pixeli: cerneala pe care n-o explică nimeni + cerneala desenată
+      degeaba + MISS pentru o chestie care îi apare doar simulatorului (sau o parte
+      din MISS dacă diferă locul, grosimea sau mărimea) + cât de prost se potrivește
+      capul comenzii (plin sau inel) față de celălalt + COST pentru fiecare chestie folosită.
+   ════════════════════════════════════════════════════════════════════ */
+const GRAY = .12;     // pixel nepotrivit, dar sub toleranță
+const MISS = 150;     // chestie pe care o are doar simulatorul
+const COST = 40;      // chestie folosită
+const LAYER = .5;     // parte din MISS: atinge tija în alt număr de locuri decât a mea
+const DOUBT = 25;     // citirea unei pete ca două chestii (sau invers), nesusținută de sumă
+const TRUST = 80;     // cât costă, la verificarea cu suma, o chestie lăsată neexplicată
+// Aceleași dovezi, când matematica a lăsat doar nota și pauza la fel de lungi. Pauza de optime are
+// și ea un cap mic și o tijă, deci la ea contează aproape numai asemănarea.
+const PAIR = {
+  quarter: { shape: 6.6, tall: 3.9, straight: 2.4, left: -2.2, pieces: 2.8, round: 2.7, none: -6.7 },
+  other: { shape: 7.1, tall: .7, straight: .6, left: -.3, pieces: 1.7, round: 1.4, none: -2.3 },
+};
+const BALD = 150;     // pătrime fără cap: capul desenat nu acoperă cerneală în afara tijei
+const HOLE = 250;     // cel mult atât costă capul greșit (plin în loc de inel sau invers)
+const SHARP = 140;    // cât costă capul care se potrivește de e ori mai prost decât celălalt
+const RING = .19;    // cu atât trebuie să fie mai bun inelul decât capul plin (logaritm)
+const FAT = 2;        // chestia lui e mult mai groasă decât a mea (sau invers)
+const LEAN = .1;      // ...dar atâta diferență de grosime iert, în spații
+const SMALL = 2;    // chestia lui e mult mai mică decât a mea
+const HALF = .6;      // ...adică sub partea asta din ea
+const LARGE = .3;     // sau mult mai mare
+const TIMES = 2.6;    // ...adică de peste atâtea ori
+const SIDE = .4;      // e de cealaltă parte a tijei
+const MINLEN = 1.7;   // cea mai scurtă tijă, în spații de portativ
+const OPEN = 1;       // raza golului din inelul meu, cel puțin, în pixeli
+const END = .35;      // capul poate urca pe tijă cel mult atât din ea
+const MINSHORT = 1.3; // ...iar dacă nu găsesc nicio tijă, încerc și de la atât
+const SPECK = 30;     // sub atâția pixeli, o pată e praf
+const STANDS = { shape: 7.9, tall: 3.3, straight: 2.2, left: -1.8, pieces: 2.7, round: 2.7, none: -7.1 };   // cât cântărește fiecare dovadă că pătrimea stă în picioare
+const FAITH = .5;     // la îndoială, presupunerea rămâne: e pătrime
+const SURE = 1;       // peste atât, pătrimea stă (sau nu stă) sigur; între -1 și 1 are voie să aleagă suma
+const UNSURE = 1.5;   // până aici îi spun omului că nu sunt sigur
+const PULL = 80;      // cât costă să merg împotriva acestei dovezi
+const VAGUE = 120;    // cât contează asemănarea între o pauză și alta: puțin, acolo hotărăște suma
+const SOLO = 60;      // o chestie fără tijă, explicată de un singur simbol
+const FAR = .075;     // peste atâta depărtare (din înălțimea ei), nicio formă nu seamănă cu chestia
+const CAP = 260;      // peste atât, o explicație e la fel de proastă ca oricare alta...
+const SLOPE = .4;     // ...sau aproape, și decide suma
+const PX = Object.freeze({ EMPTY: 0, MATCH: 1, NEAR: 2, RED: 3, BLUE: 4, PAPER: 5, THING: 6 });
+
+// Locul unei chestii încă neidentificate.
+const UNKNOWN = Object.freeze({ name: 'chestie', xml: [], durations: [0], parts: [], head: { name: '', prim: { ring: 0 } }, extras: [], total: 0 });
+
+const BAR = 4;        // timpi într-o măsură; câte măsuri sunt, nu știe nimeni
+
+class Simulator {
+  constructor(imageData, staffYs, tolerance, symbols) {
+    this.symbols = symbols;
+    const W = this.W = imageData.width, H = this.H = imageData.height;
+    this.ys = [...staffYs];
+    this.sp = (this.ys[4] - this.ys[0]) / 4;
+    this.R = tolerance;
+
+    const tmp = document.createElement('canvas');   // canvasul temporar de probă
+    tmp.width = W; tmp.height = H;
+    this.ctx = tmp.getContext('2d', { willReadFrequently: true });
+    this.paper = this.blank(imageData);
+    this.target = Simulator.dark(imageData).map((v, i) => v && !this.paper[i] ? 1 : 0);
+    this.ink = [];
+    this.target.forEach((v, i) => { if (v) this.ink.push(i); });
+    this.all = this.ink;                             // `ink` rămâne fără chestiile libere
+    this.rests = symbols.filter(c => c.rest);
+    this.solos = symbols.filter(c => !c.rest && c.durations.length === 1 && !c.xml[0].dots);
+    this.disc = this.discOf(this.R);
+    this.wide = this.discOf(this.R + .9);           // la scădere iert ceva mai mult
+    this.fine = this.discOf(1);
+    this.close = new Uint8Array(W * H);
+    for (const i of this.ink) for (const o of this.fine) this.close[i + o] = 1;
+    this.near = new Uint8Array(W * H);
+    for (const i of this.ink) for (const o of this.disc) this.near[i + o] = 1;
+    this.stamp = new Uint32Array(W * H);
+    this.cover = new Uint32Array(W * H);
+    this.bit = new Uint32Array(W * H);
+    this.tick = 0;
+
+    this.stems = [];
+    this.program = [];
+    this.cursor = 0;
+    this.paths = [{ cost: 0, items: [] }];
+    this.cands = [];
+    this.phase = 'stems';
+    this.renders = 0;
+    this.big = Infinity;
+  }
+
+  apartAt() { return 1.8; }                         // cât de aproape pot sta două bețe, în spații
+
+  // Ce era pe foaie înainte să scrie omul.
+  blank() {
+    drawPaper(this.ctx, this.ys);
+    return Simulator.dark(this.ctx.getImageData(0, 0, this.W, this.H));
+  }
+
+  static dark({ data }) {
+    const m = new Uint8Array(data.length / 4);
+    for (let i = 0; i < m.length; i++) m[i] = data[i * 4] < 140 ? 1 : 0;
+    return m;
+  }
+
+  discOf(R) {
+    const r = Math.floor(R), out = [];
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= R * R) out.push(y * this.W + x);
+    return out;
+  }
+
+  /* ── Desenul ──────────────────────────────────────────────────────── */
+  // Pixelii de cerneală ai notelor: tijă + cap, plus primitivele `extras`.
+  render(notes, ring, extras = []) {
+    if (!extras.length && notes.length === 1) return this.quick(notes[0], ring);
+    const { ctx, W, H, sp } = this, big = extras.length ? 2.6 : 0;
+    const pad = 4 + sp * Math.max(big, ...notes.map(n => 1.15 * n.head + Math.max(Math.abs(n.hx), Math.abs(n.hy))));
+    const xs = notes.flatMap(n => [n.x, n.tipX]), ys = notes.flatMap(n => [n.y, n.tipY]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+    ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+    engrave(ctx, sp, notes, ring, extras);
+    const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0), out = [];
+    for (let y = y0, a = 3; y < y1; y++)
+      for (let x = x0, i = y * W + x0; x < x1; x++, i++, a += 4) if (data[a] > 115 && !this.paper[i]) out.push(i);
+    this.renders++;
+    return out;
+  }
+
+  // Același desen (tijă + cap plin sau inel), socotit direct, fără canvas: se cere de mii de ori.
+  quick(n, ring) {
+    const { W, H, sp, paper } = this, out = [], r = .075 * sp, a = .55 * n.head * sp, b = a * n.round, w = ring * sp;
+    const cx = n.x + (n.side * .48 * n.head + n.hx) * sp, cy = n.y + n.hy * sp, c = Math.cos(n.rot), t = Math.sin(n.rot);
+    const A = Math.max(1, a - w / 2) + w / 2, B = Math.max(1, b - w / 2) + w / 2, a2 = A - w, b2 = B - w, open = ring && a2 > 0 && b2 > 0;
+    const R = Math.max(A, B) + 1, dx = n.tipX - n.x, dy = n.tipY - n.y, L = dx * dx + dy * dy || 1, lo = Math.min(n.y, n.tipY) - r - 1, hi = Math.max(n.y, n.tipY) + r + 1;
+    const y0 = Math.max(0, Math.floor(Math.min(cy - R, lo))), y1 = Math.min(H - 1, Math.ceil(Math.max(cy + R, hi)));
+    const x0 = Math.max(0, Math.floor(Math.min(cx - R, n.x - 3, n.tipX - 3))), x1 = Math.min(W - 1, Math.ceil(Math.max(cx + R, n.x + 3, n.tipX + 3)));
+    for (let y = y0; y <= y1; y++) {
+      const py = y + .5, hy = py - cy, near = Math.abs(hy) <= R, on = py >= lo && py <= hi, sx = n.x + dx * Math.max(0, Math.min(1, (py - n.y) / (dy || 1)));
+      let p = x0, q = x1;
+      if (!near) { if (!on) continue; p = Math.max(x0, Math.floor(sx - 4)); q = Math.min(x1, Math.ceil(sx + 4)); }
+      for (let x = p, i = y * W + p; x <= q; x++, i++) {
+        if (paper[i]) continue;
+        const px = x + .5;
+        let hit = false;
+        if (on && Math.abs(px - sx) < 4) {
+          const u = Math.max(0, Math.min(1, ((px - n.x) * dx + (py - n.y) * dy) / L)), ex = px - n.x - u * dx, ey = py - n.y - u * dy;
+          hit = ex * ex + ey * ey < (r + .05) * (r + .05);
+        }
+        if (!hit && near) {
+          const hx = px - cx, u = hx * c + hy * t, v = hy * c - hx * t;
+          hit = (u / A) ** 2 + (v / B) ** 2 < 1 && !(open && (u / a2) ** 2 + (v / b2) ** 2 < 1);
+        }
+        if (hit) out.push(i);
+      }
+    }
+    this.renders++;
+    return out;
+  }
+
+  // Pătrimea față de cerneala care îi rămâne de explicat. Conturul capului trebuie să
+  // existe în țintă; ce e înăuntru se judecă separat, ca o chestie în minus (`hole`).
+  // `bald` = cât din contur nu stă pe cerneală din afara tijei (0 = cap adevărat).
+  measure(n, ink) {
+    const { stamp, disc, target, near, W } = this, half = .23 * this.sp;
+    const slope = (n.tipX - n.x) / (n.tipY - n.y), aside = i => { const x = i % W; return Math.abs(x - n.x - slope * ((i - x) / W - n.y)) > half; };
+    let red = 0, gray = 0, blue = 0, head = 0, found = 0;
+    for (const i of this.render([n], .15)) {
+      if (aside(i)) { head++; if (near[i]) found++; }
+      if (!target[i]) { if (near[i]) gray++; else red++; }
+    }
+    const own = this.render([n], 0), zone = this.tick += 2, hit = zone + 1;
+    for (const i of own) stamp[i] = hit;
+    for (const i of own) {
+      if (stamp[i - 1] === hit && stamp[i + 1] === hit && stamp[i - W] === hit && stamp[i + W] === hit) continue;
+      for (const o of disc) if (stamp[i + o] !== hit) stamp[i + o] = zone;
+    }
+    let real = 0;
+    for (const i of ink) {
+      if (stamp[i] !== hit) { if (stamp[i] === zone) gray++; else { blue++; continue; } }
+      if (aside(i)) real++;
+    }
+    return { red, blue, gray, bald: Math.max(0, 1 - Math.min(found, real) / Math.max(head, .1 * this.sp * this.sp) / .6) };
+  }
+
+  // Duelul capetelor: desenez capul plin și inelul, fiecare cu poziția lui cea mai bună,
+  // și număr pixelii pe care nu se potrivesc. Întoarce [plin, gol].
+  duel(n, stem) {
+    if (n.duel) return n.duel;
+    const { W, sp, fine, close, stamp } = this, half = .23 * sp, slope = (n.tipX - n.x) / (n.tipY - n.y);
+    const aside = i => { const x = i % W; return Math.abs(x - n.x - slope * ((i - x) / W - n.y)) > half; };
+    const cx = n.x + (n.side * .48 * n.head + n.hx) * sp, cy = n.y + n.hy * sp, reach = (.55 * n.head * Math.max(1, n.round) + .5) * sp;
+    const ink = stem.ink.filter(i => { const x = i % W; return aside(i) && Math.hypot(x - cx, (i - x) / W - cy) < reach; });
+    return n.duel = [0, .15].map(ring => {
+      const m = { ...n }, val = () => {
+        if (ring && (.55 * m.head * Math.min(1, m.round) - ring) * sp < OPEN) return Infinity;       // inelul meu trebuie să aibă gol
+        const px = this.render([m], ring), mark = ++this.tick;
+        let c = 0;
+        for (const i of px) { if (!close[i] && aside(i)) c++; for (const o of fine) stamp[i + o] = mark; }
+        for (const i of ink) if (stamp[i] !== mark) c++;
+        return c;
+      };
+      if (ring) { m.round = Math.max(m.round, .25); m.head = Math.max(m.head, (OPEN / sp + ring + .01) / .55 / Math.min(1, m.round)); }
+      let v = val();
+      for (const scale of [1, .5, .25])
+        for (const [k, lo, hi, step] of [['hy', -2.2, 2.2, .2], ['hx', -1.6, 1.6, .2], ['head', .5, 3.8, .2], ['round', .1, 1.8, .12], ['rot', -1.5, 1.2, .25]])
+          for (const dir of [1, -1]) {
+            let moved = false;
+            for (;;) {
+              const old = m[k], next = Math.max(lo, Math.min(hi, old + dir * step * scale));
+              if (next === old) break;
+              m[k] = next;
+              const w = val();
+              if (w >= v) { m[k] = old; break; }
+              v = w; moved = true;
+            }
+            if (moved) break;
+          }
+      return v;
+    });
+  }
+
+  // Peste 0: inelul meu se potrivește mai bine decât capul plin. Ca raport, nu ca diferență de
+  // pixeli: un cap mâzgălit mare are multe goluri și când e plin.
+  ringer(n, stem) { const [full, open] = this.duel(n, stem); return Math.log((full + 12) / (open + 12)) - RING; }
+
+  // Cât de groasă e o pată, cu golurile umplute: raza celui mai mare cerc care încape în ea.
+  fat(px) {
+    const { W, paper } = this;
+    let x0 = W, x1 = 0, y0 = this.H, y1 = 0;
+    for (const p of px) { const x = p % W, y = (p - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const G = 2, w = x1 - x0 + 5 + 2 * G, h = y1 - y0 + 5 + 2 * G, m = new Uint8Array(w * h), at = p => { const x = p % W; return ((p - x) / W - y0 + 2 + G) * w + x - x0 + 2 + G; };
+    for (const p of px) { const q = at(p); for (let dy = -G; dy <= G; dy++) for (let dx = -G; dx <= G; dx++) m[q + dy * w + dx] = 1; }
+    const q = [0]; m[0] = 2;
+    for (let k = 0; k < q.length; k++) for (const o of [-1, 1, -w, w]) { const n = q[k] + o; if (n >= 0 && n < m.length && !m[n]) { m[n] = 2; q.push(n); } }
+    let best = 0;                                    // distanța până afară, în două treceri
+    const d = new Float32Array(m.length);
+    for (let i = 0; i < m.length; i++) d[i] = m[i] === 2 ? 0 : Math.min(i >= w ? Math.min(d[i - w] + 1, d[i - w - 1] + 1.4, d[i - w + 1] + 1.4) : 0, i % w ? d[i - 1] + 1 : 0);
+    for (let i = m.length - 1; i >= 0; i--) if (d[i]) { d[i] = Math.min(d[i], d[i + 1] + 1, d[i + w] + 1, d[i + w + 1] + 1.4, d[i + w - 1] + 1.4); if (d[i] > best) best = d[i]; }
+    return Math.max(0, best - G) / this.sp;
+  }
+
+  /* ── Extractorul orb: aceeași funcție pentru om și pentru simulator ── */
+  // Scade pătrimile `notes` (bețele i..j) și tijele vecine, apoi descrie ce rămâne.
+  extract(ink, notes, i, j) {
+    const { W, H, sp, cover, bit, paper } = this, mark = ++this.tick, last = this.stems.length - 1;
+    const lo = Math.max(0, i - 1), hi = Math.min(last, j + 1), lines = [];
+    for (let k = lo; k <= hi; k++) lines.push(k >= i && k <= j ? notes[k - i] : this.beside(k));
+    for (const p of this.render(notes, 0)) for (const o of this.wide) cover[p + o] = mark;
+    const half = .23 * sp;
+    for (const n of lines) {
+      const a = Math.max(0, Math.floor(Math.min(n.y, n.tipY) - half)), b = Math.min(H - 1, Math.ceil(Math.max(n.y, n.tipY) + half));
+      for (let y = a; y <= b; y++) {
+        const x = xOf(n, y);
+        for (let X = Math.ceil(x - half); X <= x + half; X++) cover[y * W + X] = mark;
+      }
+    }
+    const rest = ink.filter(p => cover[p] !== mark), out = [];
+    for (const p of rest) bit[p] = mark;
+    // Liniile portativului nu taie o pată în două.
+    for (const p of rest) for (const d of [W, -W]) {
+      let k = p + d, n = 0;
+      while (paper[k] && n < 4) { k += d; n++; }
+      if (n && bit[k] === mark) for (let q = p + d; q !== k; q += d) bit[q] = mark;
+    }
+    for (const s of rest) {
+      if (bit[s] !== mark) continue;
+      const q = [s], px = [];
+      bit[s] = 0;
+      for (let h = 0; h < q.length; h++) {
+        const p = q[h];
+        if (!paper[p]) px.push(p);
+        for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) if (bit[p + o] === mark) { bit[p + o] = 0; q.push(p + o); }
+      }
+      if (px.length >= SPECK) this.describe(px, lines, lo, i, j, out);
+    }
+    return out.sort((a, b) => b.px.length - a.px.length).slice(0, 7);
+  }
+
+  // O pată devine o chestie: cu loc (u de-a lungul tijei, 0 = capăt cu cap, 1 = vârf),
+  // parte (v), depărtare de tijă și dacă face punte între două tije. Fără niciun nume.
+  describe(px, lines, lo, i, j, out) {
+    const { W, sp } = this;
+    let x0 = 1e9, x1 = -1, my = 0;
+    for (const p of px) { const x = p % W; if (x < x0) x0 = x; if (x > x1) x1 = x; my += (p - x) / W / px.length; }
+    const gaps = [];
+    for (let g = 0; g + 1 < lines.length; g++) {
+      const a = xOf(lines[g], my), b = xOf(lines[g + 1], my);
+      if ((Math.min(x1, b) - Math.max(x0, a)) / (b - a) > .6) gaps.push([g + lo, a, b]);
+    }
+    for (const [g, a, b] of gaps) {
+      if (g < i || g >= j) { if (gaps.length === 1) return; continue; }      // punte spre un băț străin
+      const part = gaps.length === 1 ? px : px.filter(p => p % W >= a && p % W <= b);
+      out.push(this.place(part, [lines[g - lo], lines[g - lo + 1]], { gap: g - i, at: g - i }));
+    }
+    if (gaps.length) return;
+    let at = -1, best = 1e9;
+    lines.forEach((n, k) => {
+      for (let q = 0; q < px.length; q += 2) {
+        const d = this.toNote(n, px[q]);
+        if (d < best) { best = d; at = k + lo; }
+      }
+    });
+    if (at >= i && at <= j) out.push(this.place(px, [lines[at - lo]], { gap: null, at: at - i }));
+  }
+
+  beside(k) { return this.stems[k].line; }
+  toNote(n, p) { const [u, v] = this.frame(n, p); return Math.hypot(v, 3 * Math.max(0, u - 1, -u)); }
+
+  frame(n, p) {
+    const x = p % this.W, y = (p - x) / this.W, u = (y - n.y) / (n.tipY - n.y);
+    return [u, (x - n.x - u * (n.tipX - n.x)) / this.sp];
+  }
+
+  place(px, lines, thing) {
+    let u = 0, v = 0, touch = 1e9, tu = 0, x0 = 1e9, x1 = -1;
+    const pos = px.map(p => {
+      const f = lines.map(n => this.frame(n, p)).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0], x = p % this.W;
+      u += f[0] / px.length; v += f[1] / px.length;
+      const d = Math.abs(f[1]) + 3 * Math.max(0, f[0] - 1, -f[0]);
+      if (d < touch) { touch = d; tu = f[0]; }
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      return f;
+    });
+    // Câte straturi are pata: la tijă (locuri de atingere) sau pe înălțime (punte).
+    let layers = [];
+    if (thing.gap === null) {
+      const us = pos.filter(f => Math.abs(f[1]) < touch + .12).map(f => f[0]).sort((a, b) => a - b);
+      let g = [];
+      for (const q of us) { if (g.length && q - g[g.length - 1] > .1) { layers.push(g); g = []; } g.push(q); }
+      layers.push(g);
+      layers = layers.map(g => g.reduce((a, b) => a + b) / g.length);
+    } else {
+      const cols = new Map();
+      for (const p of px) { const x = p % this.W; if (!cols.has(x)) cols.set(x, []); cols.get(x).push((p - x) / this.W); }
+      const multi = [...cols.values()].filter(c => { c.sort((a, b) => a - b); return c.some((y, k) => k && y - c[k - 1] > 5); }).length;
+      const thick = px.length / (x1 - x0 + 1) / this.sp;
+      layers = multi > .2 * cols.size || thick > .6 ? [u + .11, u - .11] : [u];
+      tu = u;
+    }
+    return { ...thing, px, u, v, tu, touch, layers, x0, x1, fat: thing.gap === null ? this.fat(px) : 0, size: px.length / this.sp / this.sp };
+  }
+
+  /* ── Compararea listelor ──────────────────────────────────────────── */
+  // Cât de diferite sunt două chestii, 0..1. Contează cam unde e legată de tijă, cam unde
+  // stă, în câte locuri atinge, cât e de groasă și cât e de mare. Conturul nu se compară.
+  apart(a, b) {
+    if (a.gap !== b.gap || a.at !== b.at) return 9;
+    const twice = a.layers.length !== b.layers.length ? LAYER : 0;             // atinge tija în alt număr de locuri
+    if (a.gap !== null) return Math.min(1, twice + .9 * Math.max(0, Math.abs(a.u - b.u) - .15));
+    const size = a.size / (a.share || 1), body = FAT * Math.max(0, Math.abs(a.fat - b.fat) - LEAN) + SMALL * Math.max(0, HALF - size / b.size) + LARGE * Math.max(0, size / b.size - TIMES)
+      + (a.v * b.v < 0 && Math.abs(a.v) > .3 ? SIDE : 0);
+    return Math.min(2, body) + Math.min(1, twice + .9 * Math.max(0, Math.abs(a.tu - b.tu) - .15) + .35 * Math.abs(a.u - b.u) + .15 * Math.abs(a.touch - b.touch) + .1 * Math.min(2, Math.abs(a.v - b.v)));
+  }
+
+  // Cea mai ieftină împerechere a chestiilor mele cu ale omului.
+  match(theirs, mine) {
+    const go = (k, used) => {
+      if (k === mine.length) return { cost: 0, pairs: [] };
+      const skip = go(k + 1, used);
+      let best = { cost: skip.cost + MISS, pairs: skip.pairs };
+      theirs.forEach((t, q) => {
+        if (used >> q & 1) return;
+        const d = this.apart(t, mine[k]);
+        if (d > 3) return;
+        const r = go(k + 1, used | 1 << q), cost = r.cost + MISS * d - t.px.length / (t.share || 1);
+        if (cost < best.cost) best = { cost, pairs: [[t, mine[k]], ...r.pairs] };
+      });
+      return best;
+    };
+    return go(0, 0);
+  }
+
+  // Aceeași cerneală, citită altfel: o pată = două chestii lipite, două pete = una ruptă.
+  readings(things, notes) {
+    const out = [{ things, doubt: null }];
+    // Numai când suma întreabă: o pată mult mai groasă decât ce scrie omul ăsta de obicei.
+    things = things.map(t => t.gap === null && t.layers.length === 1 && t.tu > .5 && t.size > this.big ? { ...t, layers: [t.tu, t.tu - .25] } : t);
+    things.forEach((t, k) => {
+      const mean = t.layers.reduce((a, b) => a + b, 0) / t.layers.length;
+      // Cu trei atingeri încerc și trei chestii, și două (unesc atingerile cele mai apropiate).
+      for (let at = t.layers; at.length > 1;) {
+        const share = at.length, parts = at.map(u => ({ ...t, tu: u, u: t.gap === null ? t.u + u - mean : u, share, layers: [u] }));
+        out.push({ things: [...things.filter((_, q) => q !== k), ...parts], doubt: { kind: 'lipite', count: share, thing: t, price: DOUBT } });
+        let m = 1;
+        for (let q = 2; q < at.length; q++) if (Math.abs(at[q] - at[q - 1]) < Math.abs(at[m] - at[m - 1])) m = q;
+        at = [...at.slice(0, m - 1), (at[m] + at[m - 1]) / 2, ...at.slice(m + 1)];
+      }
+      things.slice(k + 1).forEach(z => {
+        if (t.gap !== null || z.gap !== null || Math.abs(t.u - z.u) > .2) return;
+        const g = Math.min(t.at, z.at), A = notes[g], B = notes[g + 1];
+        if (!B || Math.abs(t.at - z.at) > 1) return;
+        const y = A.tipY, w = xOf(B, y) - xOf(A, y), len = t.x1 - t.x0 + z.x1 - z.x0;
+        if (len < .75 * w || len > 1.15 * w || Math.min(t.x1, z.x1) - Math.max(t.x0, z.x0) > .1 * w) return;
+        if (Math.min(t.x0, z.x0) < xOf(A, y) - .15 * w || Math.max(t.x1, z.x1) > xOf(B, y) + .15 * w) return;      // o bară stă între bețe
+        const one = this.place([...t.px, ...z.px], [A, B], { gap: g, at: g });
+        out.push({ things: [...things.filter(q => q !== t && q !== z), one], doubt: { kind: 'rupte', count: 1, thing: one, price: 3 * DOUBT } });
+      });
+    });
+    return out;
+  }
+
+  /* ── Pasul 1: doar bețele ─────────────────────────────────────────── */
+  stepStems() {
+    const { W, H, sp } = this, minLen = MINLEN * sp;
+    const wide = new Uint8Array(W * H);              // cerneală ±2 px, pentru tije curbate
+    let left = W, right = 0;
+    for (const i of this.ink) {
+      for (let o = -2; o <= 2; o++) wide[i + o] = 1;
+      left = Math.min(left, i % W); right = Math.max(right, i % W);
+    }
+    let runs = [];
+    for (let deg = -30; deg <= 30; deg += 2) {
+      const t = Math.tan(deg * Math.PI / 180), lean = Math.ceil(Math.abs(t) * H / 2) + 2;
+      for (let c = left - lean; c <= right + lean; c++) {
+        let y0 = -1, y1 = -1, ink = 0, core = 0;
+        for (let y = 0; y <= H; y++) {
+          const x = Math.round(c + t * (y - H / 2)), i = y * W + x, inside = y < H && x >= 0 && x < W;
+          if (inside && wide[i] && !this.paper[i]) { if (y0 < 0) y0 = y; y1 = y; ink++; core += this.target[i]; continue; }
+          if (inside && this.paper[i] && y0 >= 0) continue;
+          if (y0 >= 0 && (y - y1 > 4 || y === H)) {
+            if (y1 - y0 >= MINSHORT * sp && ink >= .75 * (y1 - y0)) runs.push({ c, t, y0, y1, score: ink + .5 * core - .3 * Math.abs(deg) });
+            y0 = -1; ink = core = 0;
+          }
+        }
+      }
+    }
+    const long = runs.filter(r => r.y1 - r.y0 >= minLen), short = runs;
+    if (long.length) runs = long;                    // tijele foarte scurte, numai dacă altceva nu există
+    runs.sort((a, b) => b.score - a.score);
+    const at = (r, y) => r.c + r.t * (y - H / 2), mid = r => at(r, (r.y0 + r.y1) / 2), kept = [];
+    for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > this.apartAt(k, r) * sp)) kept.push(r);
+    kept.sort((a, b) => mid(a) - mid(b));
+    const stick = r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } });
+    this.stems = kept.map(stick);
+    let free = this.loose();
+    // O chestie fără tijă lungă poate avea una scurtă sau strâmbă: presupun și acolo o pătrime.
+    short.sort((a, b) => b.score - a.score);
+    const late = free.flatMap(f => {
+      const own = new Set(f.ink), on = r => { let n = 0; for (let y = r.y0; y <= r.y1; y++) { const p = y * W + Math.round(at(r, y)); if ([-2, -1, 0, 1, 2].some(o => own.has(p + o))) n++; } return n >= .6 * (r.y1 - r.y0); };
+      const run = short.find(on);
+      return run ? [{ f, s: stick(run) }] : [];
+    });
+    if (late.length) {
+      free = free.filter(f => !late.some(l => l.f === f));
+      for (const { f, s } of late) { this.ink.push(...f.ink); this.stems.push(s); }
+      this.ink.sort((a, b) => a - b);
+      this.stems.sort((a, b) => a.line.x + a.line.tipX - b.line.x - b.line.tipX);
+    }
+    this.share();
+    for (const s of this.stems) {
+      const before = this.renders;
+      s.ways = [true, false].flatMap(up => this.locate(s, up));
+      s.tried = this.renders - before;
+      s.note = s.ways.slice().sort((a, b) => a.fit - b.fit)[0];
+    }
+    this.stems = [...this.stems, ...free].sort((a, b) => a.line.x + a.line.tipX - b.line.x - b.line.tipX);
+    this.phase = 'quarters';
+    this.join();
+    return { type: 'stems', stems: this.stems, joins: this.joins };
+  }
+
+  // Două bețe vecine pot fi două simboluri sau unul singur, cu o chestie scrisă ca un băț.
+  // Desenez ambele variante peste aceeași cerneală. Dacă un singur simbol iese mai ieftin,
+  // citesc măsura până la capăt în ambele feluri și alege suma. La egalitate rămân două.
+  join() {
+    const least = (span, k) => Math.min(...this.symbols.filter(c => !c.rest && c.durations.length === span).map(c => this.candidate(c, k).cost ?? Infinity));
+    this.joins = [];
+    for (let k = 0; k + 1 < this.stems.length; k++) {
+      const all = this.stems, pair = [all[k], all[k + 1]];
+      if (pair.some(s => s.free)) continue;
+      const two = Math.min(least(1, k) + least(1, k + 1), least(2, k)), ink = [...pair[0].ink, ...pair[1].ink];
+      const [best] = pair.map(({ line, len, blobs, ways, note, tried }) => {
+        this.stems = [...all.slice(0, k), { line, len, blobs, ways, note, tried, ink }, ...all.slice(k + 2)]; this.cache = null;
+        return { stems: this.stems, cost: least(1, k) };
+      }).sort((a, b) => a.cost - b.cost);
+      this.stems = all; this.cache = null;
+      if (best.cost >= two) continue;
+      const [a, b] = [this.ahead(all), this.ahead(best.stems)], won = b.rank < a.rank;
+      this.joins.push({ two, one: best.cost, a, b, won, x: pair.map(s => (s.line.x + s.line.tipX) / 2) });
+      if (won) { this.stems = best.stems; k = Math.max(-1, k - 2); }
+    }
+  }
+
+  // Citește măsura până la capăt pe o copie. Locul: 0 = suma e 4 din văzute, 1 = 4 cu ceva dedus, 2 = nu e 4.
+  ahead(stems) {
+    const copy = Object.assign(Object.create(Simulator.prototype), this, { stems: stems.map(s => ({ ...s })), paths: [{ cost: 0, items: [] }], cands: [], program: [], cursor: 0, cache: null, join() {} });
+    while (copy.step());
+    this.tick = copy.tick;
+    const sum = Simulator.sum(copy.program), cost = copy.program.reduce((t, c) => t + c.cost, 0);
+    return { sum, cost, names: copy.program.map(c => c.cmd.name), rank: !Simulator.bars(copy.program) ? 2 : copy.deduced?.length ? 1 : 0 };
+  }
+
+  // Bucățile din care e făcută o pată. Liniile portativului nu o taie.
+  pieces(ink) {
+    const { W, paper } = this, left = new Set(ink), out = [];
+    for (const s of ink) {
+      if (!left.delete(s)) continue;
+      const px = [s];
+      for (let h = 0; h < px.length; h++) for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
+        let p = px[h] + o;
+        for (let n = 0; paper[p] && n < 4 && Math.abs(o) > 1; n++) p += o > 0 ? W : -W;
+        if (left.delete(p)) px.push(p);
+      }
+      if (px.length >= SPECK) out.push(px);
+    }
+    return out;
+  }
+
+  // Chestiile libere: pete care nu ating și nu însoțesc nicio tijă. Petele apropiate
+  // între ele sunt o singură chestie. Ce sunt, se hotărăște mai târziu.
+  loose() {
+    const { W, sp } = this, blobs = [];
+    if (!this.rests.length) return [];
+    const reach = p => { const x = p % W, y = (p - x) / W; return Math.min(1e9, ...this.stems.map(({ line: n }) => {
+      const dx = n.tipX - n.x, dy = n.tipY - n.y, t = Math.max(0, Math.min(1, ((x - n.x) * dx + (y - n.y) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - n.x - t * dx, .5 * (y - n.y - t * dy)); })); };      // în prelungirea tijei caut mai departe: capul poate fi rupt de ea
+    for (const px of this.pieces(this.ink)) {
+      const xs = px.map(p => p % W), ys = px.map(p => Math.floor(p / W));
+      let near = 1e9;
+      for (let i = 0; i < px.length; i += 3) near = Math.min(near, reach(px[i]));
+      blobs.push({ px, near, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+    }
+    const out = [];
+    for (const b of blobs.filter(b => b.near > 1.5 * sp && b.px.length >= SPECK).sort((a, b) => a.x0 - b.x0)) {
+      const a = out[out.length - 1];
+      if (a && b.x0 - a.x1 < .5 * sp) { a.px.push(...b.px); a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); }
+      else out.push({ ...b, px: [...b.px] });
+    }
+    const free = out.filter(b => b.px.length > .25 * sp * sp).map(b => {
+      const x = (b.x0 + b.x1) / 2, line = { x, y: Math.max(b.y1, b.y0 + 4), tipX: x, tipY: b.y0 };
+      return { free: true, ink: b.px, blobs: [], ways: [], len: 0, tried: 0, line, note: { ...line, up: true, side: 0, head: .01, hx: 0, hy: 0, round: 1, rot: 0 } };
+    });
+    const gone = new Set(free.flatMap(f => f.ink));
+    if (gone.size) this.ink = this.ink.filter(p => !gone.has(p));
+    return free;
+  }
+
+  // Puncte rare din desenul unui simbol, în spații de portativ, centrate.
+  outline(key, paint) {
+    const cache = this.outlines ??= new Map();
+    if (cache.has(key)) return cache.get(key);
+    const { sp } = this, size = Math.ceil(8 * sp), cv = document.createElement('canvas'), out = [];
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.translate(size / 2, size / 2); ctx.fillStyle = ctx.strokeStyle = '#000';
+    paint(ctx);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    for (let i = 0; i < size * size; i++) if (data[i * 4 + 3] > 115) out.push([(i % size - size / 2) / sp, (Math.floor(i / size) - size / 2) / sp]);
+    const step = Math.max(1, Math.floor(out.length / 110)), some = out.filter((_, i) => i % step === 0);
+    cache.set(key, some);
+    return some;
+  }
+
+  // Cât de departe rămâne un simbol de tipar de o pată, după ce îi caut locul, mărimea și
+  // înclinarea: distanța medie dus-întors, în părți din înălțimea petei. Forma nu se îndoaie.
+  likeness(px, shape) {
+    const { W } = this, skip = Math.max(1, Math.floor(px.length / 110)), ink = [];
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, top = 1e9, low = -1e9;
+    px.forEach((p, i) => { const x = p % W, y = (p - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i % skip === 0) ink.push([x, y]); });
+    for (const [, y] of shape) { top = Math.min(top, y); low = Math.max(low, y); }
+    const h = Math.max(y1 - y0, x1 - x0, 1), k0 = h / Math.max(low - top, 1), mine = new Float64Array(shape.length);
+    const n = shape.length, m = ink.length, sx = Float64Array.from(shape, p => p[0]), sy = Float64Array.from(shape, p => p[1]), ix = Float64Array.from(ink, p => p[0]), iy = Float64Array.from(ink, p => p[1]), ax = new Float64Array(n), ay = new Float64Array(n);
+    const val = q => {
+      for (let j = 0; j < n; j++) { ax[j] = q.x + (sx[j] * q.a + q.l * sy[j]) * q.k; ay[j] = q.y + sy[j] * q.k; }
+      let a = 0, b = 0;
+      mine.fill(1e9);
+      for (let i = 0; i < m; i++) {
+        const x = ix[i], y = iy[i];
+        let best = 1e9;
+        for (let j = 0; j < n; j++) { const u = ax[j] - x, v = ay[j] - y, d = u * u + v * v; if (d < best) best = d; if (d < mine[j]) mine[j] = d; }
+        a += Math.sqrt(best);
+      }
+      for (let j = 0; j < n; j++) b += Math.sqrt(mine[j]);
+      return (a / m + b / n) / 2 / h;
+    };
+    const q = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: k0, a: 1, l: 0 };
+    let v = val(q);
+    for (const scale of [1, .5, .25])
+      for (const [key, step, lo, hi] of [['x', .1 * h, -1e9, 1e9], ['y', .1 * h, -1e9, 1e9], ['k', .1 * k0, .7 * k0, 1.3 * k0], ['a', .2, .6, 1.8], ['l', -.15, -.7, .4]])
+        for (const dir of [1, -1]) for (;;) {
+          const old = q[key], next = Math.max(lo, Math.min(hi, old + dir * step * scale));
+          if (next === old) break;
+          q[key] = next;
+          const w = val(q);
+          if (w >= v - 1e-6) { q[key] = old; break; }
+          v = w;
+        }
+    return { far: v, pose: { ...q, k: q.k / this.sp } };
+  }
+
+  // Aceeași întrebare pentru toate comenzile dintr-o bucată: cu ce seamănă pata asta?
+  alike(i) {
+    const s = this.stems[i], { sp } = this;
+    if (s.alike) return s.alike;
+    const rests = new Map(this.rests.map(c => [c, this.likeness(s.ink, this.outline(c.name, ctx => RESTS[c.rest](Object.assign(ctx, { lineWidth: .14 * sp, lineCap: 'round' }), sp)))]));
+    const notes = new Map();
+    if (!s.free) for (const c of this.solos) for (const up of [1, -1]) for (const head of c.head.prim.ring ? [.8, 1.3, 2.6] : [.8, 1.3]) {
+      const n = { x: 0, y: up * 1.6 * sp, tipX: 0, tipY: -up * 1.6 * sp, side: -up, head, hx: 0, hy: 0, round: .7, rot: -.35 };
+      notes.set(c, Math.min(notes.get(c) ?? Infinity, this.likeness(s.ink, this.outline(`${c.name}${up}${head}`, ctx => engrave(ctx, sp, [n], c.head.prim.ring, c.extras))).far));
+    }
+    return s.alike = { rests, notes, note: Math.min(Infinity, ...notes.values()), more: Math.max(0, this.pieces(s.ink).length - 1), rest: Math.min(...[...rests.values()].map(r => r.far)) };
+  }
+
+  // Fiecare pixel din țintă ține de un băț: pe coloane, dar o pată întreagă care ține de
+  // un singur băț nu se taie la mijlocul distanței.
+  share() {
+    const { stems, W } = this, n = stems.length;
+    for (const s of stems) s.ink = [];
+    if (!n) return;
+    const mid = s => (s.line.x + s.line.tipX) / 2, cuts = stems.slice(1).map((s, k) => (mid(s) + mid(stems[k])) / 2);
+    const owner = new Int16Array(this.target.length).fill(-1);
+    for (const i of this.ink) { let k = 0; while (k < n - 1 && i % W > cuts[k]) k++; owner[i] = k; }
+    for (let k = 0; k < n; k++) {
+      const bare = { ...stems[k].line, head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 };
+      stems[k].blobs = this.extract(this.ink, [bare], k, k).filter(t => t.gap === null);
+      for (const t of stems[k].blobs) if (t.px.some(p => owner[p] !== k) && t.touch < 1) for (const p of t.px) owner[p] = k;
+    }
+    for (const i of this.ink) stems[owner[i]].ink.push(i);
+  }
+
+  // Pătrimea de sub notă: tija stă fix pe linia găsită, se mișcă doar capul.
+  // Cu roșu scump, capul nu are voie să se întindă după restul cernelii.
+  locate(stem, up) {
+    const { line, ink } = stem, { sp } = this, s = up ? 1 : -1, out = [];
+    const far = Math.min(2, END * Math.abs(line.y - line.tipY) / sp);      // capul stă la capătul lui de tijă
+    const base = up ? { ...line } : { x: line.tipX, y: line.tipY, tipX: line.x, tipY: line.y };
+    for (const red of [1, 3]) {
+      const val = n => { const m = this.measure(n, ink); return red * m.red + m.blue + GRAY * m.gray + BALD * m.bald; };
+      const seeds = [], free = [];
+      for (const off of [-1, -.5, 0, .5]) for (const head of [.9, 1.5]) for (const round of [.6, .95]) {
+        const n = { ...base, up, side: up ? -1 : 1, hx: 0, hy: s * off, head, round, rot: -.35 };
+        seeds.push({ n, v: val(n) });
+      }
+      // Și câte o elipsă peste fiecare pată liberă: doar locul de unde începe căutarea.
+      const end = stem.blobs.filter(t => up === t.u < .5);
+      for (const { px } of end.length > 1 ? [...stem.blobs, { px: end.flatMap(t => t.px) }] : stem.blobs) {
+        let mx = 0, my = 0, a = 0, b = 0, c = 0;
+        for (const p of px) { const x = p % this.W; mx += x / px.length; my += (p - x) / this.W / px.length; }
+        for (const p of px) { const x = p % this.W, dx = x - mx, dy = (p - x) / this.W - my; a += dx * dx / px.length; b += dx * dy / px.length; c += dy * dy / px.length; }
+        const d = Math.hypot((a - c) / 2, b), big = 1.7 * Math.sqrt((a + c) / 2 + d) / sp, small = 1.7 * Math.sqrt(Math.max(0, (a + c) / 2 - d)) / sp;
+        let rot = Math.atan2(2 * b, a - c) / 2, rx = big, ry = small;
+        if (Math.abs(rot) > Math.PI / 4) { rot -= Math.sign(rot) * Math.PI / 2; [rx, ry] = [ry, rx]; }
+        const head = Math.min(3.6, Math.max(.6, rx / .55)), side = up ? -1 : 1, hx = (mx - base.x) / sp - side * .48 * head, hy = (my - base.y) / sp;
+        if (Math.abs(hy) > 2 || -s * hy > far || Math.abs(hx) > 1.4) continue;
+        const n = { ...base, up, side, hx, hy, head, round: Math.min(1.6, Math.max(.12, ry / .55 / head)), rot };
+        free.push({ n, v: val(n) });
+      }
+      const first = l => l.sort((a, b) => a.v - b.v).slice(0, 1), found = [];
+      for (const { n, v: v0 } of [...first(seeds), ...first(free)]) {
+        let v = v0;
+        for (const scale of [1, .5])
+          for (const [k, lo, hi, step] of [['hy', up ? -far : -2, up ? 2 : far, .25], ['hx', -1.4, 1.4, .2], ['head', .6, 3.6, .2], ['round', .1, 1.6, .12], ['rot', -1.2, .8, .25]])
+            for (const dir of [1, -1]) {
+              let moved = false;
+              for (;;) {
+                const old = n[k], next = Math.max(lo, Math.min(hi, old + dir * step * scale));
+                if (next === old) break;
+                n[k] = next;
+                const w = .55 * n.head * n.round < .1 ? Infinity : val(n);
+                if (w >= v) { n[k] = old; break; }
+                v = w; moved = true;
+              }
+              if (moved) break;
+            }
+        if (!found.some(f => Math.hypot(f.hx - n.hx, f.hy - n.hy) + Math.abs(f.head - n.head) < .25)) found.push(n);
+      }
+      for (const n of found) {
+        const m = this.measure(n, ink);
+        out.push(Object.assign(n, { strict: red, fit: 3 * m.red + .3 * m.blue + GRAY * m.gray + BALD * m.bald }));
+      }
+    }
+    return out;
+  }
+
+  /* ── Pasul 2: scad pătrimea de peste tot ──────────────────────────── */
+  stepQuarters() {
+    const before = this.ink.length, cmd = this.symbols[0];
+    this.base = this.stems.map((s, i) => {
+      if (s.free) return this.unknown(i);
+      const things = this.extract(this.ink, [s.note], i, i);
+      return this.priced(cmd, i, [s.note], { things, doubt: null }, { cost: 0, pairs: [] }, 0);
+    });
+    this.bridges = [];
+    for (let k = 0; k + 1 < this.stems.length; k++) if (!this.stems[k].free && !this.stems[k + 1].free)
+      for (const t of this.extract(this.ink, [this.stems[k].note, this.stems[k + 1].note], k, k + 1)) if (t.gap !== null) this.bridges.push({ ...t, k });
+    this.program = this.base;
+    this.phase = 'resolve';
+    return { type: 'quarters', before, total: this.totals(), zones: this.base, bridges: this.bridges };
+  }
+
+  // O chestie despre care nu știu încă nimic: nu durează nimic și nu explică nimic.
+  unknown(i) {
+    const { note, ink } = this.stems[i];
+    return { cmd: UNKNOWN, at: [i], notes: [note], half: 0, loose: 1, hollow: 0, red: 0, blue: ink.length, gray: 0, bald: 0, hole: 0, err: ink.length, gone: new Set(),
+      pairs: [], missing: 0, off: 0, things: [], doubt: null, mine: [], cost: 2 * CAP };
+  }
+
+  // Presupun mereu că e pătrime, plus sau minus chestii. Stă în picioare presupunerea?
+  // `c` = cea mai bună notă desenată aici. Peste 0: da. Sub 0: nu, deci caut altceva.
+  stands(i, c) {
+    const s = this.stems[i], { W } = this, { note, rest, more } = this.alike(i), n = c.notes[i - c.at[0]];
+    const ys = s.ink.map(p => Math.floor(p / W)), tall = Math.max(1, ys.reduce((a, y) => Math.max(a, y), 0) - ys.reduce((a, y) => Math.min(a, y), 1e9) + 1);
+    const stem = this.render([{ ...n, head: .01, hx: 0, hy: 0 }], 0), ink = c.at.reduce((t, k) => t + this.stems[k].ink.length, 0);
+    const p = {
+      shape: Math.log(rest / note),                                                 // desenul întreg aduce a notă, nu a pauză
+      tall: Math.abs(n.y - n.tipY) / tall,                                          // tija ține cât tot desenul
+      straight: stem.filter(q => this.target[q]).length / (stem.length || 1),       // tija mea dreaptă chiar cade pe cerneala lui
+      left: c.blue / (ink || 1),                                                    // ce rămâne neexplicat după pătrime și chestii
+      pieces: more,                                                                 // o pauză e dintr-o singură bucată
+      round: s.fat ??= this.fat(s.ink),                                             // cel mai mare cerc care încape în desen: poate fi capul
+    };
+    s.proof = { ...p, cmd: c.cmd.name };
+    return Object.keys(p).reduce((t, k) => t + STANDS[k] * p[k], STANDS.none + FAITH);
+  }
+
+  // Un simbol fără tijă: toată pata e o singură chestie. `price` = cât costă locul, fără formă.
+  loner(cmd, i, price, loose) {
+    const s = this.stems[i], { rests, note, rest } = this.alike(i), { far, pose } = rests.get(cmd);
+    const sure = Math.max(0, Math.min(1, 2 - 2 * rest / FAR));             // 0 = nu seamănă cu nimic: desenul tace
+    const cost = s.free ? SOLO + sure * VAGUE * Math.log(far / rest) + 400 * rest : price + VAGUE * Math.log(far / rest);
+    return { ...this.unknown(i), cmd, loose, blue: 0, err: 0, gone: new Set(s.ink), far, pose, note, odd: s.free && !sure, cost };
+  }
+
+  // Toate comenzile încercate la bățul i. Întâi notele, adică pătrimea cu chestii. Dacă
+  // pătrimea stă, pauzele nici nu se mai încearcă. Când nicio notă nu seamănă, costurile se
+  // adună sub același plafon: desenul nu mai are ce spune și rămâne suma.
+  tryAll(i) {
+    const s = this.stems[i], out = this.symbols.map(cmd => cmd.rest ? null : this.candidate(cmd, i));
+    const flat = c => {
+      const top = c && !c.skip ? CAP * c.at.length : Infinity;
+      if (top < c?.cost) c.cost = top + SLOPE * (c.cost - top);
+    };
+    for (const c of out) { flat(c); flat(c?.doubted); }
+    const notes = out.filter(c => c && !c.skip), solo = notes.filter(c => c.at.length === 1);
+    if (!this.rests.length) return out;
+    let price = 0, loose = 0, ok = 0;
+    if (!s.free && solo.length) {
+      const before = this.cands.slice(0, i).flat().filter(c => c && !c.skip && !c.cmd.rest && c.at.includes(i));
+      const best = [...notes, ...before].sort((a, b) => a.cost / a.at.length - b.cost / b.at.length)[0];
+      ok = s.ok = this.stands(i, best);
+      const proof = s.proof;
+      price = Math.min(...solo.map(c => c.cost)) + PULL * Math.max(0, ok);
+      loose = Math.min(...solo.map(c => c.loose));
+      for (const c of notes) {                       // pătrimea nu stă: fiecare notă plătește pentru asta
+        const less = PULL * Math.min(0, c.at.length === 1 ? ok : this.stands(i, c));
+        c.cost -= less; if (c.doubted) c.doubted.cost -= less;
+      }
+      s.proof = proof;
+    }
+    this.symbols.forEach((cmd, k) => { if (cmd.rest) out[k] = ok > SURE ? { cmd, at: [i], skip: 'pătrimea stă în picioare, nu mai caut pauze' } : this.loner(cmd, i, price, loose); });
+    if (!s.free && Math.min(...solo.map(c => c.cost)) >= CAP) for (const c of out) c.odd = true;
+    return out;
+  }
+
+  // Costul unei citiri: chestiile împerecheate dispar, restul cernelii trebuie explicat de pătrime.
+  priced(cmd, i, notes, reading, m, mineCount) {
+    const at = notes.map((_, k) => i + k), gone = new Set();
+    for (const [t] of m.pairs) for (const p of t.px) gone.add(p);
+    const d = { red: 0, blue: 0, gray: 0, bald: 0, hole: 0 };
+    notes.forEach((n, k) => {
+      const ink = this.stems[i + k].ink, m = this.measure(n, gone.size ? ink.filter(p => !gone.has(p)) : ink);
+      for (const q in d) if (q !== 'hole') d[q] += m[q];
+      const lead = this.ringer(n, this.stems[i + k]);       // > 0: inelul se potrivește mai bine
+      d.hole += Math.min(1, Math.max(0, cmd.head.prim.ring ? -lead : lead) * SHARP / HOLE);
+    });
+    const off = m.pairs.reduce((s, [t, b]) => s + MISS * this.apart(t, b), 0), missing = mineCount - m.pairs.length;
+    // O jumătate de pată explicată nu o plătește și pe cealaltă.
+    const half = reading.things.reduce((s, t) => s + (t.share && gone.has(t.px[0]) && !m.pairs.some(q => q[0] === t) ? t.px.length / t.share : 0), 0);
+    const hollow = notes.filter((n, k) => this.ringer(n, this.stems[i + k]) > 0).length;      // capete goale la om
+    const loose = reading.things.filter(t => !m.pairs.some(q => q[0] === t)).length;
+    return { cmd, at, notes, half, loose, hollow, ...d, err: d.red + d.blue, gone, pairs: m.pairs, missing, off, things: reading.things, doubt: reading.doubt,
+      cost: d.red + d.blue + GRAY * d.gray + BALD * d.bald + HOLE * d.hole + off + MISS * missing + COST * mineCount + half };
+  }
+
+  /* ── Pasul 3: ce să desenez ca să-mi apară și mie? ────────────────── */
+  stepResolve() {
+    const clean = [], checked = [];
+    while (this.cursor < this.stems.length) {
+      const i = this.cursor++, here = this.base[i], old = this.program;
+      const spans = this.bridges.filter(b => b.k === i || b.k === i - 1);
+      if (!here.err && !here.things.length && !spans.length && here.hole === 0 && (!this.rests.length || (this.stems[i].ok = this.stands(i, here)) > SURE)) {
+        this.cands[i] = [here]; this.extend(i, here); clean.push(i); this.settle(); continue;
+      }
+      const inside = old.some(p => p.at.includes(i) && p.at[0] < i), before = this.totals().err;
+      const candidates = this.tryAll(i);
+      const cost = Math.max(here.cost, this.stems[i].ok < 0 ? candidates[0].cost : 0);
+      if (cost > here.cost) this.base[i] = { ...here, cost };      // presupunerea de la început plătește și ea
+      const tested = this.cands[i] = candidates.filter(c => !c.skip);
+      for (const c of tested) {
+        c.whole = [...this.paths[i].items, c, ...this.base.slice(i + c.at.length)].reduce((s, p) => s + p.cost, 0);
+        this.extend(i, c);
+      }
+      this.settle();
+      if (inside && old.map(p => p.at).join('|') === this.program.map(p => p.at).join('|')) { checked.push(i); continue; }
+      const ranked = tested.slice().sort((a, b) => a.whole - b.whole);
+      return { type: 'resolve', stem: i, clean, checked, here, spans, candidates, best: ranked[0], before, after: this.totals().err,
+        lead: ranked.length > 1 ? ranked[1].whole - ranked[0].whole : null };
+    }
+    const asked = this.recheck();
+    if (!asked) return this.validate(clean, checked);
+    this.phase = 'validate';
+    return { ...asked, clean, checked };
+  }
+
+  // Desenez simbolul rigid peste fiecare poziție posibilă a pătrimii, scad pătrimea mea
+  // și compar ce îmi rămâne mie cu ce i-a rămas omului.
+  candidate(cmd, i) {
+    const n = cmd.durations.length, j = i + n - 1, ring = cmd.head.prim.ring;
+    const at = cmd.durations.map((_, k) => i + k);
+    if (at.some(k => this.stems[k]?.free)) return { cmd, at, skip: 'chestia nu are tijă' };
+    if (j >= this.stems.length) return { cmd, at, skip: 'nu mai sunt destule bețe în dreapta' };
+    const sets = n === 1 ? this.stems[i].ways.map(w => [w])
+      : [true, false].flatMap(up => [1, 3].map(strict => at.map(k => this.stems[k].ways.filter(w => w.up === up && w.strict === strict).sort((a, b) => a.fit - b.fit)[0])));
+    let best = null, doubted = null;
+    for (const notes of sets) {
+      const mine = cmd.extras.length ? this.extract(this.render(notes, ring, cmd.extras), notes, i, j) : [];
+      const theirs = this.thingsAt(notes, i, j);
+      for (const r of cmd.extras.length ? this.readings(theirs, notes) : [{ things: theirs, doubt: null }]) {
+        const c = this.priced(cmd, i, notes, r, this.match(r.things, mine), mine.length);
+        c.mine = mine;
+        if (r.doubt) c.cost += r.doubt.price;
+        if (r.doubt && (!doubted || c.cost < doubted.cost)) doubted = c;
+        if (!best || c.cost < best.cost) best = c;
+      }
+    }
+    return { ...best, doubted };
+  }
+
+  thingsAt(notes, i, j) {
+    const key = notes.map(n => n.id ??= ++this.tick).join();
+    return (this.cache ??= new Map()).get(key) ?? (this.cache.set(key, this.extract(this.ink, notes, i, j)), this.cache.get(key));
+  }
+
+  // Drum minim: încearcă să ajungă mai ieftin la nodul de după simbolul c.
+  extend(i, c) {
+    const from = this.paths[i], to = i + c.at.length, cost = from.cost + c.cost;
+    if (!this.paths[to] || cost < this.paths[to].cost) this.paths[to] = { cost, items: [...from.items, c] };
+  }
+
+  // Programul curent = cel mai ieftin drum, completat cu ipoteza banală.
+  settle() {
+    let best = null;
+    this.paths.forEach((p, k) => {
+      const rest = this.base.slice(k), cost = p.cost + rest.reduce((s, b) => s + b.cost, 0);
+      if (!best || cost < best.cost || (cost === best.cost && k > best.k)) best = { cost, k, items: [...p.items, ...rest] };
+    });
+    this.use(best.items);
+  }
+
+  use(items) {
+    this.program = items;
+    for (const p of items) p.at.forEach((k, j) => { this.stems[k].note = p.notes[j]; });
+  }
+
+  /* ── Pasul 4: suma întreabă, desenul confirmă ─────────────────────── */
+  // Împarte citirea în măsuri de câte BAR timpi. Un simbol care trece peste graniță sau o măsură
+  // neterminată înseamnă că citirea nu e bună: atunci întoarce null.
+  static bars(program) {
+    const out = [[]];
+    let at = 0;
+    for (const p of program) {
+      if (at > BAR - 1e-6) { out.push([]); at = 0; }
+      out[out.length - 1].push(p); at += p.cmd.total;
+      if (at > BAR + 1e-6) return null;
+    }
+    return Math.abs(at - BAR) < 1e-6 ? out : null;
+  }
+
+  static sum(program) { return Math.round(program.flatMap(p => p.cmd.durations).reduce((a, b) => a + b, 0) * 1e6) / 1e6; }
+
+  // Matematica are ultimul cuvânt: dintre citirile care umplu exact măsuri de 4 timpi o iau pe cea mai apropiată
+  // de desen, oricât ar costa. Ea pune și granița dintre măsuri, chiar dacă nu e desenată nicio bară. Ce a ales suma, și nu ochiul, rămâne scris în `deduced`.
+  // Notă sau pauză la fel de lungă: dacă nu e clar că pătrimea stă, suma nu le poate deosebi.
+  twin(c) {
+    const s = this.stems[c.at[0]];
+    if (c.cmd === UNKNOWN || c.at.length > 1 || s.free || !(Math.abs(s.ok) <= UNSURE)) return null;
+    const cmd = this.symbols.find(o => !o.rest !== !c.cmd.rest && o.durations.length === 1 && o.total === c.cmd.total);
+    return cmd ? { cmd } : null;
+  }
+
+  // Matematica a spus cât durează fiecare simbol. Unde nota nu se vede limpede, lista are
+  // doar două nume: nota și pauza la fel de lungi. Cu care seamănă mai mult?
+  settleByValue() {
+    const out = [];
+    if (!this.rests.length || !Simulator.bars(this.program)) return out;
+    this.program = this.program.map(c => {
+      const i = c.at[0], s = this.stems[i];
+      if (c.cmd === UNKNOWN || c.at.length > 1 || s.free) return c;
+      const { notes, rests } = this.alike(i), one = l => [...l].find(([cmd]) => cmd.total === c.cmd.total), a = one(notes), b = one(rests), all = this.tryAll(i);
+      if (!a || !b) return c;
+      // Adun cât se vede că e notă cu asemănarea. Peste 0: seamănă mai mult cu nota.
+      const w = PAIR[b[0].rest] || PAIR.other, proof = { ...s.proof, shape: Math.log(b[1].far / a[1]), none: 1 };
+      const q = Object.keys(w).reduce((t, k) => t + w[k] * proof[k], 0);
+      const cmd = q + s.ok > 0 ? a[0] : b[0], pick = cmd === c.cmd ? c : all.find(o => o.cmd === cmd && !o.skip) || (cmd.rest ? this.loner(cmd, i, c.cost, 0) : null);
+      if (!pick) return c;
+      s.pair = { q, note: a[0], rest: b[0], far: a[1], other: b[1].far, cmd, was: c.cmd, i };
+      out.push(s.pair);
+      return pick;
+    });
+    this.use(this.program);
+    return out;
+  }
+
+  recheck() {
+    const sum = Simulator.sum(this.program), old = this.program, n = this.stems.length;
+    if (Simulator.bars(old) && !old.some(p => p.cmd === UNKNOWN) || !n) return null;
+    const single = old.flatMap(p => p.pairs.filter(([t]) => t.gap === null && t.layers.length === 1 && t.tu > .5).map(([t]) => t.size / (t.share || 1))).sort((a, b) => a - b);
+    if (single.length) this.big = 1.5 * single[single.length - 1 >> 1];
+    const suspects = [], seen = new Set(), price = c => c.cost + TRUST * c.loose, cost = old.reduce((s, p) => s + price(p), 0), key = x => x.toFixed(4);
+    const nodes = Array.from({ length: n + 1 }, () => new Map());
+    nodes[0].set(key(0), { cost: 0, sum: 0, items: [] });
+    for (let i = 0; i < n; i++) {
+      const again = this.tryAll(i).filter(c => !c.skip);
+      const options = [...old.filter(p => p.at[0] === i), ...again, ...again.map(c => c.doubted).filter(Boolean)];
+      for (const { doubt } of options) if (doubt && !seen.has(doubt.thing.px[0])) { seen.add(doubt.thing.px[0]); suspects.push({ ...doubt, at: i + doubt.thing.at }); }
+      for (const s of nodes[i].values()) for (const c of options) {
+        const to = nodes[i + c.at.length], t = { cost: s.cost + price(c), sum: s.sum + c.cmd.total, items: [...s.items, c] };
+        // Niciun simbol nu trece peste granița dintre două măsuri.
+        if (t.sum <= (Math.floor(s.sum / BAR + 1e-6) + 1) * BAR + 1e-6 && !(to.get(key(t.sum))?.cost <= t.cost)) to.set(key(t.sum), t);
+      }
+    }
+    const full = t => t.sum > 0 && Math.abs(t.sum / BAR - Math.round(t.sum / BAR)) < 1e-6;
+    const hit = [...nodes[n].values()].filter(full).sort((a, b) => a.cost - b.cost)[0], ok = !!hit;
+    const same = c => old.some(p => p.cmd === c.cmd && p.at[0] === c.at[0]);
+    const changed = ok ? hit.items.filter(c => !same(c)).map(c => ({ ...c, was: old.filter(p => p.at.some(k => c.at.includes(k))) })) : [];
+    if (ok) this.use(hit.items);
+    this.deduced = changed.map(c => c.at[0]);         // alese de sumă, nu văzute
+    const more = hit ? hit.items.reduce((s, c) => s + c.cost, 0) - old.reduce((s, c) => s + c.cost, 0) : 0;
+    return { type: 'recheck', sum, suspects, changed, more, extra: hit ? hit.cost - cost : null };
+  }
+
+  /* ── Pasul 5: validare, fără nicio decizie ────────────────────────── */
+  validate(clean = [], checked = []) {
+    const pairs = this.settleByValue();
+    this.phase = 'done';
+    return { type: 'validate', bars: Simulator.bars(this.program), pairs, clean, checked, durations: this.program.flatMap(p => p.cmd.durations), sum: Simulator.sum(this.program),
+      total: this.totals(), missing: this.program.reduce((s, p) => s + p.missing, 0), leftovers: this.leftovers() };
+  }
+
+  step() {
+    switch (this.phase) {
+      case 'stems':    return this.stepStems();
+      case 'quarters': return this.stepQuarters();
+      case 'resolve':  return this.stepResolve();
+      case 'validate': return this.validate();
+      default:         return null;
+    }
+  }
+
+  /* ── Ce se vede ───────────────────────────────────────────────────── */
+  map(program = this.program) {
+    const { target, paper, near } = this, out = new Uint8Array(this.W * this.H);
+    for (let i = 0; i < out.length; i++) out[i] = paper[i] ? PX.PAPER : target[i] ? PX.BLUE : PX.EMPTY;
+    for (const p of program) {
+      if (p.cmd.rest) { for (const i of p.gone) out[i] = PX.THING; continue; }
+      if (p.cmd === UNKNOWN) continue;
+      const ink = this.render(p.notes, p.cmd.head.prim.ring);
+      for (const i of ink) for (const o of this.disc) if (out[i + o] === PX.BLUE) out[i + o] = PX.NEAR;
+      for (const i of ink) out[i] = target[i] ? PX.MATCH : near[i] ? PX.NEAR : PX.RED;
+      for (const i of p.gone) out[i] = PX.THING;
+    }
+    return out;
+  }
+
+  // Harta propriului desen: pătrimea mea și chestiile care mi-au apărut mie.
+  ownMap(c) {
+    const out = new Uint8Array(this.W * this.H);
+    for (let i = 0; i < out.length; i++) if (this.paper[i]) out[i] = PX.PAPER;
+    if (c.cmd.rest) {
+      this.ctx.clearRect(0, 0, this.W, this.H);
+      engraveRest(this.ctx, this.sp, c.cmd.rest, c.pose);
+      const { data } = this.ctx.getImageData(0, 0, this.W, this.H);
+      for (let i = 0; i < out.length; i++) if (data[i * 4 + 3] > 115 && !this.paper[i]) out[i] = PX.THING;
+      return out;
+    }
+    for (const i of this.render(c.notes, c.cmd.head.prim.ring, c.cmd.extras)) out[i] = PX.NEAR;
+    for (const t of c.mine || []) for (const i of t.px) out[i] = PX.THING;
+    return out;
+  }
+
+  reading() {
+    return this.program.map(p => ({ name: p.cmd.name, cmd: p.cmd, steps: p.cmd.rest || p.cmd === UNKNOWN ? [] : p.notes.map(n => this.stepOf(n)), notes: p.notes.map(n => ({ step: this.stepOf(n), up: n.up })) }));
+  }
+
+  totals() {
+    if (!this.program.length) return { red: 0, blue: this.all.length, err: this.all.length };
+    const red = this.program.reduce((s, p) => s + p.red, 0), blue = this.program.reduce((s, p) => s + p.blue, 0);
+    return { red, blue, err: red + blue };
+  }
+
+  // Pete compacte rămase roșii sau albastre, prea mari ca să fie tremur de contur.
+  leftovers() {
+    const { W } = this, m = this.map(), seen = new Uint8Array(m.length), out = [];
+    for (let s = 0; s < m.length; s++) {
+      if (seen[s] || (m[s] !== PX.RED && m[s] !== PX.BLUE)) continue;
+      const color = m[s], q = [s];
+      let x0 = W, x1 = 0, y0 = this.H, y1 = 0;
+      seen[s] = 1;
+      for (let h = 0; h < q.length; h++) {
+        const x = q[h] % W, y = (q[h] - x) / W;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (const o of [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]) {
+          const n = q[h] + o;
+          if (m[n] === color && !seen[n]) { seen[n] = 1; q.push(n); }
+        }
+      }
+      if (q.length > this.sp * this.sp / 14) out.push({ color, area: q.length, x0, x1, y0, y1 });
+    }
+    return out;
+  }
+
+  // Treapta pe portativ a unei note (0 = linia de jos).
+  stepOf(n) { return Math.round((this.ys[4] - n.y - n.hy * this.sp) / (this.sp / 2)); }
+}
+
+// x-ul unei tije la înălțimea y.
+function xOf(n, y) { return n.x + (n.tipX - n.x) * (y - n.y) / (n.tipY - n.y); }
+
+/* ════════════════════════════════════════════════════════════════════
+   FOAIA: din poză la rânduri de portativ drepte, cu spațiul de 26 px.
+   Portativele se găsesc tot desenând: pun cinci linii peste tot și păstrez
+   locurile unde cad pe cerneală.
+   ════════════════════════════════════════════════════════════════════ */
+const SP = 26, TOP = 6, BOTTOM = 6;      // câte spații păstrez deasupra și sub portativ
+
+const Sheet = (() => {
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  const pen = c => c.getContext('2d', { willReadFrequently: true });
+
+  // Poză → cenușiu, cu lumina îndreptată: 255 = hârtie, oricât de umbrită.
+  function flatten(img, limit = 2600) {
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height, k = Math.min(1, limit / Math.max(w0, h0));
+    const c = canvas(w0 * k, h0 * k), ctx = pen(c), { width: W, height: H } = c;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H), d = px.data, g = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < g.length; i++) g[i] = .3 * d[4 * i] + .59 * d[4 * i + 1] + .11 * d[4 * i + 2];
+    // Lumina hârtiei: cel mai deschis din fiecare pătrățel, netezit între pătrățele.
+    const Q = Math.max(16, Math.round(Math.max(W, H) / 48)), cw = Math.ceil(W / Q) + 1, ch = Math.ceil(H / Q) + 1, light = new Float32Array(cw * ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const v = [];
+      for (let b = Math.max(0, (y - 1) * Q); b < Math.min(H, (y + 1) * Q); b += 2) for (let a = Math.max(0, (x - 1) * Q); a < Math.min(W, (x + 1) * Q); a += 2) v.push(g[b * W + a]);
+      v.sort((p, q) => p - q); light[y * cw + x] = v.length ? v[Math.floor(v.length * .9)] : 255;
+    }
+    const top = [...light].sort((a, b) => a - b)[Math.floor(light.length * .8)];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = x / Q, v = y / Q, a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, i = b * cw + a;
+      const l = Math.max(.35 * top, (light[i] * (1 - p) + light[i + 1] * p) * (1 - q) + (light[i + cw] * (1 - p) + light[i + cw + 1] * p) * q);
+      g[y * W + x] = Math.min(255, 255 * g[y * W + x] / l);
+    }
+    return { g, W, H };
+  }
+
+  // Întoarce imaginea cu `deg` grade, pe fond alb.
+  function turn({ g, W, H }, deg) {
+    if (!deg) return { g, W, H };
+    const t = Math.tan(deg * Math.PI / 180), out = new Uint8ClampedArray(W * H).fill(255);
+    for (let x = 0; x < W; x++) { const off = t * (x - W / 2), o = Math.floor(off), f = off - o;
+      for (let y = Math.max(0, -o); y < Math.min(H, H - 1 - o); y++) out[y * W + x] = g[(y + o) * W + x] * (1 - f) + g[(y + o + 1) * W + x] * f; }
+    for (let x = 0; x < W; x++) out[x] = out[(H - 1) * W + x] = 255;
+    return { g: out, W, H };
+  }
+
+  // Cerneala din fiecare rând de pixeli, pe fâșii verticale.
+  function rows({ g, W, H }, strips = 1) {
+    const out = Array.from({ length: strips }, () => new Float32Array(H));
+    for (let y = 0; y < H; y++) for (let x = 0, i = y * W; x < W; x++, i++) if (g[i] < 225) out[Math.floor(x * strips / W)][y] += (255 - g[i]) / 255;
+    return out;
+  }
+
+  // Cât de strâmbă e foaia: unghiul la care rândurile de cerneală sunt cele mai adunate.
+  function skew(page) {
+    const k = Math.max(1, Math.round(page.W / 900)), pts = [];
+    for (let y = 0; y < page.H; y++) for (let x = (y * 7) % k; x < page.W; x += k) if (page.g[y * page.W + x] < 150) pts.push(x - page.W / 2, y);
+    const val = deg => { const t = Math.tan(deg * Math.PI / 180), h = new Float32Array(page.H + 1); for (let i = 0; i < pts.length; i += 2) { const y = Math.round(pts[i + 1] - t * pts[i]); if (y >= 0 && y < page.H) h[y]++; } let s = 0; for (const v of h) s += v * v; return s; };
+    let best = 0, top = val(0);
+    for (const [span, step] of [[6, .5], [.5, .1], [.1, .025]]) { const mid = best; for (let d = mid - span; d <= mid + span + 1e-9; d += step) { const v = val(d); if (v > top * 1.0005) { top = v; best = d; } } }
+    return Math.abs(best) < .03 ? 0 : best;
+  }
+
+  // Desenez cinci linii la fiecare înălțime și cu fiecare distanță. Cât din ele cade pe cerneală?
+  function staves(page) {
+    // Rândul scurt de la sfârșit contează și el: mă uit pe fâșii și o iau pe cea mai bună.
+    const { W, H } = page, part = rows(page, 6), at = part.map(p => p.map((v, y) => Math.max(v, p[y - 1] || 0, p[y + 1] || 0)));
+    const fit = (y, s) => { let best = -1e9; for (let q = 0; q < 6; q++) best = Math.max(best, strip(part[q], at[q], y, s)); return best; };
+    const strip = (p, P, y, s) => { let low = 1e9, sum = 0; for (let k = 0; k < 5; k++) { const v = P[Math.round(y + k * s)] || 0; low = Math.min(low, v); sum += v; } let gap = 0; for (let k = 0; k < 4; k++) gap += p[Math.round(y + (k + .5) * s)] || 0; return low + .2 * sum - .5 * gap; };
+    let best = { v: 0 };
+    for (let s = 5; s <= Math.min(60, H / 5); s += .25) {
+      const l = []; for (let y = 0; y + 4 * s < H; y++) l.push(fit(y, s));
+      const v = Math.max(...l);
+      if (v > best.v * 1.01) best = { v, s };
+    }
+    if (!best.s) return [];
+    const all = [];
+    for (let s = .94 * best.s; s <= 1.06 * best.s; s += .1) for (let y = 0; y + 4 * s < H; y++) { const v = fit(y, s); if (v > .55 * best.v) all.push({ y, s, v }); }
+    all.sort((a, b) => b.v - a.v);
+    const out = [];
+    for (const c of all) if (out.every(o => Math.abs(o.y + 2 * o.s - c.y - 2 * c.s) > 5 * best.s)) out.push(c);
+    // Așezarea fină: linia e la mijlocul grosimii ei, nu oriunde o atinge.
+    const near = v => { const q = Math.floor(v), f = v - q; return (p[q] || 0) * (1 - f) + (p[q + 1] || 0) * f; }, soft = v => .25 * near(v - 1) + .5 * near(v) + .25 * near(v + 1);
+    let p;
+    for (const c of out) {
+      let top = -1; const { y, s } = c, v = at.map((P, q) => strip(part[q], P, y, s));
+      p = part[v.indexOf(Math.max(...v))];
+      for (let b = s - .8; b <= s + .8; b += .05) for (let a = y - 2 + 2 * (s - b); a <= y + 2 + 2 * (s - b); a += .25) { let v = 0; for (let k = 0; k < 5; k++) v += soft(a + k * b) ** 2; if (v > top) { top = v; c.y = a; c.s = b; } }
+    }
+    return out.sort((a, b) => a.y - b.y);
+  }
+
+  // Un rând, adus la spațiul de 26 px și îndreptat după liniile lui, pe bucăți.
+  function line(page, staff, prev, next) {
+    const { g, W, H } = page, { y, s } = staff, k = SP / s;
+    // unde începe și unde se termină portativul: coloane în care se văd cele cinci linii
+    const dark = (x, v) => { const q = Math.round(v); return Math.min(g[q * W + x] ?? 255, g[(q - 1) * W + x] ?? 255, g[(q + 1) * W + x] ?? 255) < 160; };
+    const on = new Uint8Array(W); for (let x = 0; x < W; x++) { let n = 0; for (let l = 0; l < 5; l++) if (dark(x, y + l * s)) n++; on[x] = n >= 4 ? 1 : 0; }
+    const sum = [0]; for (let x = 0; x < W; x++) sum.push(sum[x] + on[x]);
+    const run = Math.round(2 * s), full = x => (sum[Math.min(W, x + run)] - sum[x]) / run > .7;
+    let x0 = 0, x1 = W - 1; while (x0 < W - run && !full(x0)) x0++; while (x1 > run && !full(x1 - run)) x1--;
+    if (x1 - x0 < 8 * s) return null;
+    // mica unduire a hârtiei: cât urc sau cobor, din loc în loc
+    const step = Math.round(3 * s), off = [];
+    for (let x = x0; x < x1 + step; x += step) { let b = 0, v0 = -1; for (let d = -.45 * s; d <= .45 * s; d += .5) { let v = -.02 * Math.abs(d - (off.at(-1) ?? 0)) * step; for (let a = Math.max(0, x - step / 2 | 0); a < Math.min(W, x + step); a += 2) for (let l = 0; l < 5; l++) if ((g[Math.round(y + l * s + d) * W + a] ?? 255) < 150) v++; if (v > v0) { v0 = v; b = d; } } off.push(b); }
+    const flat = off.map((_, i) => { const w = off.slice(Math.max(0, i - 1), i + 2).sort((a, b) => a - b); return w[w.length >> 1]; });
+    const up = Math.min(TOP, prev ? (y - prev.y - 4 * prev.s) / s / 2 + .5 : TOP), dn = Math.min(BOTTOM, next ? (next.y - y - 4 * s) / s / 2 + .5 : BOTTOM);
+    const pad = Math.round(.5 * SP), w = Math.round((x1 - x0) * k) + 2 * pad, h = Math.round((TOP + 4 + BOTTOM) * SP), out = new ImageData(w, h);
+    const ys = [0, 1, 2, 3, 4].map(l => Math.round((TOP + l) * SP));
+    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) {
+      const X = x0 + (a - pad) / k, v = (b - TOP * SP) / SP, q = (X - x0) / step, n = Math.max(0, Math.min(flat.length - 2, Math.floor(q))), f = Math.max(0, Math.min(1, q - n)), Y = y + v * s + (flat.length > 1 ? flat[n] * (1 - f) + flat[n + 1] * f : 0);
+      let c = 255;
+      if (v > -up && v < 4 + dn && X >= 0 && X < W - 1 && Y >= 0 && Y < H - 1) {
+        const i = Math.floor(Y) * W + Math.floor(X), p = X - Math.floor(X), r = Y - Math.floor(Y);
+        c = (g[i] * (1 - p) + g[i + 1] * p) * (1 - r) + (g[i + W] * (1 - p) + g[i + W + 1] * p) * r;
+      }
+      const o = 4 * (b * w + a); out.data[o] = out.data[o + 1] = out.data[o + 2] = c; out.data[o + 3] = 255;
+    }
+    return { pixels: out, ys, x0, x1, y, s };
+  }
+
+  function read(img) {
+    const flat = flatten(img), deg = skew(flat), page = turn(flat, deg), list = staves(page);
+    return { page, deg, lines: list.map((t, i) => line(page, t, list[i - 1], list[i + 1])).filter(Boolean) };
+  }
+  return Object.freeze({ read, flatten, skew, staves });
+})();
+/* ════════════════════════════════════════════════════════════════════
+   RÂNDUL: același simulator, pe un rând întreg de partitură.
+   Presupun că orice băț e pătrime, scad, și caut ce să desenez ca să-mi rămână aceleași chestii.
+   Nou față de o măsură: bara de măsură e și ea un simbol care se desenează (durează 0),
+   grupurile legate au orice lungime, iar drumul minim merge măsură cu măsură.
+   ════════════════════════════════════════════════════════════════════ */
+const JUNK = 150;      // o pată pe care n-o citesc drept muzică (diez, literă, arc)
+const JUNKSTEM = 420;  // un băț pe care nu-l citesc
+const FORGOT = 260;    // între două măsuri nu e desenată nicio bară
+const BROKEN = 900;    // o măsură care nu dă 4: se poate numai dacă altfel nu iese nimic
+const CHEAP = 32;      // pe o partitură chestiile (grinzi, puncte) sunt ceva obișnuit: nu le mai taxez ca pe o excepție
+const SPLIT = 100;     // o bară desenată în mijlocul unei măsuri (repriză): cele două bucăți trebuie să dea împreună una întreagă
+const PICKUP = 100;    // ...în afară de prima măsură a piesei și de ultima: acelea au voie să fie scurte (anacruză)
+const LEFT = 60;       // o chestie a lui pe care desenul meu n-o are
+const SHAPE = 5000;    // cât costă depărtarea de forma de tipar, la simbolurile fără tijă
+const PLACE = 120;     // ...și depărtarea de locul lor pe portativ, pentru fiecare spațiu
+
+const Kit = (() => {
+  const TYPE = { 8: 'eighth', 16: '16th', 32: '32nd' }, LEVEL = { 8: 1, 16: 2, 32: 3 }, cache = new Map();
+  // Un grup legat, scris ca MusicXML: ['8.', '16'] → optime cu punct și șaisprezecime.
+  function group(list) {
+    const key = list.join(' ');
+    if (cache.has(key)) return cache.get(key);
+    const lv = list.map(x => LEVEL[parseInt(x)]), n = list.length;
+    const xml = list.map((x, k) => {
+      const beams = [];
+      for (let l = 1; l <= lv[k]; l++) {
+        const a = k > 0 && lv[k - 1] >= l, b = k < n - 1 && lv[k + 1] >= l;
+        const v = a && b ? 'continue' : a ? 'end' : b ? 'begin' : k === n - 1 || k > 0 && list[k - 1].endsWith('.') ? 'backward hook' : 'forward hook';
+        beams.push(`<beam number="${l}">${v}</beam>`);
+      }
+      return `<note><type>${TYPE[parseInt(x)]}</type>${x.endsWith('.') ? '<dot/>' : ''}${beams.join('')}</note>`;
+    }).join('');
+    const cmd = parseGrammar(`<simbol nume="p"><note><type>quarter</type></note></simbol><simbol nume="grup_${key.replace(/ /g, '_').replace(/\./g, 'p')}">${xml}</simbol>`)[1];
+    cache.set(key, cmd);
+    return cmd;
+  }
+  const one = (name, xml) => parseGrammar(`<simbol nume="p"><note><type>quarter</type></note></simbol><simbol nume="${name}"><note>${xml}</note></simbol>`)[1];
+  const solos = [parseGrammar('<simbol nume="patrime"><note><type>quarter</type></note></simbol>')[0],
+    one('doime', '<type>half</type>'), one('optime', '<type>eighth</type>'), one('saisprezecime', '<type>16th</type>'),
+    one('patrime_cu_punct', '<type>quarter</type><dot/>'), one('doime_cu_punct', '<type>half</type><dot/>'), one('optime_cu_punct', '<type>eighth</type><dot/>')];
+  const bare = (name, type, total, draw, at, more) => ({ name, free: draw, total, durations: [total], xml: [{ type, dots: 0, times: null, beams: [], rest: !more?.pitch }], at, parts: [], extras: [], head: { prim: { ring: 0 } }, ...more, rest: more?.pitch ? undefined : type });
+  const ring = (c, s) => { c.beginPath(); c.ellipse(0, 0, .82 * s, .52 * s, 0, 0, 7); c.ellipse(0, 0, .4 * s, .36 * s, .9, 0, 7); c.fill('evenodd'); };
+  const block = (c, s) => c.fillRect(-.6 * s, -.25 * s, 1.2 * s, .5 * s);
+  // `at` = unde stă mijlocul lor, în spații, de la linia de sus a portativului.
+  const free = [
+    bare('nota_intreaga', 'whole', 4, ring, null, { pitch: true }),
+    bare('pauza_intreaga', 'whole', 4, block, 1.25), bare('pauza_doime', 'half', 2, block, 1.75),
+    bare('pauza_patrime', 'quarter', 1, RESTS.quarter, 2), bare('pauza_optime', 'eighth', .5, RESTS.eighth, 2), bare('pauza_saisprezecime', '16th', .25, RESTS['16th'], 2.4),
+  ];
+  const bar = { name: 'bara', bar: true, total: 0, durations: [], xml: [], extras: [], parts: [], head: { prim: { ring: 0 } } };
+  const junk = { name: 'altceva', junk: true, total: 0, durations: [], xml: [], extras: [], parts: [], head: { prim: { ring: 0 } } };
+  return { group, solos, free, bar, junk };
+})();
+
+// Cheile: unde cade linia de jos a portativului (în trepte de la Do4 = -2 față de Mi4).
+const CLEFS = [
+  { name: 'sol', sign: 'G', line: 2, base: 0, draw(c, x, ys, s) { c.translate(x, ys[3]); c.scale(s / 96, s / 96); c.fill(CLEF); } },
+  { name: 'fa', sign: 'F', line: 4, base: -12, draw(c, x, ys, s) {
+    const y = ys[1]; c.beginPath(); c.arc(x + .62 * s, y, .42 * s, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x + .2 * s, y - .1 * s); c.bezierCurveTo(x + .2 * s, y - 1.5 * s, x + 2.15 * s, y - 1.5 * s, x + 2.15 * s, y + .05 * s); c.bezierCurveTo(x + 2.15 * s, y + 1.3 * s, x + 1.2 * s, y + 2.1 * s, x, y + 2.55 * s);
+    c.bezierCurveTo(x + 1.1 * s, y + 1.9 * s, x + 1.6 * s, y + 1.2 * s, x + 1.6 * s, y + .05 * s); c.bezierCurveTo(x + 1.6 * s, y - 1.1 * s, x + .5 * s, y - 1.1 * s, x + .45 * s, y - .2 * s); c.fill();
+    for (const d of [-.5, .5]) { c.beginPath(); c.arc(x + 2.6 * s, y + d * s, .2 * s, 0, 7); c.fill(); } } },
+];
+const digits = (c, text, x, top, sp, w) => { c.font = `900 ${2.9 * sp}px "Times New Roman", "Liberation Serif", serif`; const m = c.measureText(text), h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; c.save(); c.translate(x, top + m.actualBoundingBoxAscent * 2 * sp / h); c.scale(w / sp, 2 * sp / h); c.textAlign = 'center'; c.fillText(text, 0, 0); c.restore(); };
+const METERS = [[4, 4], [3, 4], [2, 4], [6, 8], [3, 8], [9, 8], [12, 8], [2, 2], [3, 2], [5, 4], [6, 4]].map(([a, b]) => ({ name: a + '/' + b, top: a, bottom: b, beats: 4 * a / b,
+  draw(c, x, ys, w) { const sp = (ys[4] - ys[0]) / 4; digits(c, String(a), x + sp, ys[0], sp, w); digits(c, String(b), x + sp, ys[2], sp, w); } }));
+for (const cut of [false, true]) METERS.push({ name: cut ? 'C tăiat' : 'C', symbol: cut ? 'cut' : 'common', top: cut ? 2 : 4, bottom: cut ? 2 : 4, beats: 4, draw(c, x, ys, w) {
+  const s = w, y = ys[2]; c.lineWidth = .3 * s; c.beginPath(); c.ellipse(x + s, y, .72 * s, .88 * s, 0, .8, 2 * Math.PI - .8); c.stroke(); c.beginPath(); c.arc(x + 1.5 * s, y - .5 * s, .24 * s, 0, 7); c.fill();
+  if (cut) c.fillRect(x + .95 * s, y - 1.5 * s, .12 * s, 3 * s); } });
+
+class Line extends Simulator {
+  constructor(pixels, ys, { beats = 4, tolerance = 3.3, first = true, last = true } = {}) {
+    super(pixels, ys, tolerance, Kit.solos);
+    Object.assign(this, { beats, first, last });
+    this.head = this.furniture();
+    this.cols = Array.from({ length: this.W }, () => []);
+    for (const i of this.ink) this.cols[i % this.W].push(i);
+  }
+
+  // Pe foaia adevărată știu doar cele cinci linii. Grosimea lor o măsor. Liniuțele ajutătoare sunt tot hârtie.
+  blank({ data }) {
+    const { W, H, ys } = this, dark = Simulator.dark({ data }), out = new Uint8Array(W * H), runs = [], sp = (ys[4] - ys[0]) / 4;
+    const run = (x, y) => { let a = y, b = y; while (a > 0 && dark[(a - 1) * W + x]) a--; while (b < H - 1 && dark[(b + 1) * W + x]) b++; return [a, b]; };
+    for (const y of ys) for (let x = 0; x < W; x += 3) if (dark[y * W + x]) { const [a, b] = run(x, y); runs.push(b - a + 1); }
+    runs.sort((a, b) => a - b);
+    const t = this.thick = Math.min(8, runs[runs.length >> 1] || 2), up = Math.floor((t - 1) / 2), dn = t - 1 - up;
+    const all = [...ys, ...[1, 2, 3, 4, 5].flatMap(k => [ys[0] - k * sp, ys[4] + k * sp])].map(Math.round).filter(y => y > 3 && y < H - 4);
+    for (const y of all) for (let x = 0; x < W; x++) {
+      if (ys.includes(y)) for (let q = y - up; q <= y + dn; q++) out[q * W + x] = 1;
+      for (const q of [y - 1, y, y + 1]) if (dark[q * W + x]) { const [a, b] = run(x, q); if (b - a + 1 <= t + 2) for (let k = a; k <= b; k++) out[k * W + x] = 1; }
+    }
+    return out;
+  }
+
+  // Ce stă la începutul rândului: cheia și măsura. Le desenez și le caut locul, ca pe orice simbol.
+  furniture() {
+    const { W, H, sp, ys, target } = this, span = Math.min(W, Math.ceil(16 * sp));
+    const cv = document.createElement('canvas'); cv.width = span; cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    // cât din desenul meu și din cerneala lui se suprapun (1 = la fel), pe coloanele desenului
+    const same = paint => {
+      ctx.clearRect(0, 0, span, H); ctx.save(); ctx.fillStyle = ctx.strokeStyle = '#000'; paint(ctx); ctx.restore();
+      const { data } = ctx.getImageData(0, 0, span, H); let a = span, b = -1, y0 = H, y1 = -1, hit = 0, mine = 0, his = 0;
+      for (let y = 0, k = 3; y < H; y++) for (let x = 0; x < span; x++, k += 4) if (data[k] > 115 && !this.paper[y * W + x]) { mine++; if (target[y * W + x]) hit++; if (x < a) a = x; if (x > b) b = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      for (let y = y0; y <= y1; y++) for (let x = a; x <= b; x++) if (target[y * W + x]) his++;
+      return { v: mine ? hit / (mine + his - hit) : 0, a, b };
+    };
+    const seek = (draw, x0, x1, tall = [1], wide = [1]) => { let best = { v: 0 }; for (const step of [sp / 3, 2]) { const mid = best.v && step === 2 ? best : null; for (const k of mid ? [mid.k * .95, mid.k, mid.k * 1.05] : tall) for (const w of mid ? [mid.w] : wide) for (let x = mid ? mid.x - sp / 3 : x0; x <= (mid ? mid.x + sp / 3 : x1); x += step) { const s = same(c => draw(c, x, k, w)); if (s.v > best.v) best = { ...s, x, k, w }; } } return best; };
+    const out = { clef: null, meter: null };
+    let from = 0;
+    const clefs = CLEFS.map(c => ({ ...c, ...seek((g, x, k) => c.draw(g, x, ys, k * sp), 1.2 * sp, 3.2 * sp, [.85, 1, 1.15]) })).sort((a, b) => b.v - a.v);
+    if (clefs[0].v > .5) { out.clef = clefs[0]; from = clefs[0].b + 2; }
+    const meters = METERS.map(m => ({ ...m, ...seek((g, x, k, w) => m.draw(g, x, ys, w * sp), from + .8 * sp, Math.min(span - 2 * sp, from + 8 * sp), [1], [.85, 1, 1.2]) })).sort((a, b) => b.v - a.v);
+    out.meters = meters.map(({ name, beats, top, bottom, symbol, v }) => ({ name, beats, top, bottom, symbol, v }));
+    if (meters[0].v > .5) { out.meter = meters[0]; from = meters[0].b + 2; }
+    out.end = from;
+    this.ink = this.ink.filter(i => i % W >= from || (target[i] = 0));
+    return out;
+  }
+
+  // Din toată cerneala rândului mă uit doar la cea din jur.
+  extract(ink, notes, i, j) {
+    if (ink === this.ink) {
+      const { W, sp, stems } = this, lo = Math.max(0, i - 1), hi = Math.min(stems.length - 1, j + 1), X = s => [s.line.x, s.line.tipX];
+      const a = Math.max(0, Math.floor(Math.min(...X(stems[lo]), ...X(stems[i])) - 3.5 * sp)), b = Math.min(W - 1, Math.ceil(Math.max(...X(stems[hi]), ...X(stems[j])) + 3.5 * sp));
+      ink = this.cols.slice(a, b + 1).flat();
+    }
+    return super.extract(ink, notes, i, j);
+  }
+
+  /* ── 1. Bețele ── */
+  findStems() {
+    const { W, H, sp, target, paper } = this, wide = new Uint8Array(W * H), runs = [];
+    for (const i of this.ink) for (let o = -1; o <= 1; o++) wide[i + o] = 1;
+    for (let deg = -14; deg <= 14; deg += 2) {
+      const t = Math.tan(deg * Math.PI / 180);
+      for (let c = 2; c < W - 2; c++) {
+        let y0 = -1, y1 = -1, ink = 0, core = 0;
+        for (let y = 0; y <= H; y++) {
+          const x = Math.round(c + t * (y - H / 2)), i = y * W + x, inside = y < H && x >= 1 && x < W - 1;
+          if (inside && wide[i] && !paper[i]) { if (y0 < 0) y0 = y; y1 = y; ink++; core += target[i]; continue; }
+          if (inside && paper[i] && y0 >= 0) continue;
+          if (y0 >= 0 && (y - y1 > 3 || y === H)) {
+            if (y1 - y0 >= MINLEN * sp && ink >= .75 * (y1 - y0) * (1 - 5 * this.thick / 4 / sp * .5)) runs.push({ c, t, y0, y1, score: ink + .5 * core - .6 * Math.abs(deg) });
+            y0 = -1; ink = core = 0;
+          }
+        }
+      }
+    }
+    runs.sort((a, b) => b.score - a.score);
+    const at = (r, y) => r.c + r.t * (y - H / 2), mid = r => at(r, (r.y0 + r.y1) / 2), kept = [];
+    for (const r of runs) if (kept.every(k => Math.abs(mid(k) - mid(r)) > (Math.min(k.y1 - k.y0, r.y1 - r.y0) > 2.4 * sp ? .5 : 1.6) * sp)) kept.push(r);
+    kept.sort((a, b) => mid(a) - mid(b));
+    return kept.map(r => ({ len: r.y1 - r.y0, line: { x: at(r, r.y1), y: r.y1, tipX: at(r, r.y0), tipY: r.y0 } }));
+  }
+
+  // O chestie ține de nota de care e mai aproape: de tija ei sau de capul ei.
+  beside(k) { return this.stems[k].note ?? this.stems[k].line; }
+  toNote(n, p) {
+    const d = super.toNote(n, p), { W, sp } = this;
+    if (!n.side) return d;
+    const x = p % W - n.x - (n.side * .48 * n.head + n.hx) * sp, y = Math.floor(p / W) - n.y - n.hy * sp;
+    return Math.min(d, Math.max(0, Math.hypot(x, y) / sp - .6));
+  }
+  // Fiecare își ia cerneala chestiilor lui, chiar dacă stau mai aproape de bățul vecin.
+  own() {
+    const { stems } = this, owner = new Int16Array(this.target.length).fill(-1);
+    stems.forEach((s, k) => { for (const i of s.ink) owner[i] = k; });
+    stems.forEach((s, k) => { if (!s.free) for (const t of this.extract(this.ink, [s.note], k, k)) if (t.gap === null && t.touch < 1) for (const i of t.px) owner[i] = k; });
+    for (const s of stems) if (!s.free) s.ink = [];
+    for (const i of this.ink) if (owner[i] >= 0 && !stems[owner[i]].free) stems[owner[i]].ink.push(i);
+  }
+
+  // Mărimea capului e aceeași pe toată foaia: caut capul care se potrivește la cât mai multe bețe deodată.
+  headSize() {
+    const { sp } = this, some = this.stems.filter(s => s.len > 2.4 * sp), every = Math.max(1, some.length / 12), pick = some.filter((_, k) => Math.floor(k / every) !== Math.floor((k - 1) / every));
+    if (!pick.length) return { head: 1.08, round: .72, rot: -.35 };
+    const val = q => pick.reduce((sum, s) => sum + Math.min(...[true, false].map(up => this.onSteps(s, up, q)[0].v)), 0);
+    let best = { head: 1.08, round: .72, rot: -.35 }, v = val(best);
+    for (const scale of [1, .5]) for (let round = 0; round < 2; round++) for (const [k, step] of [['head', .14], ['round', .14], ['rot', .24]]) for (const dir of [1, -1]) for (;;) {
+      const q = { ...best, [k]: best[k] + dir * step * scale };
+      if (q.head < .6 || q.round < .3 || q.round > 1.1 || Math.abs(q.rot) > 1) break;
+      const w = val(q); if (w >= v) break; best = q; v = w;
+    }
+    return best;
+  }
+
+  cost(n, ink) { const m = this.measure(n, ink); return m.red + .6 * m.blue + GRAY * m.gray + BALD * m.bald; }
+
+  // Capul la fiecare treaptă de lângă capătul tijei, cel mai potrivit primul.
+  onSteps({ line, ink }, up, size) {
+    const { sp, ys } = this, base = up ? { ...line } : { x: line.tipX, y: line.tipY, tipX: line.x, tipY: line.y }, mid = Math.round((ys[4] - base.y) / (sp / 2)), out = [];
+    for (let step = mid - 2; step <= mid + 2; step++) {
+      const n = { ...base, up, side: up ? -1 : 1, hx: 0, hy: (ys[4] - step * sp / 2 - base.y) / sp, ...size };
+      out.push({ n, v: this.cost(n, ink) });
+    }
+    return out.sort((a, b) => a.v - b.v);
+  }
+
+  // Capul stă la un capăt al tijei și pe o treaptă a portativului. Încerc treptele de acolo.
+  ways(stem) {
+    const { ink } = stem, out = [];
+    for (const up of [true, false]) {
+      for (const { n, v: v0 } of this.onSteps(stem, up, this.size).slice(0, 1)) {
+        let v = v0;
+        for (const [k, step] of [['hx', .12], ['hy', .12], ['head', .08], ['round', .08]]) for (const dir of [1, -1]) for (let q = 0; q < 3; q++) {
+          const old = n[k]; n[k] = old + dir * step; const w = this.cost(n, ink);
+          if (w >= v) { n[k] = old; break; } v = w;
+        }
+        for (const strict of [1, 3]) out.push(Object.assign(strict === 1 ? n : { ...n }, { strict, fit: v }));
+      }
+    }
+    return out;
+  }
+
+  prepare() {
+    this.stems = this.findStems();
+    const free = this.loose();
+    this.share();
+    this.size = this.headSize();
+    for (const s of this.stems) { s.ways = this.ways(s); s.note = s.ways.slice().sort((a, b) => a.fit - b.fit)[0]; }
+    const mid = s => s.line.x + s.line.tipX;
+    this.stems = [...this.stems, ...free].sort((a, b) => mid(a) - mid(b));
+    this.own();
+    // Care bețe sunt legate între ele? Mă uit la ce rămâne între ele după ce scad doar tijele.
+    this.linked = this.stems.map((s, k) => {
+      const z = this.stems[k + 1];
+      if (!z || s.free || z.free) return false;
+      const bare = [s, z].map(q => ({ ...q.line, head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 }));
+      return this.extract(this.ink, bare, k, k + 1).some(t => t.gap !== null);
+    });
+  }
+
+  loose() { this.rests = [1]; const f = super.loose(); this.rests = []; return f; }
+
+  /* ── 2. Ce să desenez ca să-mi rămână aceleași chestii ── */
+  barline(i) {
+    const s = this.stems[i], { ys, sp, near, target } = this, x = y => s.line.x + (s.line.tipX - s.line.x) * (y - s.line.y) / (s.line.tipY - s.line.y);
+    const n = { x: x(ys[4]), y: ys[4], tipX: x(ys[0]), tipY: ys[0], head: .01, hx: 0, hy: 0, round: 1, rot: 0, side: 0 };
+    const m = this.measure({ ...n }, s.ink);
+    return { cmd: Kit.bar, at: [i], notes: [], cost: m.red + m.blue + GRAY * m.gray, red: m.red, blue: m.blue };
+  }
+
+  evaluate(cmd, i) { const c = this.candidate(cmd, i); if (c.skip) return null; c.cost += LEFT * c.loose - CHEAP * c.cmd.extras.length; return c; }
+
+  // Un grup legat: încep cu optimi și cu șaisprezecimi, apoi schimb câte o notă cât timp desenul se apropie.
+  grouped(i) {
+    let n = 1; while (this.linked[i + n - 1] && n < 12) n++;
+    if (n < 2 || this.linked[i - 1]) return [];
+    const seen = new Map(), val = list => { const key = list.join(' '); if (!seen.has(key)) seen.set(key, this.evaluate(Kit.group(list), i)); return seen.get(key)?.cost ?? Infinity; };
+    for (const start of ['8', '16']) {
+      const list = Array(n).fill(start); let v = val(list);
+      for (let round = 0; round < 2; round++) { let moved = false;
+        for (let k = 0; k < n; k++) for (const x of ['8', '16', '8.', '32']) { const old = list[k]; if (x === old) continue; list[k] = x; const w = val(list); if (w < v) { v = w; moved = true; } else list[k] = old; }
+        if (!moved) break;
+      }
+    }
+    const best = new Map();
+    for (const c of seen.values()) if (c && !(best.get(c.cmd.total)?.cost <= c.cost)) best.set(c.cmd.total, c);
+    return [...best.values()];
+  }
+
+  // Două bețe foarte apropiate pot fi o singură notă: al doilea e steagul ei. O citesc și așa.
+  merged(i) {
+    const { stems, sp } = this, a = stems[i], b = stems[i + 1], mid = s => (s.line.x + s.line.tipX) / 2;
+    if (!b || b.free || mid(b) - mid(a) > 1.5 * sp) return [];
+    const kept = this.cache;
+    this.stems = stems.slice(); this.stems.splice(i, 2, { ...a, ink: [...a.ink, ...b.ink] }); this.cache = new Map();
+    const out = Kit.solos.map(c => this.evaluate(c, i)).filter(Boolean).map(c => ({ ...c, at: [i, i + 1] }));
+    this.stems = stems; this.cache = kept;
+    return out;
+  }
+
+  // O pată fără tijă: cu ce simbol fără tijă seamănă și cât de la locul lui e.
+  loner(i) {
+    const s = this.stems[i], { W, ys, sp } = this, rows = s.ink.map(p => Math.floor(p / W)), cy = (Math.min(...rows) + Math.max(...rows)) / 2, tall = (Math.max(...rows) - Math.min(...rows) + 1) / sp;
+    const xs = s.ink.map(p => p % W), broad = (Math.max(...xs) - Math.min(...xs) + 1) / sp;
+    return Kit.free.map(cmd => {
+      const shape = this.outline(cmd.name, ctx => cmd.free(Object.assign(ctx, { lineWidth: .14 * sp, lineCap: 'round' }), sp)), { far, pose } = this.likeness(s.ink, shape);
+      const size = Math.abs(Math.log(pose.k)) * 400, at = cmd.at === null ? 0 : Math.abs((cy - ys[0]) / sp - cmd.at) * PLACE;
+      return { cmd, at: [i], notes: [{ y: cy, up: true }], cy, cost: SHAPE * far + size + at, far, pose, blue: 0, red: 0 };
+    });
+  }
+
+  options(i) {
+    const s = this.stems[i], out = [{ cmd: Kit.junk, at: [i], notes: [], cost: s.free ? JUNK : JUNKSTEM }];
+    if (s.free) return [...out, ...this.loner(i)];
+    out.push(this.barline(i), ...Kit.solos.map(c => this.evaluate(c, i)).filter(Boolean), ...this.grouped(i), ...this.merged(i));
+    // Nota nu stă: poate fi o pauză în care am văzut un băț.
+    if (Math.min(...out.slice(1).map(c => c.cost / c.at.length)) > 120) out.push(...this.loner(i));
+    return out;
+  }
+
+  /* ── 3. Matematica: drumul minim, măsură cu măsură ── */
+  solve() {
+    const n = this.stems.length, B = this.beats, EPS = 1e-6, nodes = Array.from({ length: n + 1 }, () => new Map()), key = s => `${s.pos.toFixed(3)}${s.head ? 'h' : ''}${s.first ? 'f' : ''}`;
+    const put = (k, t) => { const o = nodes[k].get(key(t)); if (!o || t.cost < o.cost) nodes[k].set(key(t), t); };
+    put(0, { pos: 0, head: true, first: this.first, cost: 0, prev: null, c: null });
+    for (let i = 0; i < n; i++) for (const s of [...nodes[i].values()]) for (const c of this.cands[i]) {
+      const k = i + c.at.length, go = (pos, cost, more) => put(k, { pos, head: false, cost: s.cost + cost, prev: s, c, ...more });
+      if (c.cmd.junk) { go(s.pos, c.cost, { head: s.head, first: s.first }); continue; }
+      if (c.cmd.bar) {
+        if (s.head || s.pos < EPS || s.pos > B - EPS) go(0, c.cost); else { const loose = s.first || this.last && k === n; go(0, c.cost + (loose ? PICKUP : BROKEN), { broken: !loose, short: loose }); if (!s.first) go(s.pos, c.cost + SPLIT, { short: true, split: true }); }
+        continue;
+      }
+      const full = s.pos > B - EPS, from = full ? 0 : s.pos, to = from + (c.cmd.name === 'pauza_intreaga' ? B : c.cmd.total);
+      if (to < B + EPS) go(Math.min(B, to), c.cost + (full ? FORGOT : 0), { forgot: full, first: s.first && !full });
+    }
+    let end = null; const tail = this.last ? PICKUP : BROKEN;
+    for (const s of nodes[n].values()) { const cost = s.cost + (s.pos < EPS || s.pos > B - EPS ? 0 : tail); if (!end || cost < end.cost) end = { ...s, cost, broken: tail === BROKEN && !(s.pos < EPS || s.pos > B - EPS), last: s }; }
+    const path = []; for (let s = end?.last; s?.prev; s = s.prev) path.unshift(s);
+    const bars = []; let cur = null;
+    for (const s of path) {
+      if (s.c.cmd.junk) continue;
+      if (s.c.cmd.bar) { if (cur) { cur.broken = !!s.broken; cur.short = !!s.short || cur.half; const half = s.split; cur.x1 = this.stems[s.c.at[0]].line.x; bars.push(cur); cur = half ? { items: [], half } : null; } continue; }
+      if (s.forgot && cur) { cur.open = true; bars.push(cur); cur = null; }
+      (cur ??= { items: [] }).items.push(s.c);
+    }
+    if (cur) { cur.broken = end.broken; cur.open = true; bars.push(cur); }
+    this.path = path; this.bars = bars; this.cost = end?.cost;
+    return bars;
+  }
+
+  look() { this.prepare(); this.cands = this.stems.map((_, i) => this.options(i)); return this; }
+
+  // Citirea rândului, în date simple: măsuri, simboluri, trepte.
+  result() {
+    const base = this.head.clef?.base ?? 0, step = m => base + Math.round((this.ys[4] - m.y - (m.hy || 0) * this.sp) / (this.sp / 2));
+    return { cost: this.cost, bars: this.bars.map(b => ({ broken: !!b.broken, short: !!b.short, open: !!b.open, sum: b.items.reduce((t, c) => t + c.cmd.total, 0),
+      items: b.items.map(c => ({ name: c.cmd.name, cost: c.cost, at: c.at, rest: !!c.cmd.rest, x: this.stems[c.at[0]].line.x,
+        notes: c.cmd.xml.map((x, k) => ({ type: x.type, dots: x.dots, beams: x.beams, beats: c.cmd.durations[k], step: c.cmd.rest ? null : step(c.notes[k]), up: c.notes[k]?.up ?? true })) })) })) };
+  }
+
+  // Ce am desenat eu peste ce e pe foaie.
+  overlay() { return this.map(this.path.map(s => s.c).filter(c => c.notes.length && c.gone)); }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   PARTITURA: toate rândurile la un loc. Rândurile se citesc în paralel.
+   Măsura (4/4, 3/4...) o hotărăște toată foaia: o încerc pe fiecare și rămâne cea cu care
+   iese cel mai ieftin și desenul notelor, și desenul cifrelor.
+   ════════════════════════════════════════════════════════════════════ */
+const DIGITS = 1500;   // cât contează cât de bine seamănă cifrele
+
+const Score = (() => {
+  const BEATS = [...new Set(METERS.map(m => m.beats))];
+  // Partea care rulează în muncitor: ține rândurile și răspunde la întrebări.
+  const lines = new Map();
+  function work({ id, job, data }) {
+    if (job === 'look') {
+      const s = new Line(data.pixels, data.ys, data).look(); lines.set(id, s);
+      const by = {}; for (const b of BEATS) { s.beats = b; s.solve(); by[b] = s.cost ?? 1e9; }
+      return { by, clef: s.head.clef && { name: s.head.clef.name, sign: s.head.clef.sign, line: s.head.clef.line, v: s.head.clef.v }, meters: s.head.meters, stems: s.stems.length };
+    }
+    const s = lines.get(id); s.beats = data.beats; s.solve();
+    return { ...s.result(), map: s.overlay(), W: s.W, H: s.H };
+  }
+  function pool(src, n) {
+    const url = URL.createObjectURL(new Blob([src + ';onmessage=e=>{try{postMessage({key:e.data.key,out:Score.work(e.data)})}catch(x){postMessage({key:e.data.key,err:String(x&&x.stack||x)})}}'], { type: 'text/javascript' }));
+    const waits = new Map(), all = Array.from({ length: n }, () => { const w = new Worker(url); w.onmessage = ({ data }) => { const p = waits.get(data.key); waits.delete(data.key); data.err ? p[1](new Error(data.err)) : p[0](data.out); }; w.onerror = e => { for (const p of waits.values()) p[1](new Error(e.message)); waits.clear(); }; return w; });
+    let key = 0;
+    return { ask: (k, msg) => new Promise((ok, no) => { waits.set(++key, [ok, no]); all[k % n].postMessage({ key, ...msg }); }), close() { all.forEach(w => w.terminate()); URL.revokeObjectURL(url); } };
+  }
+
+  async function read(img, { src, workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), onLines, onProgress } = {}) {
+    const sheet = Sheet.read(img), n = sheet.lines.length;
+    onLines?.(sheet);
+    if (!n) return { sheet, rows: [], meter: null, clef: null };
+    const team = pool(src, Math.min(workers, n));
+    try {
+      let done = 0;
+      const seen = await Promise.all(sheet.lines.map((l, id) => team.ask(id, { id, job: 'look', data: { pixels: l.pixels, ys: l.ys, first: !id, last: id === n - 1 } }).then(o => { onProgress?.(++done, n); return o; })));
+      const shown = seen[0].meters, top = shown[0].v > .5 ? shown[0].v : 0;
+      const price = m => seen.reduce((t, o) => t + o.by[m.beats], 0) + (top ? DIGITS * (top - m.v) : m.name === '4/4' ? 0 : 50);
+      const meter = shown.map(m => ({ ...m, price: price(m) })).sort((a, b) => a.price - b.price)[0];
+      const rows = await Promise.all(sheet.lines.map((_, id) => team.ask(id, { id, job: 'solve', data: { beats: meter.beats } })));
+      return { sheet, meter: { ...meter, drawn: top > 0 }, clef: seen[0].clef ?? { name: 'sol', sign: 'G', line: 2, v: 0 }, rows };
+    } finally { team.close(); }
+  }
+
+  const pitch = step => ({ step: 'EFGABCD'[((step % 7) + 7) % 7], octave: 4 + Math.floor((step + 2) / 7) });
+  function toMusicXML({ rows, meter, clef }, title = 'Partitură') {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), out = [];
+    let n = 0; const total = rows.reduce((t, r) => t + r.bars.length, 0);
+    rows.forEach((row, q) => row.bars.forEach((bar, b) => {
+      const half = bar.short && n === 0; if (!half || total === 1) n++;
+      const first = !q && !b, last = q === rows.length - 1 && b === row.bars.length - 1, whole = bar.items.length === 1 && bar.items[0].name === 'pauza_intreaga';
+      out.push(`    <measure number="${half ? 0 : n}"${bar.short ? ' implicit="yes"' : ''}>`);
+      if (q && !b) out.push('      <print new-system="yes"/>');
+      if (first) out.push(`      <attributes><divisions>16</divisions><key><fifths>0</fifths></key><time${meter.symbol ? ` symbol="${meter.symbol}"` : ''}><beats>${meter.top}</beats><beat-type>${meter.bottom}</beat-type></time><clef><sign>${clef.sign}</sign><line>${clef.line}</line></clef></attributes>`);
+      for (const it of bar.items) for (const x of it.notes) {
+        const p = it.rest ? null : pitch(x.step);
+        out.push('      <note>' + (it.rest ? `<rest${whole ? ' measure="yes"' : ''}/>` : `<pitch><step>${p.step}</step><octave>${p.octave}</octave></pitch>`) + `<duration>${Math.round((whole ? meter.beats : x.beats) * 16)}</duration><voice>1</voice>` +
+          (whole ? '' : `<type>${x.type}</type>${'<dot/>'.repeat(x.dots)}`) + (it.rest || x.type === 'whole' ? '' : `<stem>${x.up ? 'up' : 'down'}</stem>`) + x.beams.map(b => `<beam number="${b.number}">${b.value}</beam>`).join('') + '</note>');
+      }
+      if (last) out.push('      <barline location="right"><bar-style>light-heavy</bar-style></barline>');
+      out.push('    </measure>');
+    }));
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n  <work><work-title>${esc(title)}</work-title></work>\n  <part-list><score-part id="P1"><part-name>Voce</part-name></score-part></part-list>\n  <part id="P1">\n${out.join('\n')}\n  </part>\n</score-partwise>\n`;
+  }
+  return Object.freeze({ read, work, toMusicXML, pitch });
+})();
+
+</script>
+<script>
+'use strict';
+const SAMPLE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABdwAAAH9BAMAAADypKPXAAAAMFBMVEX////+/v79/f38/Pz7+/v19fXg4ODAwMChoaGDg4NeXl5BQUEuLi4SEhICAgIAAAAbzPNDAACD30lEQVR42u19eWCUxfn/Z97dTTiS7MwmamuFvLsbbetFsglt9WdLSIKt1lZEwF5WvND6rZVqxaPftnhUBdtK7SGHCrb91gIq2FM547fWrwIJ0XpCdhO88CDvvItWBbPv/P5493iPPUMSAs7nDw2zczzzzPM+88wzz8wAEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEh8NEMmCYuCZXESm7t5Do7NNtHAeY6MUCgkJqd0PAYyaV0SmN5brh0Rnbysij7heSKk4VEErRBFYqB4ane0poq97PQdl37xSlovBVF6MnBwineX+wnn6iRT3Q1m/Fx5e/VDpKyEFP1zRf3B2TZGSLPHRgRR3iY8QChozdf29Q9e6Z1oRmfpXjwA+uSwV4vJMuM0d39Si63+7feTIhBDOlQp1db/i0BR3pXsI1yQebzE+r71rDrjPS2n/x2OOpLKTXCl1Tvkvv63oFn7f2ztSRIL2X+q03S/6mTPlQnFIivuJJ73f1TV0a6JQEbneHwnK/cMlTvVW50w5o87Vv1DxMjaCZEKsdKZc6E45JLW798XVu/7fEPoAivHv7R0R3orJjo9+rDOFuiVW8INTKGoS9r4rqDacKYekuB/1vdpxZ23Uh27iLMJUemNEaDzuEN0PnRauGGD3si8NDuxcZnczEg+44UwpSVfU9h4U4u7ZNSuOL8S6ho6xbgnRceggR1/IR2wDXoyYdUl+cR9/BiX81BuHrnlWRNIbB+84M0gAxPOt5QeFuPOWOKUVQ2aBCrFjk5M1U51uR3LGwTvOazNqzXtU9r+L8xgc3PBd8zvjIBB3pXwS5RBntg+VgSH6L3GklJ3iTCk/5eAd5xfmpP+suDnzd+VV8xwZT2k7lG0ZJUS1g0DcyTtUMKC+a+js6SnCseSnrpRDY8zrvdPTXBxdM93OUfqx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6oCpKNOL0+1rEBI63zASeyeiUUaodhtmV0cyC1eATH5maJYTmgZGqGlFhcw5EOBANRvm5Tpe7n0UAUOXEl6UuO9ZdiPjZO2Efwcm3GebEIW5iQMGY2usY3N7jsXpiAGHpjRVLIEyI9IYCkLoIBRCH9IGA5Fu28KVgg+7DW1UN4gNUr6LhGe0IcS+s2hw7IfWu0k95YY5R4sdK26dBSAQogdBb0goQgHfJQs2JI0avpAOcYNBuxWVmEqlUI1c7W7076Q77n841L1st+NBFz5CF6eF15H9izFlVWrhOhwNJheuESa49JCM8LXqj7R5AC4TtkWdp3yEL07zqtxGc+G6qkOIIVqq5ly4Su0+MkQgpzXje2Hfvahr2/d163Xnivfx9OL0YOwuI1TTlYuqG59d3jss7KUMMfguCEV+0y6XjSNavV/fI4TYPsueqjQfjHrd1oOmZsDbPHwNVrep8nb1ka7doRiXtqDvqd85jxAPYiT3gepzkMaGtQssYPRIURvhCAMUHmlySnw00ERJkyrZIPFRgVTtEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISQ4T/D0r5yvAEkLGbAAAAAElFTkSuQmCC';
+(() => {
+  const $ = id => document.getElementById(id), src = $('motor').textContent;
+  const INKS = [[255, 255, 255], [20, 24, 29], [150, 160, 165], [226, 30, 44], [23, 99, 224], [222, 226, 229], [24, 170, 90]];
+  let xml = '', name = 'partitura', result = null, run = 0, sound = null;
+  const status = (kind, head, text = '') => { const s = $('status'); s.hidden = false; s.className = kind; s.replaceChildren(Object.assign(document.createElement('b'), { textContent: head }), document.createTextNode(text)); return s; };
+  const many = (n, one, more) => n === 1 ? one : n + (n % 100 > 19 || n % 100 === 0 ? ' de ' : ' ') + more;
+  const nice = v => { const whole = Math.floor(v + 1e-9), part = { .25: '¼', .5: '½', .75: '¾', .125: '⅛' }[Math.round((v - whole) * 1000) / 1000]; return part ? (whole || '') + part : String(Math.round(v * 1000) / 1000).replace('.', ','); };
+
+  function paint(map, W, H, top, bottom) {
+    const c = document.createElement('canvas'); c.width = W; c.height = bottom - top;
+    const x = c.getContext('2d'), im = x.createImageData(W, bottom - top);
+    for (let i = 0, k = top * W; i < W * (bottom - top); i++, k++) { const q = INKS[map[k]]; im.data[4 * i] = q[0]; im.data[4 * i + 1] = q[1]; im.data[4 * i + 2] = q[2]; im.data[4 * i + 3] = 255; }
+    x.putImageData(im, 0, 0); return c;
+  }
+
+  function show(o) {
+    const box = $('rows'); box.replaceChildren();
+    const widest = Math.max(...o.rows.map(r => r.W));
+    let n = 0;
+    o.rows.forEach((r, q) => {
+      const line = o.sheet.lines[q], sec = document.createElement('section'), head = document.createElement('h2'), wide = document.createElement('div'), list = document.createElement('ul');
+      sec.className = 'row'; wide.className = 'wide'; wide.tabIndex = 0; wide.setAttribute('role', 'region'); wide.setAttribute('aria-label', `Rândul ${q + 1}: foaia și desenul simulatorului`); list.className = 'bars';
+      // arăt doar înălțimea în care e cerneală
+      let a = line.ys[0] - 52, b = line.ys[4] + 52;
+      for (let y = 0; y < r.H; y++) { let ink = 0; for (let x = 0; x < r.W; x += 2) { const v = r.map[y * r.W + x]; if (v && v !== 5) ink++; } if (ink > 2) { a = Math.min(a, y - 8); b = Math.max(b, y + 8); } }
+      a = Math.max(0, a); b = Math.min(r.H, b);
+      const photo = document.createElement('canvas'); photo.width = r.W; photo.height = b - a; photo.getContext('2d').putImageData(line.pixels, 0, -a);
+      const mine = paint(r.map, r.W, r.H, a, b);
+      for (const c of [photo, mine]) { c.style.width = 100 * r.W / widest + '%'; c.style.minWidth = 760 * r.W / widest + 'px'; }
+      wide.append(photo, mine);
+      for (const m of r.bars) {
+        const half = m.short && n === 0; if (!half) n++;
+        const li = document.createElement('li'), tag = document.createElement('b'); tag.textContent = half ? 'Anacruză' : n;
+        li.append(tag, m.items.flatMap(c => c.notes.map(x => nice(x.beats))).join(' + ') + ' = ' + nice(m.sum) + (m.broken ? ` din ${nice(o.meter.beats)}` : ''));
+        li.className = m.broken ? 'broken' : m.short ? 'short' : ''; list.append(li);
+      }
+      head.append(`Rândul ${q + 1}`, Object.assign(document.createElement('span'), { textContent: many(r.bars.length, 'o măsură', 'măsuri') }));
+      sec.append(head, wide, list); box.append(sec);
+    });
+  }
+
+  async function read(img, title) {
+    const me = ++run; stop(); name = title; $('tools').hidden = $('xml').hidden = $('key').hidden = true; $('rows').replaceChildren();
+    const s = status('', 'Caut portativele…'), bar = document.createElement('progress'); bar.setAttribute('aria-label', 'Cât am citit'); s.append(bar);
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const o = await Score.read(img, { src,
+        onLines: sheet => { if (me === run && sheet.lines.length) { s.firstChild.textContent = `Am găsit ${many(sheet.lines.length, 'un portativ', 'portative')}. Îl desenez și compar…`.replace('Îl', sheet.lines.length === 1 ? 'Îl' : 'Le'); bar.max = sheet.lines.length; bar.value = 0; } },
+        onProgress: (k, n) => { if (me === run) { bar.value = k; } } });
+      if (me !== run) return;
+      if (!o.rows.length) return void status('bad', 'N-am găsit niciun portativ.', 'Îmi trebuie cele cinci linii. Încearcă o poză mai clară sau mai apropiată.');
+      const bars = o.rows.flatMap(r => r.bars), bad = bars.filter(b => b.broken).length, notes = bars.reduce((t, b) => t + b.items.reduce((q, c) => q + c.notes.length, 0), 0);
+      if (!notes) return void status('bad', 'Am găsit portativul, dar nicio notă.', 'Încearcă o poză mai clară sau mai apropiată.');
+      result = o; xml = Score.toMusicXML(o, title); show(o);
+      status(bad ? 'warn' : 'ok', bad ? `${many(bad, 'O măsură nu dă', 'măsuri nu dau')} suma. Le vezi cu roșu mai jos.`.replace('Le vezi', bad === 1 ? 'O vezi' : 'Le vezi') : 'Toate măsurile dau suma.',
+        `${many(bars.length, 'O măsură', 'măsuri')}, ${many(notes, 'un simbol', 'simboluri')}, măsura de ${o.meter.symbol ? o.meter.name : o.meter.top + '/' + o.meter.bottom}${o.meter.drawn ? '' : ' (nu e scrisă pe foaie, am dedus-o)'}, cheia ${o.clef.name}.`);
+      $('tools').hidden = $('xml').hidden = $('key').hidden = false; $('xml').querySelector('pre').textContent = xml;
+    } catch (e) { if (me === run) status('bad', 'Ceva n-a mers la citire.', String(e.message || e).split('\n')[0]); console.error(e); }
+  }
+
+  async function open(blob, title) {
+    const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
+    try { await img.decode(); } catch { return void status('bad', 'Nu pot deschide fișierul.', 'Am nevoie de o imagine PNG sau JPG. Dacă ai un PDF, fă o captură de ecran cu pagina.'); } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+    read(img, title);
+  }
+  const take = f => f && open(f, f.name?.replace(/\.[^.]+$/, '') || 'partitura');
+  $('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
+  $('sample').onclick = async () => { const i = new Image(); i.src = SAMPLE; await i.decode(); read(i, 'exemplu'); };
+  for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop') take(e.dataTransfer.files[0]); });
+  addEventListener('paste', e => take([...e.clipboardData.files][0]));
+  $('save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' })); a.download = name + '.musicxml'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(xml); $('copy').textContent = 'Copiat'; } catch { $('xml').open = true; $('copy').textContent = 'E mai jos, în chenar'; } setTimeout(() => $('copy').textContent = 'Copiază MusicXML', 1600); };
+
+  function stop() { if (sound) { sound.close(); sound = null; } $('play').textContent = 'Ascultă'; }
+  $('play').onclick = () => {
+    if (sound) return stop();
+    const ctx = sound = new AudioContext(), beat = .5, semi = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }; let t = ctx.currentTime + .1;
+    $('play').textContent = 'Oprește';
+    for (const r of result.rows) for (const m of r.bars) for (const c of m.items) for (const x of c.notes) {
+      const d = (c.name === 'pauza_intreaga' ? result.meter.beats : x.beats) * beat;
+      if (!c.rest) { const p = Score.pitch(x.step), o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 440 * 2 ** ((semi[p.step] + 12 * (p.octave + 1) - 69) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.25, t + .012); g.gain.exponentialRampToValueAtTime(.02, t + d * .95); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d * .97); }
+      t += d;
+    }
+    setTimeout(() => { if (sound === ctx) stop(); }, (t - ctx.currentTime) * 1000);
+  };
+})();
+</script>
+</body>
+</html>
